@@ -1,18 +1,18 @@
 <x-layouts.app title="Buka Akses Tanpa Batas" activeMenu="calculator" headerTitle="Langganan Rinciin Unlimited" :backUrl="route('app.calculator.index')">
-    <div class="max-w-lg mx-auto bg-white rounded-3xl border border-[#FED7AA] p-6 sm:p-8 space-y-6">
-        <div class="text-center space-y-2">
-            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">
+    <div class="max-w-lg mx-auto bg-white rounded-2xl border border-[#FED7AA] p-5 sm:p-6 space-y-5">
+        <div class="text-center space-y-1.5">
+            <span class="inline-block px-3 py-0.5 rounded-full text-xs font-medium bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">
                 {{ $reason === 'quota_exceeded' ? "Jatah Gratis {$featureLabel} Habis ({$quotaUsed}/{$quotaLimit})" : 'Aktifkan Rinciin Unlimited' }}
             </span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-[#18181B]">Buka Akses Tanpa Batas</h2>
-            <p class="text-sm text-[#71717A]">Hitung dan simpan semua menu, Rincian HPP, Penjualan &amp; Arus Kas unlimited.</p>
+            <h2 class="text-lg sm:text-xl font-medium text-[#18181B]">Buka Akses Tanpa Batas</h2>
+            <p class="text-[13px] text-[#71717A]">Hitung dan simpan semua menu, Rincian HPP, Penjualan &amp; Arus Kas unlimited.</p>
         </div>
 
-        <div class="rinciin-orange-card rounded-3xl p-6 text-white space-y-1.5">
-            <span class="inline-block px-2.5 py-0.5 rounded-full bg-white text-[#C2410C] text-[10px] font-extrabold uppercase">Paket Bulanan</span>
+        <div class="rinciin-orange-card rounded-2xl p-5 text-white space-y-1">
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-white text-[#C2410C] text-[10px] font-medium uppercase">Paket Bulanan</span>
             <div class="flex items-baseline gap-2">
-                <span class="text-4xl font-extrabold tabular-nums">@rupiah($priceIdr)</span>
-                <span class="text-sm font-semibold opacity-90">/ bulan</span>
+                <span class="text-2xl font-medium tabular-nums">@rupiah($priceIdr)</span>
+                <span class="text-xs opacity-90">/ bulan</span>
             </div>
             <div class="text-xs opacity-90">Bayar pakai QRIS · Berlaku untuk semua cabang usaha Anda</div>
         </div>

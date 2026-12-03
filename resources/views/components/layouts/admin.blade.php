@@ -13,13 +13,13 @@
     <x-seo-head :title="$title.' - Admin Panel Rinciin'" description="Panel internal pengelola platform Rinciin." robots="noindex, nofollow" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script>
         try { document.documentElement.classList.toggle('sidebar-ciut', localStorage.rinciinAdminSidebarCiut === '1'); } catch (e) {}
     </script>
 </head>
-<body class="h-full min-h-screen bg-[#FAFAFA] text-[#18181B] antialiased lg:h-screen lg:overflow-hidden lg:bg-[#FFF7ED]"
+<body data-rinciin-app class="h-full min-h-screen bg-[#FAFAFA] text-[#18181B] antialiased lg:h-screen lg:overflow-hidden lg:bg-[#FFF7ED]"
       x-data="{
           ciut: document.documentElement.classList.contains('sidebar-ciut'),
           alihCiut() {
@@ -30,8 +30,8 @@
       }">
 
     {{-- Desktop Admin Sidebar (Fixed Layer Behind Boxed Window) --}}
-    <aside class="panel-sidebar fixed inset-y-0 left-0 z-40 hidden lg:flex lg:w-64 flex-col bg-transparent p-4 justify-between">
-        <div class="space-y-4 overflow-y-auto pr-0.5">
+    <aside class="panel-sidebar fixed inset-y-0 left-0 z-40 hidden lg:flex lg:w-72 flex-col bg-transparent px-5 py-6 justify-between">
+        <div class="space-y-5 overflow-y-auto pr-0.5">
             <div class="flex items-center justify-between px-1">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5">
                     <span class="w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center p-1 shadow-xs">
@@ -105,7 +105,7 @@
     </aside>
 
     {{-- Inset Boxed Page Frame --}}
-    <div class="konten-utama lg:h-screen lg:pl-64 lg:pr-2.5 lg:py-2.5">
+    <div class="konten-utama lg:h-screen lg:pl-72 lg:pr-2.5 lg:py-2.5">
         <div class="min-h-screen lg:min-h-0 lg:flex lg:h-full lg:flex-col lg:rounded-2xl lg:border lg:border-[#E4E4E7] lg:bg-white lg:overflow-y-auto lg:shadow-xs">
             {{-- Header inside Admin Box --}}
             <header class="sticky top-0 z-30 shrink-0 bg-[#FFFFFF]/95 backdrop-blur border-b border-[#E4E4E7] px-4 lg:px-6 h-16 flex items-center justify-between lg:rounded-t-2xl">

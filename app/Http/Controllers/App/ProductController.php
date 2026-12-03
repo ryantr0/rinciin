@@ -9,6 +9,7 @@ use App\Services\Ledger\DailyLedgerService;
 use App\Services\Ledger\HppService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -36,16 +37,24 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'in:Makanan,Minuman,Camilan'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'name.required' => 'Nama produk wajib diisi.',
             'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
             'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
+            'photo.image' => 'Foto produk harus berupa file gambar (JPG, PNG, atau WebP).',
+            'photo.max' => 'Ukuran foto produk maksimal 2 MB.',
         ]);
+
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store('products', 'public')
+            : null;
 
         Product::query()->create([
             'business_profile_id' => $profile->id,
             'name' => trim($validated['name']),
             'category' => $validated['category'],
+            'photo_path' => $photoPath,
             'offline_price_idr' => (int) $validated['offline_price_idr'],
             'cached_hpp_idr' => 0,
             'is_boncos' => false,
@@ -65,11 +74,26 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'in:Makanan,Minuman,Camilan'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_photo' => ['nullable', 'boolean'],
         ]);
+
+        $photoPath = $product->photo_path;
+        if ($request->boolean('remove_photo') && $photoPath) {
+            Storage::disk('public')->delete($photoPath);
+            $photoPath = null;
+        }
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $request->file('photo')->store('products', 'public');
+        }
 
         $product->update([
             'name' => trim($validated['name']),
             'category' => $validated['category'],
+            'photo_path' => $photoPath,
             'offline_price_idr' => (int) $validated['offline_price_idr'],
         ]);
 

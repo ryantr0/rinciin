@@ -35,8 +35,36 @@ class LandingController extends Controller
             ? $pricing->simulate((int) ($demoConfig['offline_idr'] ?? 20000), (int) ($demoConfig['hpp_idr'] ?? 14000), $defaultPlatform, $defaultSelected)
             : null;
 
+        $demoProducts = [
+            [
+                'id' => 'demo-1',
+                'name' => $demoConfig['product_name'] ?? 'Ayam Geprek Sambal Matah',
+                'offline_idr' => (int) ($demoConfig['offline_idr'] ?? 20000),
+                'hpp_idr' => (int) ($demoConfig['hpp_idr'] ?? 14000),
+            ],
+            [
+                'id' => 'demo-2',
+                'name' => 'Es Kopi Susu Gula Aren',
+                'offline_idr' => 18000,
+                'hpp_idr' => 7500,
+            ],
+            [
+                'id' => 'demo-3',
+                'name' => 'Nasi Goreng Spesial',
+                'offline_idr' => 22000,
+                'hpp_idr' => 14500,
+            ],
+            [
+                'id' => 'demo-4',
+                'name' => 'Mie Ayam Pangsit',
+                'offline_idr' => 24000,
+                'hpp_idr' => 15000,
+            ],
+        ];
+
         return view('public.landing', [
             'demoConfig' => $demoConfig,
+            'demoProducts' => $demoProducts,
             'platforms' => $platforms,
             'campaigns' => $campaigns,
             'initialDemo' => $initialDemo,
@@ -86,7 +114,11 @@ class LandingController extends Controller
             'blurred_preview' => [
                 'platform_name' => $platform->name,
                 'product_name' => $validated['product_name'],
-                'masked_price' => 'Rp 28.500',
+                'recommended_price_idr' => $sim['recommended_price_idr'],
+                'net_payout_idr' => $sim['net_payout_idr'],
+                'net_profit_idr' => $sim['net_profit_idr'],
+                'platform_cut_idr' => $sim['platform_cut_idr'],
+                'masked_price' => 'Rp '.number_format($sim['recommended_price_idr'], 0, ',', '.'),
                 'is_loss_alert' => $sim['is_loss_alert'],
             ],
             'login_url' => route('login'),

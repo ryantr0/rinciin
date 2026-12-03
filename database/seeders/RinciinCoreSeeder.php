@@ -183,8 +183,8 @@ class RinciinCoreSeeder extends Seeder
 ## 1. Tanpa Form Daftar Panjang & Tanpa OTP
 Anda cukup memasukkan nomor telepon atau WhatsApp aktif yang terpasang di HP. Nomor baru langsung aktif dan masuk seketika tanpa perlu menunggu kode OTP, membuat username, atau mengingat password.
 
-## 2. Profil Usaha & Produk Contoh Otomatis
-Begitu masuk pertama kali, sistem otomatis menyiapkan profil usaha awal serta 1 produk contoh lengkap dengan modal HPP supaya Anda bisa langsung mencoba Hitung Cepat.
+## 2. Profil Usaha Otomatis & Siap Pakai
+Begitu masuk pertama kali, sistem otomatis menyiapkan profil usaha awal Anda tanpa produk contoh agar daftar menu tetap bersih dan siap diisi produk warung Anda sendiri.
 
 ## 3. Lengkapi Nama & Usaha Belakangan
 Nama pemilik, email, dan nama warung bersifat opsional dan dapat dilengkapi kapan saja lewat tombol **Profil** di kanan atas header.

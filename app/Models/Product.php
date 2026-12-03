@@ -15,6 +15,7 @@ class Product extends Model
         'business_profile_id',
         'name',
         'category',
+        'photo_path',
         'offline_price_idr',
         'cached_hpp_idr',
         'is_boncos',
@@ -54,5 +55,10 @@ class Product extends Model
     public function offlineProfitIdr(): int
     {
         return $this->offline_price_idr - $this->cached_hpp_idr;
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? '/storage/'.ltrim($this->photo_path, '/') : null;
     }
 }

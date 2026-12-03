@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Services\Billing\SubscriptionBillingService;
 use Database\Seeders\RinciinCoreSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class RinciinCoreFlowTest extends TestCase
@@ -32,12 +34,19 @@ class RinciinCoreFlowTest extends TestCase
         $landing = $this->get('/');
         $landing->assertOk()
             ->assertSee('Hitung harga jual tanpa nombok')
+            ->assertSee('Buatkan Harga Jual')
+            ->assertSee('hand-phone-cutout.png', false)
             ->assertSee('rel="icon"', false)
             ->assertSee('favicon-64.png', false)
             ->assertSee('og:title', false)
+            ->assertDontSee('HPP, Penjualan &amp; Arus Kas')
+            ->assertDontSee('02 / Web Desktop')
+            ->assertDontSee('Kalkulator &amp; Kas F&amp;B')
             ->assertDontSee('Rp 12.000')
             ->assertDontSee('flustra.id')
             ->assertDontSee('pesanvo.com');
+
+        $this->get('/masuk')->assertOk()->assertSee('lg:grid-cols-2', false)->assertSee('Selamat Datang');
 
         $this->get('/docs')->assertOk()->assertSee('Dokumentasi Lengkap Rinciin');
         $this->get('/docs/hitung-cepat-4-platform')->assertOk()->assertSee('Hitung Cepat 4 Platform');
@@ -70,17 +79,23 @@ class RinciinCoreFlowTest extends TestCase
 
         $user = User::query()->where('whatsapp_number', '6281288452190')->firstOrFail();
         $this->assertSame(0, $user->free_calc_used);
+
+        // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
+        $res = $this->actingAs($user)->get('/app/hitung-cepat');
+        $res->assertOk()->assertSee('Rp 28.500')->assertSee('+Rp 6.200');
         $this->assertDatabaseHas('products', [
             'business_profile_id' => $user->businessProfiles()->firstOrFail()->id,
             'is_sample' => true,
         ]);
 
-        // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
-        $res = $this->actingAs($user)->get('/app/hitung-cepat');
-        $res->assertOk()->assertSee('Rp 28.500')->assertSee('+Rp 6.200');
-
         $user->refresh();
         $this->assertSame(0, $user->free_calc_used);
+
+        // Daftar nomor baru langsung (tanpa demo) tidak membuat produk dummy
+        $this->flushSession();
+        $this->post('/masuk', ['whatsapp_number' => '081200009999'])->assertRedirect('/app/hitung-cepat');
+        $cleanUser = User::query()->where('whatsapp_number', '6281200009999')->firstOrFail();
+        $this->assertSame(0, $cleanUser->businessProfiles()->firstOrFail()->products()->count());
     }
 
     public function test_all_four_menus_open_for_free_user_with_two_free_actions_per_feature(): void
@@ -374,5 +389,55 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($admin, 'admin')->get('/admin/keuangan')->assertOk();
         $this->actingAs($admin, 'admin')->get('/admin/sistem')->assertOk();
         $this->actingAs($admin, 'admin')->get('/admin/sistem/cms')->assertOk();
+    }
+
+    public function test_profile_avatar_product_photo_upload_and_real_ecosystem_logos(): void
+    {
+        Storage::fake('public');
+
+        $user = User::query()->create([
+            'whatsapp_number' => '6281212121212',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(15),
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung Foto',
+            'is_default' => true,
+        ]);
+
+        // Upload foto profil
+        $this->actingAs($user)->put('/app/profil', [
+            'full_name_optional' => 'Bu Sari Foto',
+            'business_name_optional' => 'Warung Foto',
+            'avatar' => UploadedFile::fake()->image('avatar.jpg', 200, 200),
+        ])->assertRedirect('/app/profil');
+
+        $user->refresh();
+        $this->assertNotNull($user->avatar_path);
+        Storage::disk('public')->assertExists($user->avatar_path);
+
+        // Profil menampilkan foto + logo asli Flustra & Pesanvo
+        $this->actingAs($user)->get('/app/profil')
+            ->assertOk()
+            ->assertSee($user->avatarUrl(), false)
+            ->assertSee('/images/ecosystems/flustra.jpg', false)
+            ->assertSee('/images/ecosystems/pesanvo.png', false);
+
+        // Upload foto produk
+        $this->actingAs($user)->post('/app/produk', [
+            'name' => 'Ayam Bakar Madu',
+            'category' => 'Makanan',
+            'offline_price_idr' => 25000,
+            'photo' => UploadedFile::fake()->image('ayam.png', 300, 300),
+        ])->assertRedirect('/app/produk');
+
+        $product = Product::query()->where('business_profile_id', $profile->id)->firstOrFail();
+        $this->assertNotNull($product->photo_path);
+        Storage::disk('public')->assertExists($product->photo_path);
+
+        $this->actingAs($user)->get('/app/produk')
+            ->assertOk()
+            ->assertSee($product->photoUrl(), false);
     }
 }

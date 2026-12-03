@@ -23,6 +23,7 @@ class DailyLedgerService
         $dateString = $date->toDateString();
 
         $sales = DailySale::query()
+            ->with('product')
             ->where('business_profile_id', $profile->id)
             ->whereDate('sale_date', $dateString)
             ->orderByDesc('id')

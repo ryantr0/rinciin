@@ -22,13 +22,13 @@
      }">
 
     {{-- 1. Tambah Produk Terjual --}}
-    <div class="bg-white rounded-3xl border border-[#FED7AA] p-5 space-y-4">
+    <div class="bg-white rounded-2xl border border-[#FED7AA] p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
-                <span class="w-7 h-7 rounded-full bg-[#EA580C] text-white text-xs font-extrabold flex items-center justify-center">1</span>
-                <h3 class="font-extrabold text-base text-[#18181B]">Tambah Produk Terjual</h3>
+                <span class="w-6 h-6 rounded-full bg-[#EA580C] text-white text-xs font-medium flex items-center justify-center">1</span>
+                <h3 class="font-medium text-[15px] text-[#18181B]">Tambah Produk Terjual</h3>
             </div>
-            <span class="text-xs font-semibold text-[#71717A]" x-show="selectedUnitPrice > 0">Rp <span x-text="fmt(selectedUnitPrice)"></span>/porsi</span>
+            <span class="text-xs text-[#71717A]" x-show="selectedUnitPrice > 0">Rp <span x-text="fmt(selectedUnitPrice)"></span>/porsi</span>
         </div>
 
         @if ($products->isEmpty())
@@ -38,8 +38,8 @@
                 @csrf
                 <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1.5">Pilih Produk</label>
-                    <select name="product_id" x-model="saleProductId" class="w-full h-12 px-3.5 rounded-2xl border-2 border-[#EA580C] bg-white font-bold text-sm outline-none">
+                    <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Pilih Produk</label>
+                    <select name="product_id" x-model="saleProductId" class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white font-normal text-sm outline-none">
                         @foreach ($products as $prod)
                             <option value="{{ $prod->id }}">{{ $prod->name }}</option>
                         @endforeach
@@ -48,26 +48,26 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-[#18181B] mb-1.5">Jumlah Porsi</label>
-                        <div class="flex items-center justify-between h-12 rounded-2xl border border-[#E4E4E7] bg-white px-2">
-                            <button type="button" @click="saleQty = Math.max(1, saleQty - 1)" class="w-9 h-9 rounded-xl bg-[#F4F4F5] font-extrabold text-lg text-[#18181B] cursor-pointer">-</button>
+                        <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Jumlah Porsi</label>
+                        <div class="flex items-center justify-between h-11 rounded-xl border border-[#E4E4E7] bg-white px-2">
+                            <button type="button" @click="saleQty = Math.max(1, saleQty - 1)" class="w-8 h-8 rounded-lg bg-[#F4F4F5] font-medium text-base text-[#18181B] cursor-pointer">-</button>
                             <div class="flex items-center gap-1">
-                                <input type="number" name="qty" x-model.number="saleQty" min="1" class="w-16 text-center font-extrabold text-base tabular-nums outline-none">
-                                <span class="text-xs font-semibold text-[#71717A]">porsi</span>
+                                <input type="number" name="qty" x-model.number="saleQty" min="1" class="w-14 text-center font-medium text-sm tabular-nums outline-none">
+                                <span class="text-xs text-[#71717A]">porsi</span>
                             </div>
-                            <button type="button" @click="saleQty = saleQty + 1" class="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] font-extrabold text-lg text-[#C2410C] cursor-pointer">+</button>
+                            <button type="button" @click="saleQty = saleQty + 1" class="w-8 h-8 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] font-medium text-base text-[#C2410C] cursor-pointer">+</button>
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#18181B] mb-1.5">Estimasi Omzet</label>
-                        <div class="h-12 px-4 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center font-extrabold text-base text-[#C2410C] tabular-nums">
+                        <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Estimasi Omzet</label>
+                        <div class="h-11 px-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center font-medium text-sm sm:text-[15px] text-[#C2410C] tabular-nums">
                             Rp <span x-text="fmt(estimasiOmzet)"></span>
                         </div>
                     </div>
                 </div>
 
-                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer">
                     + Simpan Produk Terjual
                 </button>
                 @if (!($isPro ?? true))

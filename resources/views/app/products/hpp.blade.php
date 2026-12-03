@@ -36,8 +36,11 @@
             <a href="{{ route('app.products.index') }}" class="px-4 py-2 rounded-full bg-white border border-[#E4E4E7] text-xs font-semibold text-[#52525B] hover:border-[#EA580C]">
                 <- Kembali ke Tambah Produk
             </a>
-            <div class="text-xs sm:text-sm font-semibold text-[#18181B]">
-                Produk Aktif: <strong>{{ $product->name }}</strong> (Harga Offline @rupiah($product->offline_price_idr))
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#18181B]">
+                @if ($product->photoUrl())
+                    <img src="{{ $product->photoUrl() }}" alt="{{ $product->name }}" class="w-8 h-8 rounded-lg object-cover border border-[#E4E4E7]">
+                @endif
+                <span>Produk Aktif: <span class="font-medium">{{ $product->name }}</span> (Harga Offline @rupiah($product->offline_price_idr))</span>
             </div>
         </div>
 
@@ -103,26 +106,26 @@
                 </div>
 
                 {{-- Live Summary Hero --}}
-                <div :class="offlineProfit < 0 ? 'bg-[#DC2626]' : 'rinciin-orange-card'" class="rounded-3xl p-6 text-white space-y-4">
-                    <div class="grid grid-cols-2 gap-4 pb-4 border-b border-white/25">
+                <div :class="offlineProfit < 0 ? 'bg-[#DC2626]' : 'rinciin-orange-card'" class="rounded-2xl p-4 sm:p-5 text-white space-y-3">
+                    <div class="grid grid-cols-2 gap-4 pb-3 border-b border-white/25">
                         <div>
-                            <div class="text-xs font-bold uppercase opacity-80">Total Modal HPP</div>
-                            <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-1">Rp <span x-text="fmt(totalHpp)"></span></div>
+                            <div class="text-[11px] uppercase opacity-80">Total Modal HPP</div>
+                            <div class="text-lg sm:text-xl font-medium tabular-nums mt-0.5">Rp <span x-text="fmt(totalHpp)"></span></div>
                         </div>
                         <div>
-                            <div class="text-xs font-bold uppercase opacity-80">Harga Offline</div>
-                            <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-1">@rupiah($product->offline_price_idr)</div>
+                            <div class="text-[11px] uppercase opacity-80">Harga Offline</div>
+                            <div class="text-lg sm:text-xl font-medium tabular-nums mt-0.5">@rupiah($product->offline_price_idr)</div>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between font-bold">
+                    <div class="flex items-center justify-between text-sm font-medium">
                         <span x-text="offlineProfit < 0 ? 'ALARM BONCOS OFFLINE:' : 'Untung Bersih Offline:'"></span>
-                        <span class="text-xl tabular-nums">
+                        <span class="text-base sm:text-lg tabular-nums">
                             <span x-text="offlineProfit < 0 ? '-Rp ' : '+Rp '"></span><span x-text="fmt(offlineProfit)"></span> / porsi
                         </span>
                     </div>
                 </div>
 
-                <button type="submit" class="w-full h-13 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-base transition cursor-pointer">
+                <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer">
                     Simpan Rincian HPP
                 </button>
                 @if (!($isPro ?? false))

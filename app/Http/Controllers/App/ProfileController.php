@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -40,15 +41,32 @@ class ProfileController extends Controller
                 Rule::unique('users', 'email_optional')->ignore($user->id),
             ],
             'business_name_optional' => ['required', 'string', 'max:120'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_avatar' => ['nullable', 'boolean'],
         ], [
             'email_optional.email' => 'Format email kurang tepat.',
             'email_optional.unique' => 'Email ini sudah dipakai akun lain.',
             'business_name_optional.required' => 'Nama bisnis / usaha tidak boleh kosong.',
+            'avatar.image' => 'Foto profil harus berupa file gambar (JPG, PNG, atau WebP).',
+            'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
         ]);
 
+        $avatarPath = $user->avatar_path;
+        if ($request->boolean('remove_avatar') && $avatarPath) {
+            Storage::disk('public')->delete($avatarPath);
+            $avatarPath = null;
+        }
+        if ($request->hasFile('avatar')) {
+            if ($avatarPath) {
+                Storage::disk('public')->delete($avatarPath);
+            }
+            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+        }
+
         $user->update([
-            'full_name_optional' => $validated['full_name_optional'] ? trim($validated['full_name_optional']) : null,
-            'email_optional' => $validated['email_optional'] ? trim(strtolower($validated['email_optional'])) : null,
+            'full_name_optional' => ! empty($validated['full_name_optional']) ? trim($validated['full_name_optional']) : null,
+            'email_optional' => ! empty($validated['email_optional']) ? trim(strtolower($validated['email_optional'])) : null,
+            'avatar_path' => $avatarPath,
         ]);
 
         $activeProfile->update([

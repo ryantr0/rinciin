@@ -14,7 +14,7 @@ class OnboardingStarterService
 {
     /**
      * Buat atau ambil user berdasarkan nomor WA ternormalisasi.
-     * Jika baru, otomatis buat profil usaha default + 1 produk contoh lengkap dengan HPP.
+     * Jika baru, otomatis buat profil usaha default tanpa produk dummy.
      *
      * @return array{user: User, is_new: bool}
      */
@@ -55,36 +55,10 @@ class OnboardingStarterService
 
     public function createDefaultBusinessAndSample(User $user): BusinessProfile
     {
-        $profile = BusinessProfile::query()->create([
+        return BusinessProfile::query()->create([
             'user_id' => $user->id,
             'business_name_optional' => 'Usaha Saya',
             'is_default' => true,
         ]);
-
-        $sample = Product::query()->create([
-            'business_profile_id' => $profile->id,
-            'name' => 'Ayam Geprek Sambal Matah (Contoh)',
-            'category' => 'Makanan',
-            'offline_price_idr' => 20000,
-            'cached_hpp_idr' => 14000,
-            'is_boncos' => false,
-            'is_sample' => true,
-        ]);
-
-        $items = [
-            ['group_type' => HppGroupType::BahanBaku->value, 'item_name' => 'Ayam fillet + bumbu', 'cost_idr' => 7500, 'sort_order' => 1],
-            ['group_type' => HppGroupType::BahanBaku->value, 'item_name' => 'Nasi putih + sambal matah', 'cost_idr' => 3500, 'sort_order' => 2],
-            ['group_type' => HppGroupType::BahanBaku->value, 'item_name' => 'Minyak goreng + gas', 'cost_idr' => 1000, 'sort_order' => 3],
-            ['group_type' => HppGroupType::Kemasan->value, 'item_name' => 'Box kraft + sendok + tisu', 'cost_idr' => 2000, 'sort_order' => 4],
-        ];
-
-        foreach ($items as $row) {
-            ProductHppItem::query()->create([
-                'product_id' => $sample->id,
-                ...$row,
-            ]);
-        }
-
-        return $profile;
     }
 }

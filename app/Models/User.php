@@ -16,6 +16,7 @@ class User extends Authenticatable
         'whatsapp_number',
         'full_name_optional',
         'email_optional',
+        'avatar_path',
         'whatsapp_verified_at',
         'free_calc_used',
         'free_hpp_used',
@@ -93,6 +94,11 @@ class User extends Authenticatable
         }
 
         return strtoupper(mb_substr($source, 0, 2));
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? '/storage/'.ltrim($this->avatar_path, '/') : null;
     }
 
     public function formattedWhatsapp(): string

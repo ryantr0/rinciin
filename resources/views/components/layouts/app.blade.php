@@ -25,13 +25,13 @@
     <x-seo-head :title="$title.' - Rinciin'" description="Workspace merchant Rinciin untuk hitung harga jual 4 platform, rincian HPP, penjualan, dan arus kas harian." robots="noindex, nofollow" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script>
         try { document.documentElement.classList.toggle('sidebar-ciut', localStorage.rinciinSidebarCiut === '1'); } catch (e) {}
     </script>
 </head>
-<body class="h-full min-h-screen bg-[#FAFAFA] text-[#18181B] antialiased lg:h-screen lg:overflow-hidden lg:bg-[#FFF7ED]"
+<body data-rinciin-app class="h-full min-h-screen bg-[#FAFAFA] text-[#18181B] antialiased lg:h-screen lg:overflow-hidden lg:bg-[#EA580C]"
       x-data="{
           ciut: document.documentElement.classList.contains('sidebar-ciut'),
           alihCiut() {
@@ -41,68 +41,88 @@
           }
       }">
 
-    {{-- Desktop Left Sidebar (Pesanvo-style fixed layer behind boxed page) --}}
-    <aside class="panel-sidebar fixed inset-y-0 left-0 z-40 hidden lg:flex lg:w-64 flex-col bg-transparent p-4 justify-between">
-        <div class="space-y-4 overflow-y-auto pr-0.5">
+    {{-- Desktop Left Sidebar (Orange Rinciin layer behind boxed page) --}}
+    <aside class="panel-sidebar fixed inset-y-0 left-0 z-40 hidden lg:flex lg:w-72 flex-col bg-transparent px-5 py-6 justify-between">
+        <div class="space-y-6 overflow-y-auto overflow-x-hidden px-0.5">
             <div class="flex items-center px-1">
-                <a href="{{ route('app.calculator.index') }}" class="flex items-center gap-2.5">
-                    <span class="w-9 h-9 rounded-xl bg-white border border-[#FED7AA] flex items-center justify-center p-1 shadow-xs">
+                <a href="{{ route('app.calculator.index') }}" class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-xl bg-white flex items-center justify-center p-1.5 shadow-sm">
                         <img src="/images/rinciin/rinciin-icon-192.png" alt="Rinciin" class="w-full h-full object-contain">
                     </span>
-                    <span class="font-bold text-lg tracking-tight text-[#18181B]">Rinciin</span>
+                    <span class="font-medium text-lg tracking-tight text-white">Rinciin</span>
                 </a>
             </div>
 
-            {{-- 4 Main Navigation Menus --}}
-            <nav class="space-y-1">
+            {{-- 4 Main Navigation Menus on Orange Sidebar --}}
+            <nav class="space-y-2.5">
                 <a href="{{ route('app.calculator.index') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition {{ $activeMenu === 'calculator' ? 'bg-[#EA580C] text-white shadow-xs' : 'text-[#52525B] hover:bg-white/80 hover:text-[#18181B]' }}">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                   class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-medium transition {{ $activeMenu === 'calculator' ? 'bg-white text-[#EA580C] shadow-sm' : 'text-white/90 hover:bg-white/15 hover:text-white' }}">
+                    <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span>Hitung Cepat</span>
                 </a>
 
                 <a href="{{ route('app.products.index') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition {{ $activeMenu === 'products' ? 'bg-[#EA580C] text-white shadow-xs' : 'text-[#52525B] hover:bg-white/80 hover:text-[#18181B]' }}">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                   class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-medium transition {{ $activeMenu === 'products' ? 'bg-white text-[#EA580C] shadow-sm' : 'text-white/90 hover:bg-white/15 hover:text-white' }}">
+                    <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     <span>Tambah Produk</span>
                 </a>
 
                 <a href="{{ route('app.sales.index') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition {{ $activeMenu === 'sales' ? 'bg-[#EA580C] text-white shadow-xs' : 'text-[#52525B] hover:bg-white/80 hover:text-[#18181B]' }}">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                   class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-medium transition {{ $activeMenu === 'sales' ? 'bg-white text-[#EA580C] shadow-sm' : 'text-white/90 hover:bg-white/15 hover:text-white' }}">
+                    <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                     <span>Penjualan &amp; Pendapatan</span>
                 </a>
 
                 <a href="{{ route('app.cashflow.index') }}"
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition {{ $activeMenu === 'cashflow' ? 'bg-[#EA580C] text-white shadow-xs' : 'text-[#52525B] hover:bg-white/80 hover:text-[#18181B]' }}">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                   class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-medium transition {{ $activeMenu === 'cashflow' ? 'bg-white text-[#EA580C] shadow-sm' : 'text-white/90 hover:bg-white/15 hover:text-white' }}">
+                    <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                     <span>Arus Kas</span>
                 </a>
             </nav>
 
-            <div class="p-3 rounded-2xl border border-[#FED7AA] bg-white/90">
-                <div class="text-[11px] font-semibold text-[#71717A] mb-2">Platform Didukung</div>
-                <div class="grid grid-cols-4 gap-2 items-center">
-                    <div class="bg-[#FAFAFA] rounded-lg p-1.5 border border-[#E4E4E7] flex items-center justify-center h-8"><img src="/images/platforms/shopeefood_icon.svg" alt="ShopeeFood" class="h-5 object-contain"></div>
-                    <div class="bg-[#FAFAFA] rounded-lg p-1.5 border border-[#E4E4E7] flex items-center justify-center h-8"><img src="/images/platforms/grabfood_green.png" alt="GrabFood" class="h-4 object-contain"></div>
-                    <div class="bg-[#FAFAFA] rounded-lg p-1.5 border border-[#E4E4E7] flex items-center justify-center h-8"><img src="/images/platforms/gofood_icon.svg" alt="GoFood" class="h-5 object-contain"></div>
-                    <div class="bg-[#FAFAFA] rounded-lg p-1.5 border border-[#E4E4E7] flex items-center justify-center h-8"><img src="/images/platforms/maxim_badge.png" alt="Maxim Food" class="h-4 object-contain"></div>
+            {{-- Platform Didukung 2x2 rapat dengan background putih per logo agar jelas di sidebar orange --}}
+            <div class="px-1 pt-2 space-y-2.5">
+                <div class="text-xs font-medium text-white/85">Platform Didukung</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
+                        <img src="/images/platforms/shopeefood_full.svg" alt="ShopeeFood" class="h-7 w-auto object-contain">
+                    </div>
+                    <div class="bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
+                        <img src="/images/platforms/grabfood_green.png" alt="GrabFood" class="h-3.5 w-auto object-contain">
+                    </div>
+                    <div class="bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
+                        <img src="/images/platforms/Gofood_logo.svg" alt="GoFood" class="h-4 w-auto object-contain">
+                    </div>
+                    <div class="bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
+                        <img src="/images/platforms/maxim_full.png" alt="Maxim Food" class="h-4 w-auto object-contain">
+                    </div>
                 </div>
             </div>
         </div>
 
-        <a href="{{ route('app.profile.edit') }}" class="flex items-center gap-3 p-3 rounded-2xl border border-[#FED7AA] hover:border-[#EA580C] transition bg-white/95 shrink-0">
-            <span class="w-9 h-9 rounded-full bg-[#EA580C] text-white font-bold text-xs flex items-center justify-center shrink-0">{{ $user?->initials() }}</span>
-            <div class="min-w-0">
-                <div class="text-sm font-bold text-[#18181B] truncate">{{ $user?->displayName() }}</div>
-                <div class="text-xs text-[#71717A] truncate">{{ $user?->email_optional ?: $user?->formattedWhatsapp() }}</div>
+        {{-- Sidebar Footer Profil bersih tanpa background kartu di atas sidebar orange --}}
+        <a href="{{ route('app.profile.edit') }}"
+           class="group flex items-center justify-between gap-3 pt-3.5 px-1 border-t border-white/20 transition shrink-0">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+                @if ($user?->avatarUrl())
+                    <img src="{{ $user->avatarUrl() }}" alt="{{ $user?->displayName() }}" class="w-10 h-10 rounded-full object-cover ring-2 ring-white/90 shadow-xs shrink-0">
+                @else
+                    <span class="w-10 h-10 rounded-full bg-white text-[#EA580C] font-medium text-xs flex items-center justify-center shadow-xs shrink-0">{{ $user?->initials() }}</span>
+                @endif
+                <div class="min-w-0 flex-1">
+                    <div class="text-sm font-medium text-white group-hover:text-white/90 transition truncate">{{ $user?->displayName() }}</div>
+                    <div class="text-xs text-white/80 truncate">{{ $user?->email_optional ?: $user?->formattedWhatsapp() }}</div>
+                </div>
             </div>
+            <svg class="w-4 h-4 text-white/80 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+            </svg>
         </a>
     </aside>
 
     {{-- Inset Boxed Page Frame (Pesanvo desktop container) --}}
-    <div class="konten-utama lg:h-screen lg:pl-64 lg:pr-2.5 lg:py-2.5">
-        <div class="min-h-screen lg:min-h-0 lg:flex lg:h-full lg:flex-col lg:rounded-2xl lg:border lg:border-[#E4E4E7] lg:bg-white lg:overflow-y-auto lg:shadow-xs">
+    <div class="konten-utama lg:h-screen lg:pl-72 lg:pr-2.5 lg:py-2.5">
+        <div class="min-h-screen lg:min-h-0 lg:flex lg:h-full lg:flex-col lg:rounded-2xl lg:border lg:border-white/20 lg:bg-white lg:overflow-y-auto lg:shadow-lg">
 
             {{-- GAP-02: Banner Mode Support Impersonation --}}
             @if (!empty($impersonatedByAdminName))
@@ -120,8 +140,8 @@
                 </div>
             @endif
 
-            {{-- Sticky Header Inside Boxed Window --}}
-            <header class="sticky top-0 z-30 shrink-0 bg-[#FFFFFF]/95 backdrop-blur border-b border-[#E4E4E7] px-4 lg:px-6 h-16 flex items-center justify-between gap-3 {{ empty($impersonatedByAdminName) ? 'lg:rounded-t-2xl' : '' }}">
+            {{-- Unified Header: Mobile Clear Liquid Glass Pill / Desktop Clean Sticky Header --}}
+            <header class="fixed {{ !empty($impersonatedByAdminName) ? 'top-14' : 'top-3.5' }} inset-x-4 max-w-lg mx-auto z-40 h-16 px-3.5 rounded-full rinciin-glass-pill lg:sticky lg:top-0 lg:inset-x-auto lg:max-w-none lg:mx-0 lg:z-30 lg:h-16 lg:px-6 lg:rounded-none lg:bg-[#FFFFFF]/95 lg:backdrop-blur lg:shadow-none lg:border-0 lg:border-b lg:border-[#E4E4E7] flex items-center justify-between gap-2.5 shrink-0 {{ empty($impersonatedByAdminName) ? 'lg:rounded-t-2xl' : '' }}">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <button type="button" @click="alihCiut()"
                             class="-ml-1 hidden rounded-lg p-2 text-[#71717A] hover:bg-[#F4F4F5] hover:text-[#18181B] lg:inline-flex cursor-pointer"
@@ -132,45 +152,33 @@
                     </button>
 
                     @if ($backUrl)
-                        <a href="{{ $backUrl }}" class="w-9 h-9 rounded-full border border-[#E4E4E7] bg-white flex items-center justify-center text-[#18181B] shrink-0" aria-label="Kembali">
+                        <a href="{{ $backUrl }}" class="w-10 h-10 rounded-full border border-white/80 lg:border-[#E4E4E7] bg-white/80 lg:bg-white flex items-center justify-center text-[#18181B] shadow-2xs shrink-0 hover:bg-white transition" aria-label="Kembali">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         </a>
                     @else
-                        <a href="{{ route('app.calculator.index') }}" class="lg:hidden w-9 h-9 rounded-xl bg-white border border-[#E4E4E7] flex items-center justify-center p-1 shrink-0">
+                        <a href="{{ route('app.calculator.index') }}" class="lg:hidden w-10 h-10 rounded-[13px] bg-white/90 border border-white shadow-xs flex items-center justify-center p-1.5 shrink-0">
                             <img src="/images/rinciin/rinciin-icon-192.png" alt="Rinciin" class="w-full h-full object-contain">
                         </a>
                     @endif
-                    <h1 class="font-bold text-lg lg:text-xl tracking-tight text-[#18181B] truncate">{{ $headerTitle }}</h1>
+                    <h1 class="font-medium text-[15px] sm:text-base lg:text-[17px] tracking-tight text-[#18181B] truncate">{{ $headerTitle }}</h1>
                 </div>
 
-                <div class="flex lg:hidden items-center gap-2 shrink-0">
-                    @if ($headerBadge)
-                        <span class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]">
-                            {{ $headerBadge }}
-                        </span>
-                    @endif
-
-                    @if ($isPro)
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
-                            Pro Aktif
-                        </span>
-                    @else
-                        <a href="{{ route('app.billing.paywall') }}" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">
-                            Gratis: {{ $remaining }}x lagi
-                        </a>
-                    @endif
-
-                    {{-- Header-Only Profile Button --}}
+                <div class="flex lg:hidden items-center shrink-0">
+                    {{-- Mobile Header Right: Avatar Profil saja tanpa badge/icon setting --}}
                     <a href="{{ route('app.profile.edit') }}"
-                       class="relative inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border {{ $activeMenu === 'profile' ? 'border-[#EA580C] bg-[#FFF7ED]' : 'border-[#E4E4E7] bg-white hover:border-[#EA580C]' }} transition">
-                        <span class="w-7 h-7 rounded-full bg-[#EA580C] text-white text-xs font-bold flex items-center justify-center">{{ $user?->initials() }}</span>
-                        <span class="hidden md:inline text-xs font-semibold text-[#18181B]">Profil</span>
-                        <svg class="w-3.5 h-3.5 text-[#71717A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                       class="w-9 h-9 rounded-full overflow-hidden border {{ $activeMenu === 'profile' ? 'border-[#EA580C] ring-2 ring-[#EA580C]/25' : 'border-white/90' }} bg-[#EA580C] text-white flex items-center justify-center shadow-xs transition shrink-0"
+                       aria-label="Profil"
+                       title="Profil">
+                        @if ($user?->avatarUrl())
+                            <img src="{{ $user->avatarUrl() }}" alt="{{ $user?->displayName() }}" class="w-full h-full object-cover">
+                        @else
+                            <span class="text-xs font-medium">{{ $user?->initials() }}</span>
+                        @endif
                     </a>
                 </div>
             </header>
 
-            <main class="max-w-6xl w-full mx-auto px-4 lg:px-8 pt-5 pb-24 lg:pb-10 space-y-4">
+            <main class="max-w-6xl w-full mx-auto px-4 lg:px-8 pt-24 lg:pt-5 pb-28 lg:pb-10 space-y-4">
                 {{-- GAP-16: Expired Subscription Read-Only Banner --}}
                 @if ($user?->plan_status?->value === 'expired')
                     <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -210,28 +218,99 @@
         </div>
     </div>
 
-    {{-- Mobile Bottom 4-Tab Floating Dock (NO Profile tab here!) --}}
-    <nav class="lg:hidden fixed bottom-3 inset-x-3 z-40 bg-[#FFFFFF]/95 backdrop-blur border border-[#E4E4E7] rounded-3xl shadow-lg px-2 py-1.5 grid grid-cols-4 gap-1">
-        <a href="{{ route('app.calculator.index') }}"
-           class="flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold transition {{ $activeMenu === 'calculator' ? 'bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA]' : 'text-[#52525B]' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            <span>Hitung Cepat</span>
-        </a>
-        <a href="{{ route('app.products.index') }}"
-           class="flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold transition {{ $activeMenu === 'products' ? 'bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA]' : 'text-[#52525B]' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-            <span>Tambah Produk</span>
-        </a>
-        <a href="{{ route('app.sales.index') }}"
-           class="flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold transition {{ $activeMenu === 'sales' ? 'bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA]' : 'text-[#52525B]' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-            <span>Penjualan</span>
-        </a>
-        <a href="{{ route('app.cashflow.index') }}"
-           class="flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-semibold transition {{ $activeMenu === 'cashflow' ? 'bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA]' : 'text-[#52525B]' }}">
-            <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-            <span>Arus Kas</span>
-        </a>
-    </nav>
+    {{-- Mobile Bottom 4-Tab Clear Liquid Glass Floating Dock (gaya Flustra mobile, NO Profile tab!) --}}
+    @php
+        $dockActiveIndex = match ($activeMenu) {
+            'calculator' => 0,
+            'products' => 1,
+            'sales' => 2,
+            'cashflow' => 3,
+            default => -1,
+        };
+    @endphp
+    <div class="fixed bottom-4 rinciin-dock-safe inset-x-4 z-50 max-w-lg mx-auto lg:hidden transition-all duration-300 ease-out origin-bottom"
+         x-data="{
+             activeTab: {{ $dockActiveIndex }},
+             hoverTab: null,
+             isShrunk: false,
+             lastScrollY: 0,
+             initScrollListener() {
+                 window.addEventListener('scroll', () => {
+                     const currentScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+                     if (currentScrollY > this.lastScrollY && currentScrollY > 60) {
+                         this.isShrunk = true;
+                     } else if (currentScrollY < this.lastScrollY) {
+                         this.isShrunk = false;
+                     }
+                     this.lastScrollY = currentScrollY <= 0 ? 0 : currentScrollY;
+                 }, { passive: true });
+             }
+         }"
+         x-init="initScrollListener()"
+         :class="isShrunk ? 'scale-[0.92] translate-y-1.5 opacity-90' : 'scale-100 translate-y-0 opacity-100'">
+        <nav class="rinciin-glass-dock rounded-full px-1.5 py-1.5 flex items-center relative w-full h-16 transition-all duration-300" aria-label="Navigasi utama">
+            {{-- Sliding Active Liquid Glass Bubble Indicator --}}
+            <div class="absolute inset-y-1.5 transition-all duration-500 rinciin-cubic-spring pointer-events-none z-0"
+                 :style="'width: 25%; left: ' + (activeTab >= 0 ? (activeTab * 25) : 0) + '%; opacity: ' + (activeTab >= 0 ? 1 : 0) + ';'">
+                <div class="rinciin-liquid-bubble w-full h-full relative overflow-hidden">
+                    <div class="rinciin-shimmer-beam"></div>
+                </div>
+            </div>
+
+            {{-- Ghost Hover Pill Indicator --}}
+            <div class="absolute inset-y-1.5 transition-all duration-300 ease-out pointer-events-none z-0"
+                 :style="'width: 25%; left: ' + (hoverTab !== null && hoverTab !== activeTab ? (hoverTab * 25) : 0) + '%; opacity: ' + (hoverTab !== null && hoverTab !== activeTab ? 1 : 0) + ';'">
+                <div class="rinciin-ghost-bubble w-full h-full"></div>
+            </div>
+
+            {{-- 1: Hitung Cepat --}}
+            <a href="{{ route('app.calculator.index') }}"
+               @click="activeTab = 0"
+               @mouseenter="hoverTab = 0"
+               @mouseleave="hoverTab = null"
+               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'calculator' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
+                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'calculator' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span class="text-[10px] font-medium tracking-tight leading-none">Hitung Cepat</span>
+                </div>
+            </a>
+
+            {{-- 2: Produk --}}
+            <a href="{{ route('app.products.index') }}"
+               @click="activeTab = 1"
+               @mouseenter="hoverTab = 1"
+               @mouseleave="hoverTab = null"
+               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'products' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
+                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'products' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    <span class="text-[10px] font-medium tracking-tight leading-none">Produk</span>
+                </div>
+            </a>
+
+            {{-- 3: Penjualan --}}
+            <a href="{{ route('app.sales.index') }}"
+               @click="activeTab = 2"
+               @mouseenter="hoverTab = 2"
+               @mouseleave="hoverTab = null"
+               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'sales' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
+                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'sales' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    <span class="text-[10px] font-medium tracking-tight leading-none">Penjualan</span>
+                </div>
+            </a>
+
+            {{-- 4: Arus Kas --}}
+            <a href="{{ route('app.cashflow.index') }}"
+               @click="activeTab = 3"
+               @mouseenter="hoverTab = 3"
+               @mouseleave="hoverTab = null"
+               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'cashflow' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
+                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'cashflow' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                    <span class="text-[10px] font-medium tracking-tight leading-none">Arus Kas</span>
+                </div>
+            </a>
+        </nav>
+    </div>
 </body>
 </html>

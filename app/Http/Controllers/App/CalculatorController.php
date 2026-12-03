@@ -37,7 +37,27 @@ class CalculatorController extends Controller
             $demo = session('pending_demo_calc');
             session()->forget(['unlock_demo_on_load', 'pending_demo_calc']);
 
-            $demoProduct = $products->first();
+            $demoName = trim((string) ($demo['product_name'] ?? ''));
+            $demoOffline = (int) ($demo['offline_idr'] ?? 20000);
+            $demoHpp = (int) ($demo['hpp_idr'] ?? 14000);
+
+            $demoProduct = $products->first(fn (Product $p) => $p->name === $demoName)
+                ?? $products->first(fn (Product $p) => $p->is_sample && $p->offline_price_idr === $demoOffline && $p->cached_hpp_idr === $demoHpp);
+
+            if (! $demoProduct && $demoName !== '') {
+                $demoProduct = Product::query()->create([
+                    'business_profile_id' => $profile->id,
+                    'name' => $demoName,
+                    'category' => 'Makanan',
+                    'offline_price_idr' => max(500, $demoOffline),
+                    'cached_hpp_idr' => max(0, $demoHpp),
+                    'is_boncos' => $demoHpp > $demoOffline,
+                    'is_sample' => true,
+                ]);
+                $products = $profile->products()->orderByDesc('id')->get();
+            }
+
+            $demoProduct = $demoProduct ?? $products->first();
             $demoPlatform = $platforms->firstWhere('code', $demo['platform_code'] ?? 'shopeefood') ?? $platforms->first();
 
             if ($demoProduct && $demoPlatform) {

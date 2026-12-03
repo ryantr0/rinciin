@@ -21,14 +21,14 @@
             this.display = digits ? this.raw.toLocaleString('id-ID') : '';
         }
     }"
-    class="flex items-center h-13 rounded-2xl bg-[#FFFFFF] border {{ $borderClass }} overflow-hidden transition">
-    <span class="px-4 h-full bg-[#F4F4F5] text-sm font-bold text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
+    class="flex items-center h-11 rounded-xl bg-[#FFFFFF] border {{ $borderClass }} overflow-hidden transition">
+    <span class="px-3.5 h-full bg-[#F4F4F5] text-xs font-medium text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
     <input type="text"
            inputmode="numeric"
            x-model="display"
            @input="onInput"
            placeholder="{{ $placeholder }}"
            {{ $required ? 'required' : '' }}
-           class="w-full h-full px-3.5 text-lg font-bold tabular-nums bg-transparent outline-none {{ $textClass }}">
+           class="w-full h-full px-3 text-sm sm:text-[15px] font-medium tabular-nums bg-transparent outline-none {{ $textClass }}">
     <input type="hidden" name="{{ $name }}" :value="raw">
 </div>

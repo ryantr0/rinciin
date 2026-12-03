@@ -10,22 +10,22 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {{-- Left Column: Hero Saldo Akhir + Income + Expense Detail + Alarm Boncos + Export --}}
-            <div class="lg:col-span-6 bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-5">
-                <div class="rinciin-orange-card rounded-3xl p-5 text-white space-y-4">
+            <div class="lg:col-span-6 bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4">
+                <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white space-y-3">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <div class="text-[11px] font-bold uppercase opacity-80">Saldo Kas Akhir Hari Ini</div>
-                            <div class="text-3xl font-extrabold tabular-nums mt-0.5">@rupiah($summary['saldo_kas_akhir'])</div>
+                            <div class="text-[11px] uppercase opacity-80">Saldo Kas Akhir Hari Ini</div>
+                            <div class="text-xl sm:text-2xl font-medium tabular-nums mt-0.5">@rupiah($summary['saldo_kas_akhir'])</div>
                         </div>
                         {{-- GAP-08: Clickable Opening Balance Chip --}}
                         <button type="button" @click="openingModal = true"
-                                class="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-bold backdrop-blur transition cursor-pointer">
+                                class="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-medium backdrop-blur transition cursor-pointer">
                             Saldo Awal: @rupiah($summary['opening_balance_idr']) ✎
                         </button>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-white/25 text-xs font-bold tabular-nums">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-white/25 text-xs font-medium tabular-nums">
                         <div class="px-2.5 py-2 rounded-xl bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
                             Masuk: +@rupiah($summary['total_kas_masuk'])
                         </div>
