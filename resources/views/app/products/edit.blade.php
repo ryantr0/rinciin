@@ -4,7 +4,7 @@
         $categories[] = $selectedCategory;
     }
 @endphp
-<x-layouts.app :title="'Ubah Menu - '.$product->name" activeMenu="products" headerTitle="Ubah Data Menu" :backUrl="route('app.products.show', $product)" :headerBadge="$product->category">
+<x-layouts.app :title="'Ubah Menu '.$product->name" activeMenu="products" headerTitle="Ubah Data Menu" :backUrl="route('app.products.show', $product)" :headerBadge="$product->category">
     <div class="max-w-lg mx-auto space-y-5"
          x-data="{
              csrfToken: @js(csrf_token()),
@@ -52,7 +52,13 @@
         <div class="bg-white rounded-3xl border border-[#FED7AA] p-5 sm:p-6 space-y-5">
             <h2 class="font-normal text-lg text-[#18181B]">Ubah Data Menu</h2>
 
-            <form method="POST" action="{{ route('app.products.update', $product) }}" enctype="multipart/form-data" class="space-y-4">
+            <form method="POST" action="{{ route('app.products.update', $product) }}"
+                  enctype="multipart/form-data"
+                  data-swal-confirm="edit"
+                  data-swal-title="Simpan Perubahan Menu?"
+                  data-swal-text="Data menu {{ $product->name }} akan langsung diperbarui."
+                  data-swal-confirm-text="Ya, Simpan"
+                  class="space-y-4">
                 @csrf
                 @method('PUT')
 
@@ -101,7 +107,7 @@
                     </div>
                     <div x-show="addingCategory" x-cloak class="pt-1 space-y-1.5">
                         <div class="flex items-center gap-2">
-                            <input type="text" x-ref="catInput" x-model="newCategoryName" @keydown.enter.prevent="saveNewCategory()" maxlength="60" placeholder="Misal: Snack, Dessert"
+                            <input type="text" x-ref="catInput" x-model="newCategoryName" @keydown.enter.prevent="saveNewCategory()" maxlength="60"
                                    class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
                             <button type="button" @click="saveNewCategory()" :disabled="categorySaving"
                                     class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-medium transition cursor-pointer shrink-0">
@@ -114,7 +120,7 @@
 
                 <div>
                     <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Harga Offline (Warung)</label>
-                    <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', $product->offline_price_idr)" placeholder="20.000" required />
+                    <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', $product->offline_price_idr)" required />
                 </div>
 
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">

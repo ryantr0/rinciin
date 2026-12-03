@@ -14,8 +14,14 @@ class PaymentWebhookLog extends Model
         'provider',
         'external_event_id',
         'signature_valid',
+        'status',
+        'transaction_id',
+        'attempt_count',
+        'last_error',
+        'locked_until',
         'payload_json',
         'processed_at',
+        'completed_at',
         'created_at',
     ];
 
@@ -23,8 +29,11 @@ class PaymentWebhookLog extends Model
     {
         return [
             'signature_valid' => 'boolean',
+            'attempt_count' => 'integer',
             'payload_json' => 'array',
+            'locked_until' => 'datetime',
             'processed_at' => 'datetime',
+            'completed_at' => 'datetime',
             'created_at' => 'datetime',
         ];
     }

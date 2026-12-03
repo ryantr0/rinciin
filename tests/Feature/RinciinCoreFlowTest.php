@@ -12,10 +12,14 @@ use App\Models\Platform;
 use App\Models\Product;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\WhatsappOtp;
+use App\Services\Auth\WhatsAppOtpService;
 use App\Services\Billing\SubscriptionBillingService;
+use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
 use Database\Seeders\RinciinCoreSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -571,11 +575,21 @@ class RinciinCoreFlowTest extends TestCase
             'offline_price_idr' => 18000,
         ]);
 
-        // Halaman Tambah Menu punya link langsung Input HPP / Detail di bawah menu
+        // Halaman Tambah Menu memakai baris 1-tap langsung ke Detail Menu tanpa teks Input HPP/Detail maupun pill kategori/Aman di list
         $this->actingAs($user)->get('/app/produk')
             ->assertOk()
-            ->assertSee('Input HPP')
-            ->assertSee('Detail');
+            ->assertSee(route('app.products.show', $menu), false)
+            ->assertDontSee('Input HPP')
+            ->assertDontSee('>Aman<', false)
+            ->assertDontSee('>Boncos<', false);
+
+        // Di halaman Detail Menu, pill kategori & status tetap tampil saat menu diklik, plus toggle switch di samping Hapus Menu
+        $this->actingAs($user)->get(route('app.products.show', $menu))
+            ->assertOk()
+            ->assertSee('Mie')
+            ->assertSee('Atur Rincian HPP')
+            ->assertSee('role="switch"', false)
+            ->assertDontSee('Klik untuk Nonaktifkan');
 
         // Halaman Rincian HPP pakai label baru, mulai langsung di ml tanpa placeholder Satuan, & bebas kelas bold
         $hppPage = $this->actingAs($user)->get("/app/produk/{$menu->id}/hpp");
@@ -608,14 +622,16 @@ class RinciinCoreFlowTest extends TestCase
             'cost_idr' => 600,
         ]);
 
-        // Halaman Penjualan: label baru, tanpa card terpisah Produk Direfund, ada tab Setting di bottom nav, dan bebas kelas bold
+        // Halaman Penjualan: label baru, kalender mobile & hapus bagian operasional non-bahan, ada tab Setting di bottom nav, dan bebas kelas bold
         $salesPage = $this->actingAs($user)->get('/app/penjualan');
         $salesPage->assertOk()
             ->assertSee('Pendapatan Omzet Harian')
             ->assertSee('Catatan Omzet Terjual')
-            ->assertSee('Potongan Operasional (Dari Arus Kas)')
             ->assertSee('Menu Direfund')
             ->assertSee('Setting')
+            ->assertDontSee('Potongan Operasional (Dari Arus Kas)')
+            ->assertDontSee('Belanja bahan masuk kas riil')
+            ->assertDontSee('Buka Template Arus Kas Detail')
             ->assertDontSee('Produk Direfund (Card Terpisah)')
             ->assertDontSee('Pendapatan Bersih Harian')
             ->assertDontSee('Catatan Produk Terjual (Bersih)')
@@ -638,40 +654,9 @@ class RinciinCoreFlowTest extends TestCase
             'services.qris.mayar.webhook_token' => 'test_mayar_webhook_secret',
             'services.qris.mayar.merchant_slug' => '',
             'services.qris.mayar.base_url' => 'https://api.mayar.id/hl/v1',
+            'services.qris.mayar.v2_base_url' => 'https://api.mayar.id/hl/v2',
         ]);
         \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
-
-        \Illuminate\Support\Facades\Http::fake([
-            'https://api.mayar.id/hl/v1/invoice/create' => \Illuminate\Support\Facades\Http::response([
-                'statusCode' => 200,
-                'messages' => 'success',
-                'data' => [
-                    'id' => 'inv-mayar-uuid-001',
-                    'transactionId' => 'trx-mayar-uuid-001',
-                    'link' => 'https://vexahostcloud.myr.id/invoices/abc123',
-                ],
-            ], 200),
-            'https://api.mayar.id/hl/v1/invoice/inv-mayar-uuid-001' => \Illuminate\Support\Facades\Http::sequence()
-                ->push([
-                    'statusCode' => 200,
-                    'messages' => 'success',
-                    'data' => [
-                        'id' => 'inv-mayar-uuid-001',
-                        'status' => 'closed',
-                        'transactions' => [['id' => 'tx-created', 'status' => 'created']],
-                    ],
-                ], 200)
-                ->push([
-                    'statusCode' => 200,
-                    'messages' => 'success',
-                    'data' => [
-                        'id' => 'inv-mayar-uuid-001',
-                        'status' => 'paid',
-                        'paymentUrl' => 'https://vexahostcloud.myr.id/invoices/abc123',
-                        'transactions' => [['id' => 'trx-mayar-uuid-001', 'status' => 'paid']],
-                    ],
-                ], 200),
-        ]);
 
         $user = User::query()->create([
             'whatsapp_number' => '6281234509988',
@@ -684,17 +669,81 @@ class RinciinCoreFlowTest extends TestCase
             'is_default' => true,
         ]);
 
-        // Buat tagihan Mayar
-        $this->actingAs($user)->post('/app/langganan/qris')->assertRedirect();
+        $sub = null;
+        $txCall = 0;
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.mayar.id/hl/v2/invoices/create' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'inv-mayar-uuid-001',
+                    'transactionId' => 'trx-mayar-uuid-001',
+                    'link' => 'https://vexahostcloud.myr.id/invoices/abc123',
+                    'paymentDetail' => [
+                        'type' => 'QR_CODE',
+                        'qr_code' => [
+                            'channel_properties' => [
+                                'qr_string' => '00020101021226650013CO.XENDIT.TESTQRIS12000',
+                                'expires_at' => now()->addMinutes(15)->utc()->toIso8601String(),
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://api.mayar.id/hl/v2/transactions/trx-mayar-uuid-001' => function () use (&$sub, &$txCall) {
+                $txCall++;
+
+                if ($txCall === 1) {
+                    return \Illuminate\Support\Facades\Http::response([
+                        'statusCode' => 200,
+                        'messages' => 'success',
+                        'data' => [
+                            'id' => 'trx-mayar-uuid-001',
+                            'status' => 'created',
+                            'amount' => 12000,
+                            'extraData' => json_encode([
+                                'subscription_id' => (string) ($sub?->id ?? ''),
+                                'invoice_code' => (string) ($sub?->invoice_code ?? ''),
+                            ]),
+                        ],
+                    ], 200);
+                }
+
+                return \Illuminate\Support\Facades\Http::response([
+                    'statusCode' => 200,
+                    'messages' => 'success',
+                    'data' => [
+                        'id' => 'trx-mayar-uuid-001',
+                        'status' => 'paid',
+                        'amount' => 12000,
+                        'extraData' => json_encode([
+                            'subscription_id' => (string) ($sub?->id ?? ''),
+                            'invoice_code' => (string) ($sub?->invoice_code ?? ''),
+                        ]),
+                    ],
+                ], 200);
+            },
+        ]);
+
+        // Buat tagihan Mayar V2 Native (QRIS)
+        $this->actingAs($user)->post('/app/langganan/qris', [
+            'payment_method' => 'qris',
+        ])->assertRedirect();
 
         $sub = \App\Models\Subscription::query()->where('user_id', $user->id)->latest('id')->firstOrFail();
         $this->assertSame('mayar', $sub->gateway_provider);
+        $this->assertSame('qris', $sub->payment_method);
         $this->assertSame('inv-mayar-uuid-001', $sub->gateway_reference);
+        $this->assertSame('trx-mayar-uuid-001', $sub->gateway_transaction_id);
         $this->assertSame('https://vexahostcloud.myr.id/invoices/abc123', $sub->qris_payload);
+        $this->assertSame('00020101021226650013CO.XENDIT.TESTQRIS12000', $sub->parsedPaymentDetail()['qr_string'] ?? null);
 
-        // Unauthorized webhook wajib 401
+        // Unauthorized webhook wajib 401 (dan path secret salah wajib 404)
         $this->postJson('/webhooks/qris/mayar', ['event' => 'payment.received'])
             ->assertStatus(401);
+        $this->postJson('/webhooks/qris/mayar/salah-secret', ['event' => 'payment.received'])
+            ->assertStatus(404);
 
         // Event testing dari dashboard Mayar pakai query ?token= wajib 200 OK
         $this->postJson('/webhooks/qris/mayar?token=test_mayar_webhook_secret', [
@@ -719,14 +768,16 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertSame('pending', $sub->fresh()->status->value);
         $this->assertFalse($user->fresh()->isProActive());
 
-        // Klaim payment.received saat GET /invoice/{id} Mayar masih closed/created wajib ditolak agar tidak lunas palsu
+        // Klaim payment.received saat GET /hl/v2/transactions/{id} masih created wajib ditolak agar tidak lunas palsu
         $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
             ->postJson('/webhooks/qris/mayar', [
                 'event' => 'payment.received',
                 'data' => [
                     'id' => 'trx-bogus-001',
-                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'transactionId' => 'trx-mayar-uuid-001',
+                    'amount' => 12000,
                     'status' => true,
+                    'customerEmail' => "merchant-{$user->id}@rinciin.com",
                     'extraData' => ['invoice_code' => $sub->invoice_code],
                 ],
             ])
@@ -736,13 +787,15 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertNotSame('paid', $sub->fresh()->status->value);
         $this->assertFalse($user->fresh()->isProActive());
 
-        // Webhook payment.received asli pakai header x-callback-token mengaktifkan Pro idempoten
+        // Webhook payment.received asli memakai header x-callback-token diverifikasi via V2 GET /transactions/{id} -> LUNAS
         $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
             ->postJson('/webhooks/qris/mayar', [
                 'event' => 'payment.received',
                 'data' => [
-                    'id' => 'trx-mayar-uuid-001',
-                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'id' => 'wh-mayar-real-001',
+                    'transactionId' => 'trx-mayar-uuid-001',
+                    'amount' => 12000,
+                    'customerEmail' => "merchant-{$user->id}@rinciin.com",
                     'status' => true,
                     'extraData' => ['invoice_code' => $sub->invoice_code],
                 ],
@@ -753,19 +806,55 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertSame('paid', $sub->fresh()->status->value);
         $this->assertTrue($user->fresh()->isProActive());
 
-        // Replay event yang sama terdeteksi duplikat idempoten
+        // Webhook log tidak boleh menyimpan token atau email mentah
+        $log = \App\Models\PaymentWebhookLog::query()->where('external_event_id', 'mayar_wh-mayar-real-001_payment.received')->firstOrFail();
+        $this->assertSame('completed', $log->status);
+        $this->assertArrayNotHasKey('customerEmail', (array) ($log->payload_json['data'] ?? []));
+
+        // Webhook replay setelah event completed wajib idempoten
         $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
             ->postJson('/webhooks/qris/mayar', [
                 'event' => 'payment.received',
                 'data' => [
-                    'id' => 'trx-mayar-uuid-001',
-                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'id' => 'wh-mayar-real-001',
+                    'transactionId' => 'trx-mayar-uuid-001',
+                    'amount' => 12000,
                     'status' => true,
                     'extraData' => ['invoice_code' => $sub->invoice_code],
                 ],
             ])
             ->assertOk()
             ->assertJson(['ok' => true, 'duplicate' => true]);
+
+        // Lease recovery: processing dengan locked_until kedaluwarsa & status failed tetap boleh diklaim ulang
+        $expiredLeaseLog = \App\Models\PaymentWebhookLog::query()->create([
+            'provider' => 'mayar',
+            'external_event_id' => 'mayar_lease_recover_001',
+            'signature_valid' => true,
+            'status' => 'processing',
+            'locked_until' => now()->subMinute(),
+            'attempt_count' => 1,
+            'payload_json' => ['event' => 'payment.received'],
+            'created_at' => now()->subMinutes(6),
+        ]);
+        $billingService = app(\App\Services\Billing\SubscriptionBillingService::class);
+        $this->assertTrue($billingService->claimWebhookLease($expiredLeaseLog));
+        $this->assertSame('processing', $expiredLeaseLog->fresh()->status);
+        $this->assertSame(2, $expiredLeaseLog->fresh()->attempt_count);
+
+        $failedLog = \App\Models\PaymentWebhookLog::query()->create([
+            'provider' => 'mayar',
+            'external_event_id' => 'mayar_failed_retry_001',
+            'signature_valid' => true,
+            'status' => 'failed',
+            'last_error' => 'Simulated timeout',
+            'attempt_count' => 1,
+            'payload_json' => ['event' => 'payment.received'],
+            'created_at' => now()->subMinutes(2),
+        ]);
+        $this->assertTrue($billingService->claimWebhookLease($failedLog));
+        $this->assertNull($failedLog->fresh()->last_error);
+        $this->assertSame(2, $failedLog->fresh()->attempt_count);
     }
 
     public function test_mayar_merchant_slug_override_rewrites_old_subdomain_on_create_and_pending_reuse(): void
@@ -775,26 +864,27 @@ class RinciinCoreFlowTest extends TestCase
             'services.qris.mayar.api_key' => 'test_mayar_jwt_key',
             'services.qris.mayar.merchant_slug' => 'rinciin',
             'services.qris.mayar.base_url' => 'https://api.mayar.id/hl/v1',
+            'services.qris.mayar.v2_base_url' => 'https://api.mayar.id/hl/v2',
         ]);
         \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
 
         \Illuminate\Support\Facades\Http::fake([
-            'https://api.mayar.id/hl/v1/invoice/create' => \Illuminate\Support\Facades\Http::response([
+            'https://api.mayar.id/hl/v2/invoices/create' => \Illuminate\Support\Facades\Http::response([
                 'statusCode' => 200,
                 'messages' => 'success',
                 'data' => [
                     'id' => 'inv-slug-001',
-                    'paymentUrl' => 'https://vexahostcloud.myr.id/invoices/3thqxjaoem',
-                    'link' => '3thqxjaoem',
+                    'transactionId' => 'trx-slug-001',
+                    'link' => 'https://vexahostcloud.myr.id/invoices/3thqxjaoem',
                 ],
             ], 200),
-            'https://api.mayar.id/hl/v1/invoice/inv-slug-001' => \Illuminate\Support\Facades\Http::response([
+            'https://api.mayar.id/hl/v2/transactions/trx-slug-001' => \Illuminate\Support\Facades\Http::response([
                 'statusCode' => 200,
                 'messages' => 'success',
                 'data' => [
-                    'id' => 'inv-slug-001',
-                    'status' => 'unpaid',
-                    'transactions' => [],
+                    'id' => 'trx-slug-001',
+                    'status' => 'created',
+                    'amount' => 12000,
                 ],
             ], 200),
             'https://api.mayar.id/hl/v1/invoice/inv-stale-002' => \Illuminate\Support\Facades\Http::response([
@@ -819,10 +909,11 @@ class RinciinCoreFlowTest extends TestCase
             'is_default' => true,
         ]);
 
-        // Tagihan baru wajib langsung memakai rinciin.myr.id meski Mayar mengembalikan host lama
-        $this->actingAs($user)->post('/app/langganan/qris')->assertRedirect();
+        // Tagihan baru (dengan paymentDetail null fallback) wajib memakai rinciin.myr.id meski host API lama
+        $this->actingAs($user)->post('/app/langganan/qris', ['payment_method' => 'qris'])->assertRedirect();
         $created = \App\Models\Subscription::query()->where('user_id', $user->id)->latest('id')->firstOrFail();
         $this->assertSame('https://rinciin.myr.id/invoices/3thqxjaoem', $created->qris_payload);
+        $this->assertNull($created->parsedPaymentDetail());
 
         // Tagihan pending lama di DB dengan URL host lama ikut otomatis diperbaiki saat halaman tagihan dibuka
         $stale = \App\Models\Subscription::query()->create([
@@ -847,9 +938,790 @@ class RinciinCoreFlowTest extends TestCase
 
         $this->assertSame('https://rinciin.myr.id/invoices/stalexyz', $stale->fresh()->qris_payload);
 
-        // Reuse via POST /app/langganan/qris juga tetap mempertahankan rinciin.myr.id dan membersihkan host lama
+        // Reuse via POST /app/langganan/qris mempertahankan channel + membersihkan host lama
         $stale->update(['qris_payload' => 'https://vexahostcloud.myr.id/invoices/stalexyz']);
-        $this->actingAs($user)->post('/app/langganan/qris')->assertRedirect("/app/langganan/qris/{$stale->id}");
+        $this->actingAs($user)->post('/app/langganan/qris', ['payment_method' => 'qris'])->assertRedirect("/app/langganan/qris/{$stale->id}");
         $this->assertSame('https://rinciin.myr.id/invoices/stalexyz', $stale->fresh()->qris_payload);
+    }
+
+    public function test_mayar_v2_native_checkout_va_channel_switch_cas_claim_envelope_429_and_reconcile(): void
+    {
+        config([
+            'services.qris.default_gateway' => 'mayar',
+            'services.qris.mayar.api_key' => 'test_mayar_jwt_key',
+            'services.qris.mayar.webhook_token' => 'test_mayar_webhook_secret',
+            'services.qris.mayar.merchant_slug' => 'rinciin',
+            'services.qris.mayar.v2_base_url' => 'https://api.mayar.id/hl/v2',
+        ]);
+        \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
+
+        $user = User::query()->create([
+            'whatsapp_number' => '6281234506666',
+            'full_name_optional' => 'Warung Native VA',
+            'plan_status' => 'free',
+        ]);
+        BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung VA',
+            'is_default' => true,
+        ]);
+
+        // Paywall menampilkan 4 channel aktif sesuai tema & bebas class bold
+        $this->actingAs($user)
+            ->get('/app/langganan')
+            ->assertOk()
+            ->assertSee('Pilih Metode Pembayaran')
+            ->assertSee('QRIS')
+            ->assertSee('Bank Transfer Mandiri')
+            ->assertSee('Bank Transfer BNI')
+            ->assertSee('Bank Transfer BRI')
+            ->assertDontSee('font-bold');
+
+        // Channel yang tidak diizinkan server (misal outlet/indomaret) ditolak validasi
+        $this->actingAs($user)
+            ->post('/app/langganan/qris', ['payment_method' => 'outlet/indomaret'])
+            ->assertSessionHasErrors('payment_method');
+
+        // Keamanan XSS URL skema e-wallet berbahaya ditolak parser
+        $this->assertNull(\App\Services\Billing\Mayar\MayarPaymentDetailParser::safeActionUrl('javascript:alert(1)'));
+        $this->assertSame('dana://pay/123', \App\Services\Billing\Mayar\MayarPaymentDetailParser::safeActionUrl('dana://pay/123'));
+
+        $vaSub = null;
+        $vaPaidReady = false;
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.mayar.id/hl/v2/invoices/create' => \Illuminate\Support\Facades\Http::sequence()
+                ->push([
+                    'statusCode' => 200,
+                    'messages' => 'success',
+                    'data' => [
+                        'id' => 'inv-qris-native-1',
+                        'transactionId' => 'trx-qris-native-1',
+                        'link' => 'https://rinciin.myr.id/invoices/qrisnative1',
+                        'paymentDetail' => [
+                            'type' => 'QR_CODE',
+                            'qr_code' => [
+                                'channel_properties' => [
+                                    'qr_string' => '000201010212NATIVEQR12000',
+                                    'expires_at' => now()->addMinutes(20)->utc()->toIso8601String(),
+                                ],
+                            ],
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    'statusCode' => 200,
+                    'messages' => 'success',
+                    'data' => [
+                        'id' => 'inv-va-mandiri-1',
+                        'transactionId' => 'trx-va-mandiri-1',
+                        'link' => 'https://rinciin.myr.id/invoices/vamandiri1',
+                        'paymentDetail' => [
+                            'type' => 'VIRTUAL_ACCOUNT',
+                            'virtual_account' => [
+                                'channel_code' => 'MANDIRI',
+                                'channel_properties' => [
+                                    'customer_name' => 'FLUSTRA',
+                                    'virtual_account_number' => '889088620265833236',
+                                    'expires_at' => now()->addMinutes(40)->utc()->toIso8601String(),
+                                ],
+                            ],
+                        ],
+                    ],
+                ], 200)
+                ->push([
+                    // Envelope V2 mengembalikan 429 walau HTTP 200
+                    'statusCode' => 429,
+                    'messages' => 'Duplicate request detected. Please wait 1 minute before trying again.',
+                ], 200),
+            'https://api.mayar.id/hl/v2/transactions/trx-qris-native-1' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'trx-qris-native-1',
+                    'status' => 'created',
+                    'amount' => 12000,
+                ],
+            ], 200),
+            'https://api.mayar.id/hl/v2/transactions/trx-va-mandiri-1' => function () use (&$vaSub, &$vaPaidReady) {
+                if (! $vaPaidReady) {
+                    return \Illuminate\Support\Facades\Http::response([
+                        'statusCode' => 200,
+                        'messages' => 'success',
+                        'data' => [
+                            'id' => 'trx-va-mandiri-1',
+                            'status' => 'created',
+                            'amount' => 12000,
+                        ],
+                    ], 200);
+                }
+
+                return \Illuminate\Support\Facades\Http::response([
+                    'statusCode' => 200,
+                    'messages' => 'success',
+                    'data' => [
+                        'id' => 'trx-va-mandiri-1',
+                        'status' => 'paid',
+                        'amount' => 12000,
+                        'extraData' => json_encode([
+                            'subscription_id' => (string) ($vaSub?->id ?? ''),
+                            'invoice_code' => (string) ($vaSub?->invoice_code ?? ''),
+                        ]),
+                    ],
+                ], 200);
+            },
+        ]);
+
+        // 1. Buat tagihan QRIS -> render QR canvas native
+        $this->actingAs($user)->post('/app/langganan/qris', ['payment_method' => 'qris'])->assertRedirect();
+        $qrisSub = \App\Models\Subscription::query()->where('user_id', $user->id)->latest('id')->firstOrFail();
+        $this->actingAs($user)->get("/app/langganan/qris/{$qrisSub->id}")
+            ->assertOk()
+            ->assertSee('qris-canvas', false)
+            ->assertSee('Simpan Gambar QRIS');
+
+        // 2. Ganti ke VA Mandiri -> buat invoice VA baru, invoice QRIS lama TETAP pending (tidak dimatikan paksa)
+        $this->actingAs($user)->post('/app/langganan/qris', ['payment_method' => 'va/mandiri'])->assertRedirect();
+        $vaSub = \App\Models\Subscription::query()->where('user_id', $user->id)->latest('id')->firstOrFail();
+        $this->assertNotSame($qrisSub->id, $vaSub->id);
+        $this->assertSame('pending', $qrisSub->fresh()->status->value);
+        $this->assertTrue($vaSub->expires_grace_until->greaterThan($vaSub->qris_expires_at));
+
+        // Render nomor VA Mandiri native langsung di UI Rinciin
+        $this->actingAs($user)->get("/app/langganan/qris/{$vaSub->id}")
+            ->assertOk()
+            ->assertSee('889088620265833236')
+            ->assertSee('FLUSTRA')
+            ->assertSee('Salin VA');
+
+        // Poll kedua langsung setelah render WAJIB ter-throttle oleh CAS last_checked_at
+        $this->actingAs($user)->getJson("/app/langganan/qris/{$vaSub->id}/status")
+            ->assertOk()
+            ->assertJson(['throttled' => true, 'is_paid' => false]);
+
+        // 3. Envelope 429 pada channel baru (va/bri) ditangani sebagai penolakan & bukti failed row tersimpan tanpa bocor di history
+        $this->actingAs($user)->post('/app/langganan/qris', ['payment_method' => 'va/bri'])
+            ->assertRedirect('/app/langganan')
+            ->assertSessionHas('error');
+        $this->assertDatabaseHas('subscriptions', [
+            'user_id' => $user->id,
+            'payment_method' => 'va/bri',
+            'status' => 'failed',
+        ]);
+        $this->actingAs($user)->get('/app/langganan/riwayat')
+            ->assertOk()
+            ->assertDontSee('BRI VA');
+
+        // 4. Cron rekonsiliasi melunaskan VA Mandiri setelah gap lewat (bahkan jika melewati qris_expires_at tapi masih dalam grace)
+        $vaSub->update(['last_checked_at' => now()->subMinutes(2)]);
+        $vaPaidReady = true;
+
+        $this->artisan('rinciin:subscriptions:reconcile')->assertSuccessful();
+        $this->assertSame('paid', $vaSub->fresh()->status->value);
+        $this->assertTrue($user->fresh()->isProActive());
+    }
+
+    public function test_mobile_ui_calendar_header_dropdown_bank_logos_business_detail_and_auto_refund(): void
+    {
+        \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
+
+        $freeUser = User::query()->create([
+            'whatsapp_number' => '6281399001122',
+            'full_name_optional' => 'Pemilik Uji Revisi',
+            'plan_status' => PlanStatus::Free,
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $freeUser->id,
+            'business_name_optional' => 'Bakmi Uji',
+            'is_default' => true,
+        ]);
+        $menu = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Bakmi Ayam Komplit',
+            'category' => 'Bakmi',
+            'offline_price_idr' => 24000,
+            'cached_hpp_idr' => 11000,
+            'is_active' => true,
+        ]);
+        $platform = Platform::query()->firstOrFail();
+        \App\Models\PriceCalculation::query()->create([
+            'business_profile_id' => $profile->id,
+            'product_id' => $menu->id,
+            'platform_id' => $platform->id,
+            'product_name_snapshot' => $menu->name,
+            'offline_price_snapshot_idr' => 24000,
+            'hpp_snapshot_idr' => 11000,
+            'recommended_price_idr' => 31500,
+            'platform_cut_idr' => 6300,
+            'campaign_cut_idr' => 0,
+            'net_payout_idr' => 25200,
+            'net_profit_idr' => 14200,
+            'is_loss_alert' => false,
+            'is_demo' => false,
+        ]);
+
+        // 1. Mobile Hitung Cepat menampilkan Riwayat Hitungan Terakhir meskipun calc_id belum dibuka + header dropdown sisa paket gratis + bottom nav lebih besar & naik
+        $this->actingAs($freeUser)->get('/app/hitung-cepat')
+            ->assertOk()
+            ->assertSee('id="riwayat-hitungan"', false)
+            ->assertSee('Riwayat Hitungan Terakhir')
+            ->assertSee('Bakmi Ayam Komplit')
+            ->assertSee('Sisa Paket Gratis')
+            ->assertSee('Setting')
+            ->assertSee('bottom-8', false)
+            ->assertSee('h-[80px]', false);
+
+        // 2. Paywall pakai logo bank real dari public/images/banks/
+        $this->actingAs($freeUser)->get('/app/langganan')
+            ->assertOk()
+            ->assertSee('/images/banks/mandiri.png', false)
+            ->assertSee('/images/banks/bni.png', false)
+            ->assertSee('/images/banks/bri.png', false);
+
+        // 3. Upgrade user menjadi Pro & cek header dropdown menampilkan Sisa masa aktif
+        $freeUser->update([
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(25),
+        ]);
+        $this->actingAs($freeUser)->get('/app/hitung-cepat')
+            ->assertOk()
+            ->assertSee('Paket Unlimited')
+            ->assertSee('hari aktif');
+
+        // 4. Tambah & ubah profil usaha dengan detail lengkap (selain nama tetap opsional)
+        $this->actingAs($freeUser)->get('/app/profil/usaha/tambah')
+            ->assertOk()
+            ->assertSee('Jenis Usaha (Opsional)')
+            ->assertSee('Alamat Lengkap Outlet (Opsional)');
+
+        $this->actingAs($freeUser)->post('/app/profil/usaha', [
+            'business_name_optional' => 'Bakmi Uji Cabang Tebet',
+            'category_optional' => 'Bakmi & Mie',
+            'phone_optional' => '081234567899',
+            'city_optional' => 'Jakarta Selatan',
+            'address_optional' => 'Jl. Tebet Barat Dalam No. 9',
+            'notes_optional' => 'Buka 09.00 - 21.00',
+        ])->assertRedirect('/app/profil');
+
+        $newBiz = BusinessProfile::query()->where('business_name_optional', 'Bakmi Uji Cabang Tebet')->firstOrFail();
+        $this->assertSame('Bakmi & Mie', $newBiz->category_optional);
+        $this->assertSame('Jakarta Selatan', $newBiz->city_optional);
+
+        // Opsional dikosongkan saat buat usaha tetap valid
+        $this->actingAs($freeUser)->post('/app/profil/usaha', [
+            'business_name_optional' => 'Bakmi Uji Minimal',
+        ])->assertRedirect('/app/profil');
+
+        // Switch balik ke $profile yang punya $menu
+        $this->actingAs($freeUser)->post("/app/profil/usaha/{$profile->id}/pilih")->assertRedirect();
+
+        // 5. Menu Direfund wajib pilih otomatis product_id (nama menu otomatis terbentuk), & Penjualan punya kalender mobile + row 1-tap tanpa bagian operasional/tambah duplikat
+        $today = today()->toDateString();
+        $this->actingAs($freeUser)->post('/app/penjualan/terjual', [
+            'sale_date' => $today,
+            'product_id' => $menu->id,
+            'qty' => 2,
+        ])->assertRedirect();
+
+        $this->actingAs($freeUser)->post('/app/penjualan/refund', [
+            'sale_date' => $today,
+            'product_id' => $menu->id,
+            'qty' => 2,
+            'customer_name' => 'Rina',
+            'order_number' => '#ORD-AUTO-99',
+            'manual_refund_idr' => 48000,
+        ])->assertRedirect();
+
+        $refund = \App\Models\DailyRefund::query()->where('order_number', '#ORD-AUTO-99')->firstOrFail();
+        $this->assertSame($menu->id, $refund->product_id);
+        $this->assertSame('Bakmi Ayam Komplit (2 porsi)', $refund->item_note);
+
+        $sale = \App\Models\DailySale::query()->where('business_profile_id', $profile->id)->firstOrFail();
+
+        $salesIndex = $this->actingAs($freeUser)->get("/app/penjualan?date={$today}");
+        $salesIndex->assertOk()
+            ->assertSee(now()->translatedFormat('F Y'))
+            ->assertSee(route('app.sales.edit', $sale), false)
+            ->assertSee(route('app.refunds.edit', $refund), false)
+            ->assertDontSee('Potongan Operasional (Dari Arus Kas)')
+            ->assertDontSee('Buka Template Arus Kas Detail')
+            ->assertDontSee('>Otomatis</', false) // sanity check clean text
+            ->assertDontSee('>Input Manual<', false);
+
+        $this->actingAs($freeUser)->get('/app/penjualan/catat')
+            ->assertOk()
+            ->assertSee('Otomatis dari Menu')
+            ->assertSee('name="product_id"', false);
+    }
+
+    public function test_clean_titles_no_placeholders_cashflow_range_monochrome_rekap_and_swal_hooks(): void
+    {
+        // Guest login page bersih dari strip & placeholder
+        $guestLogin = $this->get('/masuk')->assertOk();
+        if (preg_match('/<title>(.*?)<\/title>/si', $guestLogin->getContent(), $lm)) {
+            $this->assertStringNotContainsString(' - ', $lm[1]);
+        }
+        $this->assertStringNotContainsString('placeholder="', $guestLogin->getContent());
+
+        $user = User::query()->create([
+            'whatsapp_number' => '628127770001',
+            'full_name_optional' => 'Owner Monokrom',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(20),
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Kedai Monokrom',
+            'category_optional' => 'Kopi & Roti',
+            'city_optional' => 'Bandung',
+            'address_optional' => 'Jl. Braga No. 8',
+            'is_default' => true,
+        ]);
+        $user->update(['active_business_profile_id' => $profile->id]);
+
+        $day1 = now()->subDays(2)->toDateString();
+        $day2 = now()->toDateString();
+
+        $this->actingAs($user)->post('/app/arus-kas/saldo-awal', [
+            'cash_date' => $day1,
+            'opening_balance_idr' => 250000,
+        ])->assertRedirect();
+
+        $inEntry = \App\Models\CashflowEntry::query()->create([
+            'business_profile_id' => $profile->id,
+            'cash_date' => $day1,
+            'entry_type' => \App\Enums\CashflowEntryType::Masuk,
+            'expense_category' => \App\Enums\CashflowExpenseCategory::OtherIncome,
+            'platform_code' => 'offline',
+            'description' => 'Setoran Modal Tambahan',
+            'qty' => 1,
+            'unit_name' => 'Paket',
+            'amount_idr' => 150000,
+        ]);
+
+        \App\Models\CashflowEntry::query()->create([
+            'business_profile_id' => $profile->id,
+            'cash_date' => $day2,
+            'entry_type' => \App\Enums\CashflowEntryType::Keluar,
+            'expense_category' => \App\Enums\CashflowExpenseCategory::Operational,
+            'platform_code' => 'offline',
+            'description' => 'Beli Gas Elpiji 3kg',
+            'qty' => 2,
+            'unit_name' => 'Tabung',
+            'amount_idr' => 44000,
+        ]);
+
+        // 1. Judul halaman bebas strip & input bebas placeholder
+        foreach (['/', '/app/hitung-cepat', '/app/produk', '/app/penjualan', '/app/arus-kas', '/app/profil', '/docs', '/status'] as $path) {
+            $resp = $this->actingAs($user)->get($path)->assertOk();
+            if (preg_match('/<title>(.*?)<\/title>/si', $resp->getContent(), $m)) {
+                $this->assertStringNotContainsString(' - ', $m[1], "Title pada {$path} tidak boleh ada strip");
+                $this->assertStringNotContainsString('—', $m[1]);
+                $this->assertStringNotContainsString(' | ', $m[1]);
+            }
+            $this->assertStringNotContainsString('placeholder="', $resp->getContent(), "Placeholder masih muncul pada {$path}");
+        }
+
+        // 2. Arus kas rentang tanggal + top Rekap dropdown + zero bottom CSV/PDF buttons
+        $rangeRes = $this->actingAs($user)->get(route('app.cashflow.index', [
+            'start_date' => $day1,
+            'end_date' => $day2,
+        ]));
+
+        $rangeRes->assertOk()
+            ->assertSee('name="start_date"', false)
+            ->assertSee('name="end_date"', false)
+            ->assertSee('>Rekap<', false)
+            ->assertSee(route('app.cashflow.export.pdf', ['start_date' => $day1, 'end_date' => $day2]))
+            ->assertSee(route('app.cashflow.export.csv', ['start_date' => $day1, 'end_date' => $day2]))
+            ->assertDontSee('Unduh Rekap Harian (PDF)')
+            ->assertDontSee('Unduh Tabel (CSV)')
+            ->assertSee('Setoran Modal Tambahan')
+            ->assertSee('Beli Gas Elpiji 3kg')
+            ->assertSee('Rp 356.000');
+
+        // 3. Rekap PDF range + verifikasi view monokrom + logo Rinciin + hijau/merah
+        $pdfResp = $this->actingAs($user)->get(route('app.cashflow.export.pdf', [
+            'start_date' => $day1,
+            'end_date' => $day2,
+        ]))->assertOk();
+        $this->assertStringStartsWith('%PDF-', $pdfResp->getContent());
+
+        // 4. Rekap CSV range terstruktur sesuai periode input
+        $csvResp = $this->actingAs($user)->get(route('app.cashflow.export.csv', [
+            'start_date' => $day1,
+            'end_date' => $day2,
+        ]))->assertOk();
+        $csvText = $csvResp->streamedContent();
+        $this->assertStringContainsString('RINCIIN REKAP ARUS KAS', $csvText);
+        $this->assertStringContainsString('Setoran Modal Tambahan', $csvText);
+        $this->assertStringContainsString('Beli Gas Elpiji 3kg', $csvText);
+        $this->assertStringContainsString('TOTAL PERIODE', $csvText);
+        $this->assertStringContainsString('356000', $csvText);
+
+        // 5. SweetAlert2 confirmation hooks di Edit & Delete tanpa raw confirm( / fixed inset-0
+        $this->actingAs($user)->get(route('app.cashflow.entry.edit', $inEntry))
+            ->assertOk()
+            ->assertSee('data-swal-confirm="edit"', false)
+            ->assertDontSee('confirm(', false)
+            ->assertDontSee('fixed inset-0', false);
+
+        $this->actingAs($user)->get(route('app.cashflow.entry.delete', $inEntry))
+            ->assertOk()
+            ->assertSee('data-swal-confirm="delete"', false)
+            ->assertDontSee('confirm(', false)
+            ->assertDontSee('fixed inset-0', false);
+    }
+
+    public function test_appearance_mode_four_themes_default_and_landing_isolation(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6281277001122',
+            'full_name_optional' => 'Owner Tema Rinciin',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(20),
+        ]);
+        BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Kedai Tema Rinciin',
+            'is_default' => true,
+        ]);
+
+        // 1. Default user wajib Light Mode + ShopeeFood Orange & tanpa OS prefers-color-scheme auto-dark
+        $calcDefault = $this->actingAs($user)->get(route('app.calculator.index'));
+        $calcDefault->assertOk()
+            ->assertSee('data-rinciin-mode="light"', false)
+            ->assertSee('data-rinciin-theme="shopeefood"', false)
+            ->assertDontSee('prefers-color-scheme', false);
+
+        // 2. Halaman Setting menampilkan 2 kolom Mode + 4 pilihan tema di bawahnya
+        $profilePage = $this->actingAs($user)->get(route('app.profile.edit'));
+        $profilePage->assertOk()
+            ->assertSee('Tampilan &amp; Tema', false)
+            ->assertSee('Light Mode')
+            ->assertSee('Dark Mode')
+            ->assertSee('ShopeeFood')
+            ->assertSee('GoFood')
+            ->assertSee('GrabFood')
+            ->assertSee('Maxim Food')
+            ->assertSee('data-appearance-mode="light"', false)
+            ->assertSee('data-appearance-mode="dark"', false)
+            ->assertSee('data-theme-choice="shopeefood"', false)
+            ->assertSee('data-theme-choice="gofood"', false)
+            ->assertSee('data-theme-choice="grabfood"', false)
+            ->assertSee('data-theme-choice="maximfood"', false)
+            ->assertDontSee('font-bold', false)
+            ->assertDontSee('font-semibold', false);
+
+        // 3. Validasi input invalid ditolak (422)
+        $this->actingAs($user)->putJson(route('app.profile.appearance.update'), [
+            'appearance_mode' => 'midnight-blue',
+            'theme_color' => 'shopeefood',
+        ])->assertStatus(422);
+
+        $this->actingAs($user)->putJson(route('app.profile.appearance.update'), [
+            'appearance_mode' => 'dark',
+            'theme_color' => 'unknown-platform',
+        ])->assertStatus(422);
+
+        // 4. Simpan ke Dark Mode & uji tiap tema (GoFood Merah, GrabFood Hijau, Maxim Kuning)
+        foreach (['gofood', 'grabfood', 'maximfood', 'shopeefood'] as $themeKey) {
+            $resp = $this->actingAs($user)->putJson(route('app.profile.appearance.update'), [
+                'appearance_mode' => 'dark',
+                'theme_color' => $themeKey,
+            ]);
+
+            $resp->assertOk()->assertJson([
+                'ok' => true,
+                'appearance_mode' => 'dark',
+                'theme_color' => $themeKey,
+            ]);
+
+            $user->refresh();
+            $this->assertSame('dark', $user->appearance_mode);
+            $this->assertSame($themeKey, $user->theme_color);
+
+            $this->actingAs($user)->get(route('app.calculator.index'))
+                ->assertOk()
+                ->assertSee('data-rinciin-mode="dark"', false)
+                ->assertSee('data-rinciin-theme="'.$themeKey.'"', false);
+        }
+
+        // 5. Set ke Dark + Maxim Food lalu pastikan Landing Page (/) tetap Light + Orange default (tidak ikut tema app)
+        $this->actingAs($user)->putJson(route('app.profile.appearance.update'), [
+            'appearance_mode' => 'dark',
+            'theme_color' => 'maximfood',
+        ])->assertOk();
+
+        $this->actingAs($user)->get(route('landing'))
+            ->assertOk()
+            ->assertDontSee('data-rinciin-mode="dark"', false)
+            ->assertDontSee('data-rinciin-theme="maximfood"', false);
+    }
+
+    public function test_optional_security_pin_password_otp_admin_wa_config_and_single_phone_uniqueness(): void
+    {
+        config([
+            'services.vexahost_wa.base_url' => 'https://wa.vexahostcloud.my.id',
+            'services.vexahost_wa.api_key' => null,
+            'services.vexahost_wa.sender_label' => '+62 811-0000-2026',
+            'services.vexahost_wa.timeout' => 10,
+        ]);
+
+        // 1. Normalisasi nomor WA memetakan semua format ke 1 nomor kanonik tanpa duplikat
+        $otpService = app(WhatsAppOtpService::class);
+        $this->assertSame('6281355667788', $otpService->normalizePhone('081355667788'));
+        $this->assertSame('6281355667788', $otpService->normalizePhone('+62 0813-5566-7788'));
+        $this->assertSame('6281355667788', $otpService->normalizePhone('6281355667788'));
+        $this->assertSame('6281355667788', $otpService->normalizePhone('81355667788'));
+
+        $gateway = app(VexaHostWhatsAppGateway::class);
+        $this->assertFalse($gateway->isConfigured());
+
+        // 2. User baru langsung masuk tanpa kunci tambahan (security_mode = none)
+        $this->postJson(route('auth.login.check'), ['whatsapp_number' => '081355667788'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'requires_verification' => false,
+                'method' => 'none',
+            ]);
+
+        $this->post(route('auth.login.direct'), ['whatsapp_number' => '081355667788'])
+            ->assertRedirect('/app/hitung-cepat');
+
+        $user = User::query()->where('whatsapp_number', '6281355667788')->firstOrFail();
+        $userId = $user->id;
+        $this->assertSame('none', $user->security_mode);
+
+        // 3. Meski pendaftaran baru dikunci admin, login ulang dengan format nomor beda (+62 0813-5566-7788) tetap pakai user yang sama & tidak dobel
+        AppSetting::setValue('wa_registration_locked', '1');
+        $this->post(route('logout'))->assertRedirect();
+
+        $this->post(route('auth.login.direct'), ['whatsapp_number' => '+62 0813-5566-7788'])
+            ->assertRedirect('/app/hitung-cepat');
+        $this->assertSame(1, User::query()->where('whatsapp_number', '6281355667788')->count());
+        $this->assertSame($userId, auth()->id());
+
+        // 4. Saat WA Gateway API Key belum diatur di Admin, OTP WA nonaktif dan ditolak jika dipaksa, sementara PIN & Password tersedia
+        $profilePage = $this->actingAs($user)->get(route('app.profile.edit'));
+        $profilePage->assertOk()
+            ->assertSee('Keamanan Akun (Opsional)')
+            ->assertSee('Butuh API Key WA di Admin')
+            ->assertDontSee('Langsung Masuk')
+            ->assertDontSee('Tanpa kunci tambahan')
+            ->assertDontSee('Tanpa Kunci')
+            ->assertDontSee('Matikan Pengamanan Akun')
+            ->assertDontSee('aria-label="Kembali"', false)
+            ->assertDontSee('placeholder=', false)
+            ->assertDontSee('font-bold', false)
+            ->assertDontSee('font-semibold', false);
+        $this->assertSame(1, substr_count($profilePage->getContent(), 'Keamanan Akun (Opsional)'));
+
+        $this->actingAs($user)->get(route('app.profile.businesses.create'))
+            ->assertOk()
+            ->assertSee('aria-label="Kembali"', false);
+
+        $this->actingAs($user)->put(route('app.profile.security.update'), [
+            'security_mode' => 'otp',
+        ])->assertSessionHasErrors('security_mode');
+
+        // 5. Aktifkan PIN 6 digit & verifikasi 2-langkah login PIN
+        $this->actingAs($user)->put(route('app.profile.security.update'), [
+            'security_mode' => 'pin',
+            'pin' => '246810',
+            'pin_confirmation' => '246810',
+        ])->assertRedirect(route('app.profile.edit'))
+            ->assertSessionHas('success');
+
+        $this->actingAs($user)->get(route('app.profile.edit'))
+            ->assertOk()
+            ->assertSee('Matikan Pengamanan Akun');
+
+        $user->refresh();
+        $this->assertSame('pin', $user->security_mode);
+        $this->assertTrue($user->hasPin());
+
+        $this->post(route('logout'))->assertRedirect();
+        $this->assertGuest();
+
+        $loginHtml = $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('placeholder=', false)
+            ->assertDontSee('Masuk ke workspace Rinciin pakai nomor WhatsApp Anda.')
+            ->assertSee("x-show=\"step !== 'pin'\"", false)
+            ->assertSee("x-show=\"step === 'pin'\"", false)
+            ->assertSee("x-show=\"step === 'password'\"", false)
+            ->assertSee("x-show=\"step === 'otp'\"", false)
+            ->getContent();
+        $this->assertNotEmpty($loginHtml);
+
+        $this->postJson(route('auth.login.check'), ['whatsapp_number' => '081355667788'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'requires_verification' => true,
+                'method' => 'pin',
+            ]);
+
+        $this->postJson(route('auth.login.direct'), [
+            'whatsapp_number' => '081355667788',
+            'pin' => '111111',
+        ])->assertStatus(422);
+        $this->assertGuest();
+
+        $this->postJson(route('auth.login.direct'), [
+            'whatsapp_number' => '+62081355667788',
+            'pin' => '246810',
+        ])->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame($userId, auth()->id());
+
+        // 6. Ganti ke Password & verifikasi login Password
+        $this->actingAs($user)->put(route('app.profile.security.update'), [
+            'security_mode' => 'password',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect(route('app.profile.edit'))
+            ->assertSessionHas('success');
+
+        $this->post(route('logout'))->assertRedirect();
+        $this->postJson(route('auth.login.check'), ['whatsapp_number' => '6281355667788'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'requires_verification' => true,
+                'method' => 'password',
+            ]);
+
+        $this->postJson(route('auth.login.direct'), [
+            'whatsapp_number' => '081355667788',
+            'password' => 'salah-banget',
+        ])->assertStatus(422);
+        $this->assertGuest();
+
+        $this->postJson(route('auth.login.direct'), [
+            'whatsapp_number' => '081355667788',
+            'password' => 'rahasia123',
+        ])->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame($userId, auth()->id());
+
+        // 7. Admin mengatur WA Gateway di Admin Panel -> OTP WhatsApp aktif & berfungsi via VexaHost API
+        $admin = Admin::query()->create([
+            'name' => 'Admin Gateway',
+            'email' => 'gateway@test.local',
+            'password' => 'secret123',
+        ]);
+
+        $this->actingAs($admin, 'admin')->put(route('admin.system.wa.update'), [
+            'wa_base_url' => 'https://wa.vexahostcloud.my.id',
+            'wa_api_key' => 'vx-secret-key-9876',
+            'wa_sender_label' => '+62 811-2233-4455',
+            'wa_timeout' => 12,
+        ])->assertRedirect(route('admin.system.index'))
+            ->assertSessionHas('success');
+
+        $this->assertTrue(app(VexaHostWhatsAppGateway::class)->isConfigured());
+        $this->actingAs($admin, 'admin')->get(route('admin.system.index'))
+            ->assertOk()
+            ->assertSee('Konfigurasi WA Gateway (wa.vexahostcloud)')
+            ->assertDontSee('vx-secret-key-9876', false);
+
+        $this->actingAs($user)->put(route('app.profile.security.update'), [
+            'security_mode' => 'otp',
+        ])->assertRedirect(route('app.profile.edit'))
+            ->assertSessionHas('success');
+
+        $this->post(route('logout'))->assertRedirect();
+
+        $capturedOtpMessage = null;
+        Http::fake([
+            'https://wa.vexahostcloud.my.id/api/v1/messages/text' => function ($request) use (&$capturedOtpMessage) {
+                $this->assertSame('vx-secret-key-9876', $request->header('X-Api-Key')[0] ?? null);
+                $capturedOtpMessage = (string) ($request->data()['message'] ?? '');
+
+                return Http::response(['status' => true, 'id' => 'wa-msg-999'], 200);
+            },
+        ]);
+
+        $this->postJson(route('auth.login.check'), ['whatsapp_number' => '081355667788'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'requires_verification' => true,
+                'method' => 'otp',
+            ]);
+
+        $this->assertNotNull($capturedOtpMessage);
+        $this->assertSame(1, preg_match('/\b(\d{6})\b/', $capturedOtpMessage, $otpMatches));
+        $issuedCode = $otpMatches[1];
+        $this->assertSame(1, WhatsappOtp::query()->where('whatsapp_number', '6281355667788')->count());
+
+        $this->postJson(route('auth.login.direct'), [
+            'whatsapp_number' => '081355667788',
+            'otp_code' => '000000',
+        ])->assertStatus(422);
+        $this->assertGuest();
+
+        $this->postJson(route('auth.login.direct'), [
+            'whatsapp_number' => '081355667788',
+            'otp_code' => $issuedCode,
+        ])->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame($userId, auth()->id());
+
+        // 8. Jika Admin menghapus API Key WA Gateway, OTP kembali nonaktif dan akun OTP fallback aman ke langsung masuk
+        $this->actingAs($admin, 'admin')->put(route('admin.system.wa.update'), [
+            'wa_base_url' => 'https://wa.vexahostcloud.my.id',
+            'wa_sender_label' => '+62 811-2233-4455',
+            'wa_timeout' => 12,
+            'clear_api_key' => '1',
+        ])->assertRedirect(route('admin.system.index'));
+
+        $this->assertFalse(app(VexaHostWhatsAppGateway::class)->isConfigured());
+        $this->post(route('logout'))->assertRedirect();
+
+        $this->postJson(route('auth.login.check'), ['whatsapp_number' => '081355667788'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'requires_verification' => false,
+                'method' => 'none',
+            ]);
+
+        $this->assertSame(1, User::query()->where('whatsapp_number', '6281355667788')->count());
+
+        // 9. Cek header back button di Riwayat Hitung Cepat (?calc_id) & kalender interaktif Penjualan Desktop+Mobile
+        $profile = $user->businessProfiles()->firstOrFail();
+        $product = $profile->products()->first() ?? Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Bakmi Spesial',
+            'category' => 'Bakmi',
+            'offline_price_idr' => 25000,
+            'cached_hpp_idr' => 11000,
+            'is_active' => true,
+        ]);
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'shopeefood',
+        ])->assertRedirect();
+
+        $calc = \App\Models\PriceCalculation::query()
+            ->where('business_profile_id', $profile->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->actingAs($user)->get(route('app.calculator.index'))
+            ->assertOk()
+            ->assertDontSee('aria-label="Kembali"', false);
+
+        $this->actingAs($user)->get(route('app.calculator.index', ['calc_id' => $calc->id]))
+            ->assertOk()
+            ->assertSee('aria-label="Kembali"', false)
+            ->assertSee('href="'.route('app.calculator.index').'"', false);
+
+        $this->actingAs($user)->get(route('app.sales.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Bulan sebelumnya"', false)
+            ->assertDontSee('type="date"', false)
+            ->assertDontSee('lg:hidden bg-white rounded-3xl border border-[#FED7AA]', false);
     }
 }

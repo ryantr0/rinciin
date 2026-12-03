@@ -10,7 +10,7 @@
                 @csrf
                 <div>
                     <label class="block text-xs font-bold mb-1">Nomor WhatsApp Tujuan</label>
-                    <input type="tel" name="test_whatsapp" required value="{{ old('test_whatsapp') }}" placeholder="0812-8845-2190"
+                    <input type="tel" name="test_whatsapp" required value="{{ old('test_whatsapp') }}"
                            class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-bold focus:border-[#EA580C] outline-none">
                 </div>
 

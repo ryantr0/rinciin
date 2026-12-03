@@ -1,4 +1,4 @@
-<x-layouts.admin :title="'Konfirmasi Lunas - '.$subscription->invoice_code" activeTab="billing" :backUrl="route('admin.billing.index')">
+<x-layouts.admin :title="'Konfirmasi Lunas '.$subscription->invoice_code" activeTab="billing" :backUrl="route('admin.billing.index')">
     <div class="max-w-lg mx-auto space-y-5">
         <div class="bg-white rounded-3xl border border-[#FED7AA] p-6 space-y-4">
             <h1 class="font-extrabold text-lg text-[#18181B]">Konfirmasi Pembayaran QRIS Lunas</h1>
@@ -12,7 +12,7 @@
                 @csrf
                 <div>
                     <label class="block text-xs font-bold mb-1">Nomor Referensi Mutasi / Catatan Verifikasi</label>
-                    <input type="text" name="reason_note" required value="{{ old('reason_note') }}" placeholder="Contoh: Mutasi QRIS masuk Rp 12.000 terverifikasi"
+                    <input type="text" name="reason_note" required value="{{ old('reason_note') }}"
                            class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm">
                 </div>
 

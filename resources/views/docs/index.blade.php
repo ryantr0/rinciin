@@ -7,7 +7,7 @@
         'inLanguage' => 'id-ID',
     ];
 @endphp
-<x-layouts.docs title="Dokumentasi Lengkap Rinciin - Panduan 4 Menu F&B" :grouped="$grouped" :schema="$docsSchema">
+<x-layouts.docs title="Dokumentasi Lengkap Rinciin" :grouped="$grouped" :schema="$docsSchema">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {{-- Left Sidebar Desktop --}}
         <aside class="hidden lg:block lg:col-span-3 space-y-5">

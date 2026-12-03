@@ -4,25 +4,32 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
+use App\Models\User;
+use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function edit(Request $request): View
+    public function edit(Request $request, VexaHostWhatsAppGateway $waGateway): View
     {
         $user = $request->user();
         /** @var BusinessProfile $activeProfile */
         $activeProfile = $request->attributes->get('activeProfile');
+        $waOtpAvailable = $waGateway->isConfigured();
 
         return view('app.profile.edit', [
             'user' => $user,
             'activeProfile' => $activeProfile,
             'profiles' => $user->businessProfiles()->orderByDesc('is_default')->orderBy('id')->get(),
             'latestSubscription' => $user->subscriptions()->latest('id')->first(),
+            'waOtpAvailable' => $waOtpAvailable,
+            'activeSecurityMode' => $user->resolvedSecurityMode($waOtpAvailable),
         ]);
     }
 
@@ -76,6 +83,99 @@ class ProfileController extends Controller
         return redirect()->route('app.profile.edit')->with('success', 'Perubahan profil & usaha berhasil disimpan.');
     }
 
+    public function updateAppearance(Request $request): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'appearance_mode' => ['sometimes', 'required', Rule::in(User::APPEARANCE_MODES)],
+            'theme_color' => ['sometimes', 'required', Rule::in(User::THEME_COLORS)],
+        ]);
+
+        $user->update([
+            'appearance_mode' => $validated['appearance_mode'] ?? $user->resolvedAppearanceMode(),
+            'theme_color' => $validated['theme_color'] ?? $user->resolvedThemeColor(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'appearance_mode' => $user->resolvedAppearanceMode(),
+                'theme_color' => $user->resolvedThemeColor(),
+            ]);
+        }
+
+        return redirect()->route('app.profile.edit')->with('success', 'Tampilan & tema aplikasi berhasil diperbarui.');
+    }
+
+    public function updateSecurity(Request $request, VexaHostWhatsAppGateway $waGateway): RedirectResponse
+    {
+        $user = $request->user();
+        $waOtpAvailable = $waGateway->isConfigured();
+
+        $validated = $request->validate([
+            'security_mode' => ['required', Rule::in(User::SECURITY_MODES)],
+            'pin' => ['nullable', 'digits:6'],
+            'pin_confirmation' => ['nullable', 'same:pin'],
+            'password' => ['nullable', 'string', 'min:6', 'max:72'],
+            'password_confirmation' => ['nullable', 'same:password'],
+        ], [
+            'security_mode.in' => 'Pilihan metode keamanan tidak valid.',
+            'pin.digits' => 'PIN keamanan harus tepat 6 digit angka.',
+            'pin_confirmation.same' => 'Konfirmasi PIN 6 digit tidak sama.',
+            'password.min' => 'Password minimal 6 karakter.',
+            'password_confirmation.same' => 'Konfirmasi password tidak cocok.',
+        ]);
+
+        $mode = $validated['security_mode'];
+
+        if ($mode === 'otp' && ! $waOtpAvailable) {
+            return back()->withErrors([
+                'security_mode' => 'OTP WhatsApp sedang dinonaktifkan karena API Key WA Gateway belum diatur di Admin Panel.',
+            ])->withInput();
+        }
+
+        $pinHash = $user->pin_hash;
+        $passwordHash = $user->password_hash;
+
+        if ($mode === 'pin') {
+            $newPin = trim((string) ($validated['pin'] ?? ''));
+            if ($newPin !== '') {
+                $pinHash = Hash::make($newPin);
+            } elseif (! $user->hasPin()) {
+                return back()->withErrors([
+                    'pin' => 'Masukkan PIN 6 digit terlebih dahulu untuk mengaktifkan kunci PIN.',
+                ])->withInput();
+            }
+        }
+
+        if ($mode === 'password') {
+            $newPass = (string) ($validated['password'] ?? '');
+            if ($newPass !== '') {
+                $passwordHash = Hash::make($newPass);
+            } elseif (! $user->hasPassword()) {
+                return back()->withErrors([
+                    'password' => 'Masukkan password minimal 6 karakter terlebih dahulu.',
+                ])->withInput();
+            }
+        }
+
+        $user->update([
+            'security_mode' => $mode,
+            'pin_hash' => $pinHash,
+            'password_hash' => $passwordHash,
+        ]);
+
+        $msg = match ($mode) {
+            'pin' => 'Keamanan PIN 6 digit berhasil diaktifkan.',
+            'password' => 'Keamanan Password berhasil diaktifkan.',
+            'otp' => 'Keamanan OTP WhatsApp berhasil diaktifkan.',
+            default => 'Keamanan tambahan dimatikan. Akun masuk langsung via nomor WhatsApp.',
+        };
+
+        return redirect()->route('app.profile.edit')->with('success', $msg);
+    }
+
     public function createBusiness(): View
     {
         return view('app.profile.business-create');
@@ -107,18 +207,12 @@ class ProfileController extends Controller
     public function storeBusiness(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $attrs = $this->validateBusinessPayload($request);
 
-        $validated = $request->validate([
-            'business_name_optional' => ['required', 'string', 'max:120'],
-        ], [
-            'business_name_optional.required' => 'Isi nama cabang / usaha baru.',
-        ]);
-
-        $newProfile = BusinessProfile::query()->create([
+        $newProfile = BusinessProfile::query()->create(array_merge($attrs, [
             'user_id' => $user->id,
-            'business_name_optional' => trim($validated['business_name_optional']),
             'is_default' => false,
-        ]);
+        ]));
 
         session(['active_business_profile_id' => $newProfile->id]);
 
@@ -142,15 +236,42 @@ class ProfileController extends Controller
     {
         abort_if($business->user_id !== $request->user()->id, 403);
 
+        $business->update($this->validateBusinessPayload($request));
+
+        return redirect()->route('app.profile.edit')->with('success', 'Detail profil usaha berhasil diperbarui.');
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function validateBusinessPayload(Request $request): array
+    {
         $validated = $request->validate([
             'business_name_optional' => ['required', 'string', 'max:120'],
+            'category_optional' => ['nullable', 'string', 'max:80'],
+            'phone_optional' => ['nullable', 'string', 'max:30'],
+            'city_optional' => ['nullable', 'string', 'max:80'],
+            'address_optional' => ['nullable', 'string', 'max:255'],
+            'notes_optional' => ['nullable', 'string', 'max:500'],
+        ], [
+            'business_name_optional.required' => 'Nama cabang / usaha wajib diisi.',
         ]);
 
-        $business->update([
+        return [
             'business_name_optional' => trim($validated['business_name_optional']),
-        ]);
+            'category_optional' => self::nullableTrim($validated['category_optional'] ?? null),
+            'phone_optional' => self::nullableTrim($validated['phone_optional'] ?? null),
+            'city_optional' => self::nullableTrim($validated['city_optional'] ?? null),
+            'address_optional' => self::nullableTrim($validated['address_optional'] ?? null),
+            'notes_optional' => self::nullableTrim($validated['notes_optional'] ?? null),
+        ];
+    }
 
-        return redirect()->route('app.profile.edit')->with('success', 'Nama cabang berhasil diperbarui.');
+    private static function nullableTrim(?string $value): ?string
+    {
+        $clean = trim((string) $value);
+
+        return $clean !== '' ? $clean : null;
     }
 
     public function destroyBusiness(Request $request, BusinessProfile $business): RedirectResponse

@@ -7,6 +7,7 @@ use App\Models\AppSetting;
 use App\Models\Campaign;
 use App\Models\Platform;
 use App\Services\Pricing\PricingEngineService;
+use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -133,7 +134,7 @@ class LandingController extends Controller
         ]);
     }
 
-    public function status(): View
+    public function status(VexaHostWhatsAppGateway $gateway): View
     {
         $dbOk = true;
         try {
@@ -142,7 +143,7 @@ class LandingController extends Controller
             $dbOk = false;
         }
 
-        $waConfigured = config('services.vexahost_wa.api_key') !== null && config('services.vexahost_wa.api_key') !== '';
+        $waConfigured = $gateway->isConfigured();
 
         return view('public.status', [
             'dbOk' => $dbOk,

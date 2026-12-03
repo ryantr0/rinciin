@@ -3,6 +3,11 @@
 namespace App\Services\Billing\Gateways;
 
 use App\Models\Subscription;
+use App\Services\Billing\Mayar\MayarApiException;
+use App\Services\Billing\Mayar\MayarPaymentChannels;
+use App\Services\Billing\Mayar\MayarPaymentDetailParser;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -15,9 +20,14 @@ class MayarQrisGateway implements PaymentGatewayInterface
         return 'mayar';
     }
 
-    private function baseUrl(): string
+    private function v1BaseUrl(): string
     {
         return rtrim((string) config('services.qris.mayar.base_url', 'https://api.mayar.id/hl/v1'), '/');
+    }
+
+    private function v2BaseUrl(): string
+    {
+        return rtrim((string) config('services.qris.mayar.v2_base_url', 'https://api.mayar.id/hl/v2'), '/');
     }
 
     private function apiKey(): string
@@ -35,7 +45,11 @@ class MayarQrisGateway implements PaymentGatewayInterface
         $subscription->loadMissing('user');
         $user = $subscription->user;
 
-        $expiryMinutes = max(5, (int) config('services.qris.expiry_minutes', 15));
+        $channel = MayarPaymentChannels::normalizeOrFail(
+            (string) ($subscription->payment_method ?: MayarPaymentChannels::DEFAULT_CHANNEL)
+        );
+
+        $expiryMinutes = max(15, (int) config('services.qris.expiry_minutes', 60));
         $expiresAt = now()->addMinutes($expiryMinutes);
 
         $digits = preg_replace('/\D+/', '', (string) $user->whatsapp_number) ?: '6281200000000';
@@ -59,6 +73,7 @@ class MayarQrisGateway implements PaymentGatewayInterface
             'redirectUrl' => route('app.billing.qris.show', $subscription),
             'description' => "Langganan Rinciin Unlimited 1 Bulan ({$subscription->invoice_code})",
             'expiredAt' => $expiresAt->copy()->utc()->toIso8601String(),
+            'paymentMethod' => $channel,
             'items' => [
                 [
                     'quantity' => 1,
@@ -76,49 +91,179 @@ class MayarQrisGateway implements PaymentGatewayInterface
         $response = Http::timeout(15)
             ->acceptJson()
             ->withToken($apiKey)
-            ->post($this->baseUrl().'/invoice/create', $payload);
+            ->post($this->v2BaseUrl().'/invoices/create', $payload);
 
-        if (! $response->successful()) {
-            $msg = $response->json('messages') ?? ('HTTP '.$response->status());
-            throw new RuntimeException('Gagal membuat tagihan Mayar: '.$msg);
-        }
-
-        $data = (array) $response->json('data', []);
+        $data = $this->unwrapEnvelope($response, 'membuat tagihan Mayar');
         $invoiceId = (string) ($data['id'] ?? '');
         if ($invoiceId === '') {
-            throw new RuntimeException('Respons Mayar tidak menyertakan ID invoice.');
+            throw new RuntimeException('Respons Mayar V2 tidak menyertakan ID invoice.');
         }
 
+        $transactionId = trim((string) ($data['transactionId'] ?? ''));
         $checkoutUrl = $this->normalizeCheckoutUrl(
-            (string) ($data['paymentUrl'] ?? $data['link'] ?? ''),
+            (string) ($data['link'] ?? $data['paymentUrl'] ?? ''),
             $invoiceId
         );
 
+        $paymentDetail = MayarPaymentDetailParser::parseFresh($data['paymentDetail'] ?? null);
+        if (($data['paymentDetail'] ?? null) !== null && $paymentDetail === null) {
+            Log::warning('Unrecognized Mayar V2 paymentDetail shape, falling back to hosted link', [
+                'subscription_id' => $subscription->id,
+                'payment_method' => $channel,
+            ]);
+        }
+
+        $effectiveExpiry = $expiresAt;
+        if (! empty($paymentDetail['expires_at'])) {
+            try {
+                $channelExpiry = CarbonImmutable::parse((string) $paymentDetail['expires_at'])
+                    ->setTimezone(config('app.timezone'));
+                if ($channelExpiry->isFuture() && $channelExpiry->lessThan($effectiveExpiry)) {
+                    $effectiveExpiry = $channelExpiry;
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        $graceMinutes = MayarPaymentChannels::graceMinutesFor($channel);
+        $expiresGraceUntil = $graceMinutes > 0
+            ? $effectiveExpiry->copy()->addMinutes($graceMinutes)
+            : $effectiveExpiry->copy();
+
         return [
             'gateway_reference' => $invoiceId,
+            'gateway_transaction_id' => $transactionId !== '' ? $transactionId : null,
             'qris_payload' => $checkoutUrl,
-            'qris_expires_at' => $expiresAt,
+            'payment_detail_json' => $paymentDetail,
+            'qris_expires_at' => $effectiveExpiry,
+            'expires_grace_until' => $expiresGraceUntil,
         ];
+    }
+
+    /**
+     * Ambil detail transaksi V2 sebagai satu-satunya bukti sah pelunasan.
+     *
+     * @return array{api_reached: bool, transaction: array<string, mixed>|null}
+     */
+    public function fetchTransactionDetail(string $transactionId): array
+    {
+        $apiKey = $this->apiKey();
+        if ($apiKey === '' || trim($transactionId) === '') {
+            return ['api_reached' => false, 'transaction' => null];
+        }
+
+        $response = Http::timeout(12)
+            ->acceptJson()
+            ->withToken($apiKey)
+            ->get($this->v2BaseUrl().'/transactions/'.urlencode(trim($transactionId)));
+
+        $body = $response->json();
+        $envelopeStatus = is_array($body) && isset($body['statusCode'])
+            ? (int) $body['statusCode']
+            : $response->status();
+
+        if ($response->status() === 429 || $envelopeStatus === 429) {
+            $retryAfter = $this->parseRetryAfter($response);
+            $msg = is_array($body) ? (string) ($body['messages'] ?? $body['message'] ?? 'Rate limit Mayar tercapai.') : 'Rate limit Mayar tercapai.';
+            throw new MayarApiException($msg, 429, $retryAfter);
+        }
+
+        if (! $response->successful() || $envelopeStatus >= 400 || ! is_array($body)) {
+            return ['api_reached' => false, 'transaction' => null];
+        }
+
+        $rawData = $body['data'] ?? null;
+        if (! is_array($rawData)) {
+            return ['api_reached' => true, 'transaction' => null];
+        }
+
+        return [
+            'api_reached' => true,
+            'transaction' => [
+                'id' => (string) ($rawData['id'] ?? $transactionId),
+                'status' => strtolower(trim((string) ($rawData['status'] ?? ''))),
+                'amount' => isset($rawData['amount']) ? (int) $rawData['amount'] : null,
+                'payment_method' => (string) ($rawData['paymentMethod'] ?? ''),
+                'payment_link_id' => (string) ($rawData['paymentLinkId'] ?? data_get($rawData, 'paymentLink.id', '')),
+                'extra_data' => MayarPaymentDetailParser::decodeExtraData($rawData['extraData'] ?? null),
+            ],
+        ];
+    }
+
+    /**
+     * Evaluasi apakah detail transaksi V2 membuktikan pelunasan sah untuk subscription ini.
+     *
+     * @param array<string, mixed> $tx
+     */
+    public function transactionMatchesPaidSubscription(array $tx, Subscription $subscription): bool
+    {
+        $status = strtolower(trim((string) ($tx['status'] ?? '')));
+        if (! in_array($status, ['paid', 'settled', 'completed', 'success'], true)) {
+            return false;
+        }
+
+        $amount = $tx['amount'] ?? null;
+        if ($amount === null || (int) $amount !== (int) $subscription->amount_idr) {
+            return false;
+        }
+
+        $extra = MayarPaymentDetailParser::decodeExtraData($tx['extra_data'] ?? []);
+        $subIdMatch = trim((string) ($extra['subscription_id'] ?? '')) === (string) $subscription->id;
+        $invMatch = ltrim(trim((string) ($extra['invoice_code'] ?? '')), '#') === ltrim((string) $subscription->invoice_code, '#');
+
+        return $subIdMatch || $invMatch;
     }
 
     public function queryChargeStatus(Subscription $subscription): array
     {
         $apiKey = $this->apiKey();
-        $ref = trim((string) $subscription->gateway_reference);
+        $txId = trim((string) $subscription->gateway_transaction_id);
 
+        if ($apiKey !== '' && $txId !== '') {
+            $result = $this->fetchTransactionDetail($txId);
+            if (! $result['api_reached'] || $result['transaction'] === null) {
+                return [
+                    'paid' => false,
+                    'failed' => false,
+                    'expired' => $subscription->isQrisExpired() && ! $subscription->isWithinReconcileGrace(),
+                    'gateway_reference' => $subscription->gateway_reference,
+                    'api_reached' => $result['api_reached'],
+                    'verified_tx' => null,
+                ];
+            }
+
+            $tx = $result['transaction'];
+            $txStatus = strtolower(trim((string) ($tx['status'] ?? '')));
+            $isPaid = $this->transactionMatchesPaidSubscription($tx, $subscription);
+            $isExpired = ! $isPaid && in_array($txStatus, ['expired', 'closed'], true) && ! $subscription->isWithinReconcileGrace();
+
+            return [
+                'paid' => $isPaid,
+                'failed' => in_array($txStatus, ['failed', 'cancelled', 'void'], true),
+                'expired' => $isExpired || ($subscription->isQrisExpired() && ! $subscription->isWithinReconcileGrace()),
+                'gateway_reference' => $subscription->gateway_reference,
+                'api_reached' => true,
+                'verified_tx' => $tx,
+            ];
+        }
+
+        // Fallback baca invoice hanya untuk baris lama (pre-V2) yang belum menyimpan gateway_transaction_id
+        $ref = trim((string) $subscription->gateway_reference);
         if ($apiKey === '' || $ref === '') {
             return [
                 'paid' => $subscription->status->value === 'paid',
                 'failed' => false,
                 'expired' => $subscription->isQrisExpired(),
                 'gateway_reference' => $subscription->gateway_reference,
+                'api_reached' => false,
+                'verified_tx' => null,
             ];
         }
 
         $response = Http::timeout(12)
             ->acceptJson()
             ->withToken($apiKey)
-            ->get($this->baseUrl()."/invoice/{$ref}");
+            ->get($this->v1BaseUrl()."/invoice/{$ref}");
 
         if (! $response->successful()) {
             return [
@@ -127,6 +272,7 @@ class MayarQrisGateway implements PaymentGatewayInterface
                 'expired' => $subscription->isQrisExpired(),
                 'gateway_reference' => $subscription->gateway_reference,
                 'api_reached' => false,
+                'verified_tx' => null,
             ];
         }
 
@@ -152,6 +298,7 @@ class MayarQrisGateway implements PaymentGatewayInterface
             'expired' => $isExpired || $subscription->isQrisExpired(),
             'gateway_reference' => (string) ($data['id'] ?? $subscription->gateway_reference),
             'api_reached' => true,
+            'verified_tx' => null,
         ];
     }
 
@@ -163,6 +310,8 @@ class MayarQrisGateway implements PaymentGatewayInterface
         }
 
         $candidates = [
+            $request->attributes->get('webhook_path_secret'),
+            $request->route('secret'),
             $request->header('x-callback-token'),
             $request->header('x-mayar-token'),
             $request->header('x-webhook-token'),
@@ -203,13 +352,12 @@ class MayarQrisGateway implements PaymentGatewayInterface
             }
         }
 
-        Log::error('Mayar webhook signature mismatch', [
+        Log::warning('Mayar webhook authentication rejected', [
             'event' => $request->input('event'),
             'ip' => $request->ip(),
-            'user_agent' => $request->userAgent(),
             'header_keys' => array_keys($request->headers->all()),
             'has_query_token' => $request->query->has('token'),
-            'sig_header_present' => $sigHeader !== '',
+            'has_path_secret' => $request->route('secret') !== null,
         ]);
 
         return false;
@@ -219,13 +367,17 @@ class MayarQrisGateway implements PaymentGatewayInterface
     {
         $event = strtolower(trim((string) ($request->input('event') ?? $request->input('event.received') ?? '')));
         $data = (array) $request->input('data', $request->all());
-        $extraData = (array) ($data['extraData'] ?? []);
+        $extraData = MayarPaymentDetailParser::decodeExtraData($data['extraData'] ?? null);
 
         if ($event === 'testing') {
             return [
                 'external_event_id' => 'mayar_testing_'.md5(json_encode($request->all()).'|'.microtime(true)),
+                'event_type' => 'testing',
                 'invoice_code' => null,
                 'gateway_reference' => null,
+                'customer_email' => null,
+                'customer_mobile' => null,
+                'amount' => null,
                 'is_paid' => false,
                 'is_expired' => false,
             ];
@@ -282,11 +434,25 @@ class MayarQrisGateway implements PaymentGatewayInterface
         );
 
         $eventKey = (string) ($data['id'] ?? $data['transactionId'] ?? $ref ?: uniqid());
+        $customerEmail = isset($data['customerEmail']) && is_string($data['customerEmail'])
+            ? strtolower(trim($data['customerEmail']))
+            : null;
+        $customerMobile = isset($data['customerMobile']) && is_string($data['customerMobile'])
+            ? trim($data['customerMobile'])
+            : null;
+        $amount = isset($data['amount']) && is_numeric($data['amount'])
+            ? (int) $data['amount']
+            : null;
 
         return [
             'external_event_id' => 'mayar_'.$eventKey.'_'.($event ?: $statusStr ?: 'event'),
+            'event_type' => $event ?: ($statusStr ?: 'event'),
             'invoice_code' => $invoiceCode !== '' ? '#'.ltrim($invoiceCode, '#') : null,
             'gateway_reference' => $ref !== '' ? $ref : null,
+            'hinted_transaction_id' => isset($data['transactionId']) && is_string($data['transactionId']) ? trim($data['transactionId']) : null,
+            'customer_email' => $customerEmail !== '' ? $customerEmail : null,
+            'customer_mobile' => $customerMobile !== '' ? $customerMobile : null,
+            'amount' => $amount,
             'is_paid' => $isPaid,
             'is_expired' => $isExpired,
         ];
@@ -326,6 +492,44 @@ class MayarQrisGateway implements PaymentGatewayInterface
         return $merchantSub !== ''
             ? "https://{$merchantSub}.myr.id/invoices/{$clean}"
             : "https://web.mayar.id/invoices/{$invoiceId}";
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function unwrapEnvelope(Response $response, string $context): array
+    {
+        $body = $response->json();
+        $envelopeStatus = is_array($body) && isset($body['statusCode'])
+            ? (int) $body['statusCode']
+            : $response->status();
+
+        $rawMsg = is_array($body)
+            ? (string) ($body['messages'] ?? $body['message'] ?? ('HTTP '.$response->status()))
+            : ('HTTP '.$response->status());
+
+        if ($response->status() === 429 || $envelopeStatus === 429) {
+            $retryAfter = $this->parseRetryAfter($response);
+            $isDuplicate = str_contains(strtolower($rawMsg), 'duplicate');
+            $friendly = $isDuplicate
+                ? 'Permintaan tagihan serupa baru saja dibuat. Tunggu sekitar 1 menit atau lanjutkan tagihan yang sudah ada.'
+                : 'Batas permintaan ke Mayar tercapai. Silakan coba lagi sebentar lagi.';
+
+            throw new MayarApiException($friendly, 429, $retryAfter, $isDuplicate);
+        }
+
+        if (! $response->successful() || $envelopeStatus >= 400 || ! is_array($body)) {
+            throw new MayarApiException("Gagal {$context}: {$rawMsg}", $envelopeStatus);
+        }
+
+        return (array) ($body['data'] ?? []);
+    }
+
+    private function parseRetryAfter(Response $response): int
+    {
+        $header = trim((string) $response->header('Retry-After'));
+
+        return is_numeric($header) && (int) $header > 0 ? (int) $header : 60;
     }
 
     private function configuredMerchantSlug(): string

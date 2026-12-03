@@ -17,7 +17,12 @@
                 <div class="text-xs text-[#71717A]">Harga Offline @rupiah($sale->unit_offline_price_idr) · Modal HPP @rupiah($sale->unit_hpp_idr) / porsi</div>
             </div>
 
-            <form method="POST" action="{{ route('app.sales.update', $sale) }}" class="space-y-4">
+            <form method="POST" action="{{ route('app.sales.update', $sale) }}"
+                  data-swal-confirm="edit"
+                  data-swal-title="Simpan Perubahan Penjualan?"
+                  data-swal-text="Jumlah porsi dan omzet penjualan {{ $sale->product_name_snapshot }} akan diperbarui."
+                  data-swal-confirm-text="Ya, Simpan"
+                  class="space-y-4">
                 @csrf
                 @method('PUT')
 
@@ -42,6 +47,15 @@
                     Simpan Perubahan
                 </button>
             </form>
+
+            <a href="{{ route('app.sales.delete', $sale) }}"
+               data-swal-destroy-url="{{ route('app.sales.destroy', $sale) }}"
+               data-swal-title="Hapus Catatan Penjualan?"
+               data-swal-text="Penjualan {{ $sale->product_name_snapshot }} ({{ $sale->qty }} porsi) akan dihapus dari catatan tanggal ini."
+               data-swal-confirm-text="Ya, Hapus"
+               class="w-full h-11 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#DC2626] font-normal text-sm flex items-center justify-center transition">
+                Hapus Catatan Penjualan
+            </a>
         </div>
     </div>
 </x-layouts.app>

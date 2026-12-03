@@ -7,7 +7,7 @@
         'inLanguage' => 'id-ID',
     ];
 @endphp
-<x-layouts.docs :title="$article->title.' - Dokumentasi Rinciin'" :description="$article->summary" :grouped="$grouped" :schema="$articleSchema">
+<x-layouts.docs :title="$article->title" :description="$article->summary" :grouped="$grouped" :schema="$articleSchema">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside class="hidden lg:block lg:col-span-3">
             @include('docs.partials.sidebar-links', ['grouped' => $grouped, 'activeSlug' => $article->slug])

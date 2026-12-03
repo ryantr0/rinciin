@@ -20,24 +20,46 @@ class DailyLedgerService
      */
     public function summaryForDate(BusinessProfile $profile, CarbonInterface $date): array
     {
-        $dateString = $date->toDateString();
+        return $this->summaryForRange($profile, $date, $date);
+    }
+
+    /**
+     * Ringkasan terpadu Menu 3 dan Menu 4 untuk rentang tanggal [startDate..endDate].
+     *
+     * @return array<string, mixed>
+     */
+    public function summaryForRange(BusinessProfile $profile, CarbonInterface $startDate, CarbonInterface $endDate): array
+    {
+        $start = $startDate->copy()->startOfDay();
+        $end = $endDate->copy()->startOfDay();
+
+        if ($start->gt($end)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        $startString = $start->toDateString();
+        $endString = $end->toDateString();
+        $isSingleDay = $startString === $endString;
 
         $sales = DailySale::query()
             ->with('product')
             ->where('business_profile_id', $profile->id)
-            ->whereDate('sale_date', $dateString)
+            ->whereBetween('sale_date', [$startString, $endString])
+            ->orderByDesc('sale_date')
             ->orderByDesc('id')
             ->get();
 
         $refunds = DailyRefund::query()
             ->where('business_profile_id', $profile->id)
-            ->whereDate('sale_date', $dateString)
+            ->whereBetween('sale_date', [$startString, $endString])
+            ->orderByDesc('sale_date')
             ->orderByDesc('id')
             ->get();
 
         $entries = CashflowEntry::query()
             ->where('business_profile_id', $profile->id)
-            ->whereDate('cash_date', $dateString)
+            ->whereBetween('cash_date', [$startString, $endString])
+            ->orderByDesc('cash_date')
             ->orderByDesc('id')
             ->get();
 
@@ -63,8 +85,8 @@ class DailyLedgerService
         // Menu 3: Laba Bersih Usaha (bebas dobel potong belanja bahan baku)
         $pendapatanBersihUsaha = $omzetMasuk - $hppTerpakai - $totalRefund - $operationalOut;
 
-        // Menu 4: Arus Kas Riil
-        $openingInfo = $this->resolveOpeningBalance($profile, $dateString);
+        // Menu 4: Arus Kas Riil (saldo awal berjangkar pada startDate)
+        $openingInfo = $this->resolveOpeningBalance($profile, $startString);
         $openingBalance = $openingInfo['opening_balance_idr'];
 
         $totalKasMasuk = $omzetMasuk + $cashInExtra;
@@ -78,7 +100,11 @@ class DailyLedgerService
             ->get();
 
         return [
-            'date' => $dateString,
+            'date' => $endString,
+            'start_date' => $startString,
+            'end_date' => $endString,
+            'is_single_day' => $isSingleDay,
+            'days_count' => $start->diffInDays($end) + 1,
             'sales' => $sales,
             'refunds' => $refunds,
             'entries' => $entries,
@@ -163,6 +189,73 @@ class DailyLedgerService
         return [
             'opening_balance_idr' => $anchorBalance + $salesTotal + $cashInTotal - $refundTotal - $cashOutTotal,
             'is_manual' => false,
+        ];
+    }
+
+    /**
+     * Data kalender bulanan untuk halaman Penjualan & Pendapatan Harian (mobile interactive calendar).
+     *
+     * @return array<string, mixed>
+     */
+    public function salesCalendarMonth(BusinessProfile $profile, CarbonInterface $selectedDate): array
+    {
+        $monthStart = $selectedDate->copy()->startOfMonth();
+        $monthEnd = $selectedDate->copy()->endOfMonth();
+        $today = now()->startOfDay();
+
+        $salesByDay = DailySale::query()
+            ->select(['id', 'sale_date', 'qty', 'total_omzet_idr'])
+            ->where('business_profile_id', $profile->id)
+            ->whereBetween('sale_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->groupBy(fn (DailySale $sale): string => $sale->sale_date->toDateString());
+
+        $refundsByDay = DailyRefund::query()
+            ->select(['id', 'sale_date', 'manual_refund_idr'])
+            ->where('business_profile_id', $profile->id)
+            ->whereBetween('sale_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->groupBy(fn (DailyRefund $refund): string => $refund->sale_date->toDateString());
+
+        $days = [];
+        $cursor = $monthStart->copy();
+        while ($cursor->lessThanOrEqualTo($monthEnd)) {
+            $dStr = $cursor->toDateString();
+            $daySales = $salesByDay->get($dStr, collect());
+            $dayRefunds = $refundsByDay->get($dStr, collect());
+            $salesCount = $daySales->count();
+            $refundCount = $dayRefunds->count();
+
+            $days[] = [
+                'date' => $dStr,
+                'day' => $cursor->day,
+                'is_selected' => $dStr === $selectedDate->toDateString(),
+                'is_today' => $dStr === $today->toDateString(),
+                'is_future' => $cursor->greaterThan($today),
+                'sales_count' => $salesCount,
+                'sales_qty' => (int) $daySales->sum('qty'),
+                'omzet_idr' => (int) $daySales->sum('total_omzet_idr'),
+                'refund_count' => $refundCount,
+                'tx_count' => $salesCount + $refundCount,
+                'has_activity' => ($salesCount + $refundCount) > 0,
+            ];
+
+            $cursor->addDay();
+        }
+
+        $prevMonthEnd = $monthStart->copy()->subMonth()->endOfMonth();
+        $prevMonthDate = $prevMonthEnd->greaterThan($today) ? $today->toDateString() : $prevMonthEnd->toDateString();
+
+        $nextMonthStart = $monthStart->copy()->addMonth()->startOfMonth();
+        $nextMonthDate = $nextMonthStart->greaterThan($today) ? null : $nextMonthStart->toDateString();
+
+        return [
+            'month_label' => $monthStart->translatedFormat('F Y'),
+            'leading_blanks' => (int) $monthStart->dayOfWeek,
+            'prev_date' => $prevMonthDate,
+            'next_date' => $nextMonthDate,
+            'today_date' => $today->toDateString(),
+            'days' => $days,
         ];
     }
 }

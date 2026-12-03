@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Hapus Menu - '.$product->name" activeMenu="products" headerTitle="Konfirmasi Hapus Menu" :backUrl="route('app.products.show', $product)">
+<x-layouts.app :title="'Hapus Menu '.$product->name" activeMenu="products" headerTitle="Konfirmasi Hapus Menu" :backUrl="route('app.products.show', $product)">
     <div class="max-w-lg mx-auto space-y-5">
         <div class="bg-white rounded-3xl border border-[#FECACA] p-6 space-y-4">
             <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] text-[11px] font-normal">KONFIRMASI HAPUS</span>
@@ -7,7 +7,12 @@
                 Menu <span class="text-[#18181B]">{{ $product->name }}</span> ({{ $product->category }} · Offline @rupiah($product->offline_price_idr)) akan dihapus dari daftar aktif. Catatan penjualan lama Anda tetap tersimpan rapi.
             </p>
 
-            <form method="POST" action="{{ route('app.products.destroy', $product) }}" class="pt-2 space-y-3">
+            <form method="POST" action="{{ route('app.products.destroy', $product) }}"
+                  data-swal-confirm="delete"
+                  data-swal-title="Hapus Menu {{ $product->name }}?"
+                  data-swal-text="Menu akan dihapus dari daftar aktif, sementara riwayat penjualan lama tetap aman."
+                  data-swal-confirm-text="Ya, Hapus"
+                  class="pt-2 space-y-3">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-normal text-sm transition cursor-pointer">

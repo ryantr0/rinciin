@@ -1,4 +1,4 @@
-<x-layouts.docs title="Halaman Tidak Ditemukan (404) - Rinciin">
+<x-layouts.docs title="Halaman Tidak Ditemukan (404)">
     <div class="max-w-lg mx-auto bg-white rounded-3xl border border-[#E4E4E7] p-8 text-center space-y-4">
         <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">404 · Tidak Ditemukan</span>
         <h1 class="text-2xl font-extrabold text-[#18181B]">Halaman yang Anda cari tidak ada</h1>

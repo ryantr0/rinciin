@@ -12,7 +12,7 @@
         <div class="rinciin-orange-card rounded-3xl p-5 text-white text-left space-y-3">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                    <span class="w-7 h-7 rounded-lg bg-white p-1 flex items-center justify-center">
+                    <span class="rinciin-logo-plate w-7 h-7 rounded-lg bg-white p-1 flex items-center justify-center">
                         <img src="/images/rinciin/rinciin-icon-192.png" alt="Rinciin" class="w-full h-full object-contain">
                     </span>
                     <span class="font-normal text-sm">Rinciin Unlimited</span>

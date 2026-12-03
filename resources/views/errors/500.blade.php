@@ -1,4 +1,4 @@
-<x-layouts.docs title="Gangguan Sementara (500) - Rinciin">
+<x-layouts.docs title="Gangguan Sementara (500)">
     <div class="max-w-lg mx-auto bg-white rounded-3xl border border-[#FECACA] p-8 text-center space-y-4">
         <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">500 · Gangguan Sistem</span>
         <h1 class="text-2xl font-extrabold text-[#18181B]">Maaf, ada kendala sementara</h1>

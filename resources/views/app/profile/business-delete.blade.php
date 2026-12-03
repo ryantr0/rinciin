@@ -7,7 +7,11 @@
                 Profil cabang usaha ini beserta daftar menu dan catatannya akan dihapus dari akun Anda.
             </p>
 
-            <form method="POST" action="{{ route('app.profile.businesses.destroy', $business) }}">
+            <form method="POST" action="{{ route('app.profile.businesses.destroy', $business) }}"
+                  data-swal-confirm="delete"
+                  data-swal-title="Hapus Cabang {{ $business->business_name_optional }}?"
+                  data-swal-text="Profil cabang usaha ini beserta menu dan catatannya akan dihapus permanen."
+                  data-swal-confirm-text="Ya, Hapus">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-normal text-sm transition cursor-pointer">

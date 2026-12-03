@@ -6,15 +6,18 @@ use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
 use App\Services\Billing\EntitlementService;
+use App\Services\Billing\Gateways\GatewayRegistry;
+use App\Services\Billing\Mayar\MayarPaymentChannels;
 use App\Services\Billing\SubscriptionBillingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class BillingController extends Controller
 {
-    public function paywall(Request $request, EntitlementService $entitlement): View|RedirectResponse
+    public function paywall(Request $request, EntitlementService $entitlement, GatewayRegistry $registry): View|RedirectResponse
     {
         $user = $request->user();
 
@@ -23,6 +26,16 @@ class BillingController extends Controller
         }
 
         $feature = (string) $request->query('feature', EntitlementService::FEATURE_CALCULATOR);
+        $activeGateway = $registry->activeCode();
+        $channels = $activeGateway === 'mayar' ? MayarPaymentChannels::activeChannels() : [];
+
+        $pendingSubscriptions = $user->subscriptions()
+            ->where('status', SubscriptionStatus::Pending)
+            ->where('gateway_provider', $activeGateway)
+            ->whereNotNull('qris_payload')
+            ->where('qris_expires_at', '>', now())
+            ->latest('id')
+            ->get();
 
         return view('app.billing.paywall', [
             'priceIdr' => $entitlement->subscriptionPriceIdr(),
@@ -30,16 +43,33 @@ class BillingController extends Controller
             'quotaLimit' => $entitlement->freeQuotaLimit(),
             'featureLabel' => $entitlement->featureLabel($feature),
             'reason' => (string) $request->query('reason', 'quota_exceeded'),
+            'activeGateway' => $activeGateway,
+            'channels' => $channels,
+            'selectedChannel' => old('payment_method', (string) $request->query('channel', MayarPaymentChannels::DEFAULT_CHANNEL)),
+            'pendingSubscriptions' => $pendingSubscriptions,
         ]);
     }
 
-    public function createQris(Request $request, SubscriptionBillingService $billing): RedirectResponse
+    public function createQris(Request $request, SubscriptionBillingService $billing, GatewayRegistry $registry): RedirectResponse
     {
+        $activeCode = $registry->activeCode();
+        $paymentMethod = null;
+
+        if ($activeCode === 'mayar') {
+            $validated = $request->validate([
+                'payment_method' => ['nullable', 'string', Rule::in(MayarPaymentChannels::activeCodes())],
+            ], [
+                'payment_method.in' => 'Metode pembayaran yang dipilih tidak tersedia.',
+            ]);
+            $paymentMethod = $validated['payment_method'] ?? MayarPaymentChannels::DEFAULT_CHANNEL;
+        }
+
         try {
-            $subscription = $billing->createQrisInvoice($request->user());
+            $subscription = $billing->createQrisInvoice($request->user(), $paymentMethod);
         } catch (\Throwable $e) {
             return redirect()
                 ->route('app.billing.paywall')
+                ->withInput()
                 ->with('error', 'Tagihan pembayaran belum berhasil dibuat: '.$e->getMessage());
         }
 
@@ -49,6 +79,12 @@ class BillingController extends Controller
     public function showQris(Request $request, Subscription $subscription, SubscriptionBillingService $billing): View|RedirectResponse
     {
         abort_if($subscription->user_id !== $request->user()->id, 403);
+
+        if ($subscription->status === SubscriptionStatus::Failed && trim((string) $subscription->qris_payload) === '') {
+            return redirect()
+                ->route('app.billing.paywall')
+                ->with('error', 'Tagihan pembayaran sebelumnya gagal dibuat. Silakan pilih metode bayar kembali.');
+        }
 
         if ($subscription->status === SubscriptionStatus::Pending && $subscription->gateway_provider === 'mayar') {
             $subscription = $billing->syncPendingCheckoutUrl($subscription);
@@ -63,10 +99,16 @@ class BillingController extends Controller
             ? now()->diffInSeconds($subscription->qris_expires_at)
             : 0;
 
+        $paymentDetail = $subscription->parsedPaymentDetail();
+        $channelMeta = MayarPaymentChannels::find($subscription->payment_method);
+
         return view('app.billing.qris', [
             'subscription' => $subscription,
+            'paymentDetail' => $paymentDetail,
+            'channelMeta' => $channelMeta,
             'remainingSeconds' => $remainingSeconds,
             'isExpired' => $subscription->isQrisExpired(),
+            'nextPollMs' => $billing->nextPollDelayMs($subscription),
         ]);
     }
 
@@ -74,13 +116,16 @@ class BillingController extends Controller
     {
         abort_if($subscription->user_id !== $request->user()->id, 403);
 
-        $updated = $billing->checkGatewayAndSync($subscription);
+        $result = $billing->reconcileSubscription($subscription);
+        $updated = $result['subscription'];
 
         return response()->json([
             'status' => $updated->status->value,
             'is_paid' => $updated->status === SubscriptionStatus::Paid,
             'is_expired' => $updated->isQrisExpired(),
             'claimed' => $updated->user_claimed_paid_at !== null,
+            'throttled' => (bool) ($result['throttled'] ?? false),
+            'next_poll_ms' => $billing->nextPollDelayMs($updated),
             'success_url' => route('app.billing.success', $updated),
         ]);
     }
@@ -95,18 +140,12 @@ class BillingController extends Controller
             return redirect()->route('app.billing.success', $updated);
         }
 
-        return redirect()
-            ->route('app.billing.qris.show', $updated)
-            ->with('info', 'Konfirmasi Anda sudah kami terima. Bila pembayaran via QRIS belum terbaca otomatis, admin akan langsung memverifikasi mutasi dalam antrean prioritas.');
+        return back()->with('success', 'Status pembayaran sudah dicek ke sistem Mayar. Jika baru saja transfer, tunggu sebentar lalu cek kembali.');
     }
 
-    public function success(Request $request, Subscription $subscription): View|RedirectResponse
+    public function success(Request $request, Subscription $subscription): View
     {
         abort_if($subscription->user_id !== $request->user()->id, 403);
-
-        if ($subscription->status !== SubscriptionStatus::Paid) {
-            return redirect()->route('app.billing.qris.show', $subscription);
-        }
 
         return view('app.billing.success', [
             'subscription' => $subscription,
@@ -117,7 +156,14 @@ class BillingController extends Controller
     {
         $subscriptions = $request->user()
             ->subscriptions()
-            ->orderByDesc('id')
+            ->where(function ($q): void {
+                $q->where('status', '!=', SubscriptionStatus::Failed)
+                    ->where(function ($q2): void {
+                        $q2->where('status', '!=', SubscriptionStatus::Pending)
+                            ->orWhereNotNull('qris_payload');
+                    });
+            })
+            ->latest('id')
             ->get();
 
         return view('app.billing.history', [

@@ -50,6 +50,8 @@ return [
             'user_id' => env('MAYAR_USER_ID'),
             'merchant_slug' => env('MAYAR_MERCHANT_SLUG', ''),
             'base_url' => rtrim((string) env('MAYAR_API_URL', 'https://api.mayar.id/hl/v1'), '/'),
+            'v2_base_url' => rtrim((string) env('MAYAR_V2_API_URL', 'https://api.mayar.id/hl/v2'), '/'),
+            'enable_alfamart' => (bool) env('MAYAR_ENABLE_OUTLET_ALFAMART', false),
         ],
     ],
 

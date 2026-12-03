@@ -1,4 +1,4 @@
-<x-layouts.docs :title="$article->title.' - Rinciin'" :description="$article->summary" :grouped="$grouped">
+<x-layouts.docs :title="$article->title" :description="$article->summary" :grouped="$grouped">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside class="hidden lg:block lg:col-span-3">
             @include('docs.partials.sidebar-links', ['grouped' => $grouped, 'activeSlug' => $article->slug])

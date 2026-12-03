@@ -8,7 +8,11 @@
                 <div class="text-xs text-[#71717A]">{{ $sale->qty }} porsi · Omzet +@rupiah($sale->total_omzet_idr)</div>
             </div>
 
-            <form method="POST" action="{{ route('app.sales.destroy', $sale) }}">
+            <form method="POST" action="{{ route('app.sales.destroy', $sale) }}"
+                  data-swal-confirm="delete"
+                  data-swal-title="Hapus Catatan Penjualan?"
+                  data-swal-text="Penjualan {{ $sale->product_name_snapshot }} ({{ $sale->qty }} porsi) akan dihapus permanen."
+                  data-swal-confirm-text="Ya, Hapus">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-normal text-sm transition cursor-pointer">

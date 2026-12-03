@@ -1,4 +1,4 @@
-<x-layouts.admin :title="'Detail Merchant - '.$merchant->displayName()" activeTab="merchants" :backUrl="route('admin.merchants.index')">
+<x-layouts.admin :title="'Detail Merchant '.$merchant->displayName()" activeTab="merchants" :backUrl="route('admin.merchants.index')">
     <div class="max-w-4xl mx-auto space-y-5">
         <div class="flex flex-wrap items-center justify-end gap-3">
             <span class="inline-block px-3 py-1 rounded-full text-xs font-bold {{ $merchant->isProActive() ? 'bg-[#EA580C] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">

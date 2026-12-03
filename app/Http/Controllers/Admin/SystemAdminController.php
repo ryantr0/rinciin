@@ -14,16 +14,21 @@ use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
 
 class SystemAdminController extends Controller
 {
-    public function index(): View
+    public function index(VexaHostWhatsAppGateway $gateway): View
     {
+        $waConfig = $gateway->resolvedConfig();
+
         return view('admin.system.index', [
             'isWaLocked' => (bool) AppSetting::getValue('new_wa_registration_locked', false),
-            'senderLabel' => (string) config('services.vexahost_wa.sender_label'),
-            'waConfigured' => config('services.vexahost_wa.api_key') !== null && config('services.vexahost_wa.api_key') !== '',
+            'waConfig' => $waConfig,
+            'senderLabel' => $waConfig['sender_label'],
+            'waConfigured' => $gateway->isConfigured(),
+            'waOtpUserCount' => User::query()->whereNull('anonymized_at')->where('security_mode', 'otp')->count(),
             'todayWaNewCount' => User::query()->whereNull('anonymized_at')->whereDate('created_at', today())->count(),
             'totalUsersCount' => User::query()->whereNull('anonymized_at')->count(),
             'recentUsers' => User::query()->whereNull('anonymized_at')->orderByDesc('updated_at')->limit(10)->get(),
@@ -36,12 +41,67 @@ class SystemAdminController extends Controller
         ]);
     }
 
-    public function testWaForm(): View
+    public function testWaForm(VexaHostWhatsAppGateway $gateway): View
     {
+        $waConfig = $gateway->resolvedConfig();
+
         return view('admin.system.test-wa', [
-            'senderLabel' => (string) config('services.vexahost_wa.sender_label'),
-            'waConfigured' => config('services.vexahost_wa.api_key') !== null && config('services.vexahost_wa.api_key') !== '',
+            'senderLabel' => $waConfig['sender_label'],
+            'waConfigured' => $gateway->isConfigured(),
         ]);
+    }
+
+    public function updateWaGateway(Request $request, VexaHostWhatsAppGateway $gateway): RedirectResponse
+    {
+        $validated = $request->validate([
+            'wa_base_url' => ['required', 'url', 'max:255'],
+            'wa_api_key' => ['nullable', 'string', 'max:255'],
+            'wa_sender_label' => ['required', 'string', 'max:40'],
+            'wa_timeout' => ['required', 'integer', 'min:3', 'max:30'],
+            'clear_api_key' => ['nullable', 'boolean'],
+        ], [
+            'wa_base_url.required' => 'URL Server VexaHost WA wajib diisi.',
+            'wa_base_url.url' => 'Format URL Server WA tidak valid (contoh https://wa.vexahostcloud.my.id).',
+            'wa_sender_label.required' => 'Label atau nomor pengirim WA wajib diisi.',
+        ]);
+
+        $admin = Auth::guard('admin')->user();
+        $adminId = $admin?->id;
+
+        AppSetting::setValue('vexahost_wa_url', rtrim(trim($validated['wa_base_url']), '/'), $adminId);
+        AppSetting::setValue('vexahost_wa_sender', trim($validated['wa_sender_label']), $adminId);
+        AppSetting::setValue('vexahost_wa_timeout', (int) $validated['wa_timeout'], $adminId);
+
+        $newKey = trim((string) ($validated['wa_api_key'] ?? ''));
+        $note = 'Pengaturan VexaHost WA Gateway diperbarui';
+
+        if ($request->boolean('clear_api_key')) {
+            AppSetting::setValue('vexahost_wa_key_mode', 'disabled', $adminId);
+            AppSetting::setValue('vexahost_wa_api_key_enc', '', $adminId);
+            $note = 'API Key WA Gateway dihapus (OTP user dinonaktifkan sementara)';
+        } elseif ($newKey !== '') {
+            AppSetting::setValue('vexahost_wa_key_mode', 'custom', $adminId);
+            AppSetting::setValue('vexahost_wa_api_key_enc', Crypt::encryptString($newKey), $adminId);
+            $note = 'Konfigurasi & API Key VexaHost WA Gateway disimpan (OTP user aktif)';
+        }
+
+        AdminAuditLog::query()->create([
+            'actor_type' => 'admin',
+            'admin_id' => $adminId,
+            'action_code' => 'UPDATE_WA_GATEWAY',
+            'target_type' => AppSetting::class,
+            'target_id' => null,
+            'target_label' => 'VexaHost WA Gateway',
+            'reason_note' => $note,
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        $msg = $gateway->isConfigured()
+            ? 'Konfigurasi WA Gateway tersimpan. Fitur OTP WhatsApp sekarang aktif untuk user.'
+            : 'Konfigurasi WA Gateway tersimpan tanpa API Key. Fitur OTP WhatsApp dinonaktifkan sementara.';
+
+        return redirect()->route('admin.system.index')->with('success', $msg);
     }
 
     public function toggleWaLock(Request $request): RedirectResponse

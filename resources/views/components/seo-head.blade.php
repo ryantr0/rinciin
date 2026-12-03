@@ -1,5 +1,5 @@
 @props([
-    'title' => 'Rinciin - Hitung Harga Jual F&B Tanpa Nombok',
+    'title' => 'Rinciin Hitung Harga Jual F&B Tanpa Nombok',
     'description' => 'Kalkulator harga jual ShopeeFood, GrabFood, GoFood, dan Maxim Food plus rincian HPP bahan baku, penjualan harian, dan arus kas warung tanpa ribet.',
     'canonical' => url()->current(),
     'image' => asset('images/rinciin/rinciin-icon-512.png'),
@@ -10,6 +10,7 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ $title }}</title>
 <meta name="description" content="{{ $description }}">
 <meta name="robots" content="{{ $robots }}">

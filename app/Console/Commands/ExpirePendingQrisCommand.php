@@ -10,18 +10,24 @@ class ExpirePendingQrisCommand extends Command
 {
     protected $signature = 'rinciin:qris:expire-pending';
 
-    protected $description = 'Tandai tagihan QRIS pending yang lewat masa berlaku dan belum diklaim user menjadi expired';
+    protected $description = 'Tandai tagihan pending yang melewati masa berlaku dan grace period rekonsiliasi menjadi expired';
 
     public function handle(): int
     {
+        $now = now();
+
         $count = Subscription::query()
             ->where('status', SubscriptionStatus::Pending)
             ->whereNull('user_claimed_paid_at')
             ->whereNotNull('qris_expires_at')
-            ->where('qris_expires_at', '<', now())
+            ->where('qris_expires_at', '<', $now)
+            ->where(function ($q) use ($now): void {
+                $q->whereNull('expires_grace_until')
+                    ->orWhere('expires_grace_until', '<', $now);
+            })
             ->update(['status' => SubscriptionStatus::Expired]);
 
-        $this->info("Expired {$count} tagihan QRIS.");
+        $this->info("Expired {$count} tagihan pembayaran.");
 
         return self::SUCCESS;
     }

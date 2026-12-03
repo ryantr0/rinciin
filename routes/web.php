@@ -36,8 +36,10 @@ Route::get('/syarat-ketentuan/unduh', fn (DocsController $c) => $c->downloadMark
 Route::get('/bantuan', [SupportController::class, 'index'])->name('support.index');
 Route::post('/bantuan/hapus-data', [SupportController::class, 'storeDeletionRequest'])->name('support.deletion.store');
 
-// Autentikasi Langsung Pakai Nomor WhatsApp (Tanpa OTP & Tanpa Form Daftar)
+// Autentikasi WhatsApp (Validasi Nomor Tunggal + Opsional PIN 6 Digit, Password, atau OTP WA)
 Route::get('/masuk', [WhatsAppAuthController::class, 'showLogin'])->name('login');
+Route::post('/masuk/cek', [WhatsAppAuthController::class, 'checkNumber'])->middleware('throttle:30,1')->name('auth.login.check');
+Route::post('/masuk/kirim-otp', [WhatsAppAuthController::class, 'resendOtp'])->middleware('throttle:10,1')->name('auth.login.otp.resend');
 Route::post('/masuk', [WhatsAppAuthController::class, 'loginDirect'])->middleware('throttle:25,1')->name('auth.login.direct');
 Route::post('/keluar', [WhatsAppAuthController::class, 'logout'])->middleware('auth:web')->name('logout');
 
@@ -104,6 +106,8 @@ Route::prefix('app')
         // Profil Header & Multi-Profil Usaha
         Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+        Route::put('/profil/tampilan', [ProfileController::class, 'updateAppearance'])->name('profile.appearance.update');
+        Route::put('/profil/keamanan', [ProfileController::class, 'updateSecurity'])->name('profile.security.update');
         Route::get('/profil/usaha/tambah', [ProfileController::class, 'createBusiness'])->name('profile.businesses.create');
         Route::post('/profil/usaha', [ProfileController::class, 'storeBusiness'])->name('profile.businesses.store');
         Route::get('/profil/usaha/{business}/ubah', [ProfileController::class, 'editBusiness'])->whereNumber('business')->name('profile.businesses.edit');
@@ -114,7 +118,10 @@ Route::prefix('app')
         Route::post('/impersonasi/keluar', [ProfileController::class, 'exitImpersonation'])->name('impersonate.exit');
     });
 
-// Webhook Pembayaran QRIS
+// Webhook Pembayaran QRIS / Mayar (rate-limit & verifikasi signature / path secret)
 Route::post('/webhooks/qris/{provider}', [QrisWebhookController::class, 'handle'])
-    ->middleware('qris.signature')
+    ->middleware(['throttle:60,1', 'qris.signature'])
     ->name('webhooks.qris');
+Route::post('/webhooks/qris/{provider}/{secret}', [QrisWebhookController::class, 'handle'])
+    ->middleware(['throttle:60,1', 'qris.signature'])
+    ->name('webhooks.qris.secret');

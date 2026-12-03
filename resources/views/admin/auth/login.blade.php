@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <x-seo-head title="Masuk Admin Panel - Rinciin" description="Portal internal pengelola Rinciin." robots="noindex, nofollow" />
+    <x-seo-head title="Masuk Admin Panel Rinciin" description="Portal internal pengelola Rinciin." robots="noindex, nofollow" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
@@ -34,13 +34,13 @@
             @csrf
             <div>
                 <label class="block text-xs font-bold text-[#18181B] mb-1.5">Email Admin</label>
-                <input type="email" name="email" required autofocus value="{{ old('email') }}" placeholder="admin@rinciin.com"
+                <input type="email" name="email" required autofocus value="{{ old('email') }}"
                        class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold focus:border-[#EA580C] outline-none">
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-[#18181B] mb-1.5">Password</label>
-                <input type="password" name="password" required placeholder="••••••••"
+                <input type="password" name="password" required
                        class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold focus:border-[#EA580C] outline-none">
             </div>
 

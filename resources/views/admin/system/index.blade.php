@@ -26,23 +26,79 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {{-- Direct Login & WA Notification Monitor --}}
+            {{-- Direct Login, VexaHost WA Gateway & Notification Monitor --}}
             <div class="lg:col-span-6 bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-extrabold text-base">Login Langsung WA &amp; Notifikasi Gateway</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C]">{{ $waConfigured ? 'TERSAMBUNG' : 'LOKAL' }}</span>
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-extrabold text-base">Konfigurasi WA Gateway (wa.vexahostcloud)</h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $waConfigured ? 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]' : 'bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]' }}">
+                        {{ $waConfigured ? 'OTP AKTIF' : 'OTP NONAKTIF' }}
+                    </span>
                 </div>
-                <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 space-y-1">
-                    <div class="font-bold text-sm text-[#18181B]">Pengirim Notifikasi: Rinciin Official ({{ $senderLabel }})</div>
-                    <div class="text-xs text-[#C2410C] font-semibold">Login Tanpa OTP Aktif · Akun Baru Hari Ini: {{ $todayWaNewCount }} · Total: {{ $totalUsersCount }}</div>
+
+                <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 space-y-1 text-xs">
+                    <div class="font-bold text-sm text-[#18181B]">Pengirim: Rinciin Official ({{ $senderLabel }})</div>
+                    <div class="text-[#C2410C] font-semibold">
+                        {{ $waConfigured ? 'API Key tersambung · Menu OTP WhatsApp terbuka untuk seluruh user.' : 'API Key WA Gateway belum diisi · Fitur OTP WhatsApp otomatis dinonaktifkan di pilihan keamanan user.' }}
+                    </div>
+                    <div class="text-[#71717A]">Akun Baru Hari Ini: {{ $todayWaNewCount }} · Total Akun: {{ $totalUsersCount }} · Pemakai OTP: {{ $waOtpUserCount }}</div>
                 </div>
+
+                <form method="POST" action="{{ route('admin.system.wa.update') }}" class="space-y-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] p-4">
+                    @csrf
+                    @method('PUT')
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#18181B] mb-1">URL Server WA Gateway</label>
+                        <input type="url" name="wa_base_url" required value="{{ old('wa_base_url', $waConfig['base_url']) }}"
+                               class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] bg-white text-xs sm:text-sm outline-none focus:border-[#EA580C]">
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label class="block text-xs font-bold text-[#18181B]">API Key VexaHost (X-Api-Key)</label>
+                            @if ($waConfig['has_api_key'])
+                                <span class="text-[11px] font-semibold text-[#15803D]">Tersimpan ({{ $waConfig['masked_api_key'] }})</span>
+                            @else
+                                <span class="text-[11px] font-semibold text-[#DC2626]">Kosong</span>
+                            @endif
+                        </div>
+                        <input type="password" name="wa_api_key" autocomplete="new-password"
+                               class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] bg-white text-xs sm:text-sm outline-none focus:border-[#EA580C]">
+                        <div class="text-[11px] text-[#71717A] mt-1">Kosongkan bila tidak ingin mengubah API Key yang sudah tersimpan.</div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-[#18181B] mb-1">Nomor / Label Pengirim</label>
+                            <input type="text" name="wa_sender_label" required value="{{ old('wa_sender_label', $waConfig['sender_label']) }}"
+                                   class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] bg-white text-xs sm:text-sm outline-none focus:border-[#EA580C]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-[#18181B] mb-1">Timeout Request (Detik)</label>
+                            <input type="number" name="wa_timeout" min="3" max="30" required value="{{ old('wa_timeout', $waConfig['timeout']) }}"
+                                   class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] bg-white text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
+                        </div>
+                    </div>
+
+                    @if ($waConfig['has_api_key'])
+                        <label class="inline-flex items-center gap-2 text-xs text-[#DC2626] cursor-pointer pt-1">
+                            <input type="checkbox" name="clear_api_key" value="1" class="rounded border-[#FECACA]">
+                            <span>Hapus API Key &amp; Nonaktifkan Fitur OTP Sementara</span>
+                        </label>
+                    @endif
+
+                    <button type="submit" class="w-full h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer transition">
+                        Simpan Pengaturan WA Gateway
+                    </button>
+                </form>
+
                 <div class="space-y-2 text-xs">
                     <div class="font-bold text-[#71717A]">Aktivitas Nomor WhatsApp Terbaru</div>
                     @forelse ($recentUsers as $ru)
-                        <div class="p-3 rounded-xl bg-[#FAFAFA] flex items-center justify-between">
+                        <div class="p-3 rounded-xl bg-[#FAFAFA] flex items-center justify-between gap-2">
                             <span class="font-bold">{{ $ru->formattedWhatsapp() }}</span>
-                            <span class="text-[#71717A]">{{ $ru->displayName() }}</span>
-                            <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] font-bold">{{ strtoupper($ru->plan_status->value) }}</span>
+                            <span class="text-[#71717A] truncate">{{ $ru->displayName() }}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] font-bold shrink-0">{{ strtoupper($ru->plan_status->value) }}</span>
                         </div>
                     @empty
                         <div class="text-[#71717A]">Belum ada akun masuk.</div>

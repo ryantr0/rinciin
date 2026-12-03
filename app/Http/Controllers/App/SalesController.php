@@ -26,6 +26,7 @@ class SalesController extends Controller
         return view('app.sales.index', [
             'date' => $date,
             'summary' => $ledger->summaryForDate($profile, $date),
+            'calendar' => $ledger->salesCalendarMonth($profile, $date),
             'products' => $profile->products()->active()->orderBy('name')->get(),
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
@@ -182,31 +183,39 @@ class SalesController extends Controller
 
         $validated = $request->validate([
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
-            'product_id' => ['nullable', 'integer'],
-            'item_note' => ['required', 'string', 'max:150'],
+            'product_id' => ['required_without:item_note', 'nullable', 'integer'],
+            'item_note' => ['required_without:product_id', 'nullable', 'string', 'max:150'],
             'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'customer_name' => ['required', 'string', 'max:100'],
             'order_number' => ['required', 'string', 'max:60'],
             'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
         ], [
-            'item_note.required' => 'Nama produk yang direfund wajib diisi.',
+            'product_id.required_without' => 'Pilih menu yang direfund.',
+            'item_note.required_without' => 'Nama produk yang direfund wajib diisi.',
             'customer_name.required' => 'Nama customer wajib diisi.',
             'order_number.required' => 'Nomor order wajib diisi.',
-            'manual_refund_idr.required' => 'Nominal refund manual wajib diisi.',
+            'manual_refund_idr.required' => 'Nominal refund wajib diisi.',
         ]);
 
+        $qty = max(1, (int) ($validated['qty'] ?? 1));
         $productId = null;
+        $itemNote = trim((string) ($validated['item_note'] ?? ''));
+
         if (! empty($validated['product_id'])) {
             $owned = Product::query()->where('business_profile_id', $profile->id)->find($validated['product_id']);
-            $productId = $owned?->id;
+            if (! $owned) {
+                return back()->with('error', 'Menu tidak ditemukan di usaha aktif.');
+            }
+            $productId = $owned->id;
+            $itemNote = "{$owned->name} ({$qty} porsi)";
         }
 
         DailyRefund::query()->create([
             'business_profile_id' => $profile->id,
             'product_id' => $productId,
             'sale_date' => $validated['sale_date'],
-            'item_note' => trim($validated['item_note']),
-            'qty' => (int) ($validated['qty'] ?? 1),
+            'item_note' => $itemNote,
+            'qty' => $qty,
             'customer_name' => trim($validated['customer_name']),
             'order_number' => trim($validated['order_number']),
             'manual_refund_idr' => (int) $validated['manual_refund_idr'],
@@ -225,6 +234,7 @@ class SalesController extends Controller
 
         return view('app.sales.edit-refund', [
             'refund' => $refund,
+            'products' => $profile->products()->orderBy('name')->get(),
         ]);
     }
 
@@ -246,14 +256,31 @@ class SalesController extends Controller
         abort_if($refund->business_profile_id !== $profile->id, 403);
 
         $validated = $request->validate([
-            'item_note' => ['required', 'string', 'max:150'],
+            'product_id' => ['required_without:item_note', 'nullable', 'integer'],
+            'item_note' => ['required_without:product_id', 'nullable', 'string', 'max:150'],
+            'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'customer_name' => ['required', 'string', 'max:100'],
             'order_number' => ['required', 'string', 'max:60'],
             'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
         ]);
 
+        $qty = max(1, (int) ($validated['qty'] ?? $refund->qty ?? 1));
+        $productId = $refund->product_id;
+        $itemNote = trim((string) ($validated['item_note'] ?? $refund->item_note));
+
+        if (! empty($validated['product_id'])) {
+            $owned = Product::query()->where('business_profile_id', $profile->id)->find($validated['product_id']);
+            if (! $owned) {
+                return back()->with('error', 'Menu tidak ditemukan di usaha aktif.');
+            }
+            $productId = $owned->id;
+            $itemNote = "{$owned->name} ({$qty} porsi)";
+        }
+
         $refund->update([
-            'item_note' => trim($validated['item_note']),
+            'product_id' => $productId,
+            'qty' => $qty,
+            'item_note' => $itemNote,
             'customer_name' => trim($validated['customer_name']),
             'order_number' => trim($validated['order_number']),
             'manual_refund_idr' => (int) $validated['manual_refund_idr'],

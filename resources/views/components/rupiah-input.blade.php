@@ -1,7 +1,7 @@
 @props([
     'name',
     'value' => 0,
-    'placeholder' => '20.000',
+    'placeholder' => '',
     'required' => false,
     'accent' => 'orange',
 ])
@@ -21,13 +21,13 @@
             this.display = digits ? this.raw.toLocaleString('id-ID') : '';
         }
     }"
-    class="flex items-center h-11 rounded-xl bg-[#FFFFFF] border {{ $borderClass }} overflow-hidden transition">
-    <span class="px-3.5 h-full bg-[#F4F4F5] text-xs font-medium text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
+    @rinciin-set-rupiah.window="if ($event.detail && $event.detail.name === '{{ $name }}') { const n = parseInt($event.detail.value || 0, 10) || 0; raw = n; display = n > 0 ? n.toLocaleString('id-ID') : ''; }"
+    class="rinciin-input-group flex items-center h-11 rounded-xl bg-[#FFFFFF] border {{ $borderClass }} overflow-hidden transition">
+    <span class="rinciin-input-addon px-3.5 h-full bg-[#F4F4F5] text-xs font-medium text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
     <input type="text"
            inputmode="numeric"
            x-model="display"
            @input="onInput"
-           placeholder="{{ $placeholder }}"
            {{ $required ? 'required' : '' }}
            class="w-full h-full px-3 text-sm sm:text-[15px] font-medium tabular-nums bg-transparent outline-none {{ $textClass }}">
     <input type="hidden" name="{{ $name }}" :value="raw">

@@ -1,4 +1,4 @@
-<x-layouts.docs title="Pusat Bantuan & Permintaan Hapus Data UU PDP - Rinciin" :grouped="$grouped">
+<x-layouts.docs title="Pusat Bantuan & Permintaan Hapus Data UU PDP" :grouped="$grouped">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <aside class="hidden lg:block lg:col-span-3">
             @include('docs.partials.sidebar-links', ['grouped' => $grouped, 'activeSlug' => ''])
@@ -47,19 +47,19 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-sm font-bold text-[#18181B] mb-1.5">Nomor WhatsApp Terdaftar</label>
-                            <input type="tel" name="whatsapp_number" required value="{{ old('whatsapp_number') }}" placeholder="0812-8845-2190"
+                            <input type="tel" name="whatsapp_number" required value="{{ old('whatsapp_number') }}"
                                    class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold focus:border-[#EA580C] outline-none">
                         </div>
                         <div>
                             <label class="block text-sm font-bold text-[#18181B] mb-1.5">Nama Pemilik / Usaha (Opsional)</label>
-                            <input type="text" name="requester_name" value="{{ old('requester_name') }}" placeholder="Bu Sari / Warung Bu Sari"
+                            <input type="text" name="requester_name" value="{{ old('requester_name') }}"
                                    class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold focus:border-[#EA580C] outline-none">
                         </div>
                     </div>
 
                     <div>
                         <label class="block text-sm font-bold text-[#18181B] mb-1.5">Alasan Penghapusan Data</label>
-                        <textarea name="reason" rows="3" required placeholder="Contoh: Usaha sudah tutup dan saya ingin data dihapus permanen sesuai UU PDP."
+                        <textarea name="reason" rows="3" required
                                   class="w-full p-3.5 rounded-xl border border-[#E4E4E7] text-sm focus:border-[#EA580C] outline-none">{{ old('reason') }}</textarea>
                     </div>
 

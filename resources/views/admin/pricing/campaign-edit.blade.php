@@ -1,4 +1,4 @@
-<x-layouts.admin :title="'Ubah Campaign - '.$campaign->label" activeTab="pricing" :backUrl="route('admin.pricing.index')">
+<x-layouts.admin :title="'Ubah Campaign '.$campaign->label" activeTab="pricing" :backUrl="route('admin.pricing.index')">
     <div class="max-w-lg mx-auto space-y-5">
         <div class="bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
             <h1 class="font-extrabold text-lg text-[#18181B]">Ubah Campaign Global</h1>

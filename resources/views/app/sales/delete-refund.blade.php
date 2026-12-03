@@ -8,7 +8,11 @@
                 <div class="text-xs text-[#991B1B]">Customer: {{ $refund->customer_name }} · No. Order: {{ $refund->order_number }} · -@rupiah($refund->manual_refund_idr)</div>
             </div>
 
-            <form method="POST" action="{{ route('app.refunds.destroy', $refund) }}">
+            <form method="POST" action="{{ route('app.refunds.destroy', $refund) }}"
+                  data-swal-confirm="delete"
+                  data-swal-title="Hapus Catatan Refund?"
+                  data-swal-text="Catatan refund {{ $refund->customer_name }} ({{ $refund->order_number }}) akan dihapus permanen."
+                  data-swal-confirm-text="Ya, Hapus">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-normal text-sm transition cursor-pointer">

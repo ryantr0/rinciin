@@ -1,25 +1,16 @@
 <x-layouts.app title="Penjualan & Pendapatan Harian" activeMenu="sales" headerTitle="Penjualan & Pendapatan Harian" :headerBadge="'Tanggal: '.$date->translatedFormat('d M Y')">
-    <div class="space-y-5">
-        {{-- Header Date Picker Bar (GAP-06) --}}
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <x-date-pill :date="$date" routeName="app.sales.index" />
-            <a href="{{ route('app.sales.create', ['date' => $date->toDateString()]) }}"
-               class="lg:hidden inline-flex items-center justify-center h-11 px-4 rounded-xl bg-[#EA580C] text-white text-sm font-normal">
-                + Tambah Terjual / Refund
-            </a>
-        </div>
-
-        {{-- Top Hero Orange Card --}}
-        <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white grid grid-cols-1 sm:grid-cols-3 gap-3 items-center shadow-xs">
-            <div>
+    <div class="space-y-4 sm:space-y-5">
+        {{-- 1. Top Hero Orange Summary Card --}}
+        <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white grid grid-cols-1 sm:grid-cols-3 gap-3 items-center shadow-xs overflow-hidden">
+            <div class="flex items-center justify-between sm:block">
                 <div class="text-[11px] uppercase opacity-80">Terjual Hari Ini</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">{{ $summary['total_porsi'] }} Porsi</div>
             </div>
-            <div>
+            <div class="flex items-center justify-between sm:block">
                 <div class="text-[11px] uppercase opacity-80">Omzet Masuk</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">@rupiah($summary['omzet_masuk'])</div>
             </div>
-            <div class="sm:text-right">
+            <div class="flex items-center justify-between sm:block sm:text-right">
                 <div class="text-[11px] uppercase opacity-80">Pendapatan Omzet Harian</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">
                     {{ $summary['pendapatan_bersih_usaha'] >= 0 ? '+Rp '.number_format($summary['pendapatan_bersih_usaha'], 0, ',', '.') : '-Rp '.number_format(abs($summary['pendapatan_bersih_usaha']), 0, ',', '.') }}
@@ -27,66 +18,154 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {{-- Left List: Clean Sold + Operational Out --}}
-            <div class="lg:col-span-6 bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-normal text-[15px] text-[#18181B]">Catatan Omzet Terjual</h2>
-                    <a href="{{ route('app.sales.create', ['date' => $date->toDateString()]) }}" class="lg:hidden px-3 py-1 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-xs font-normal text-[#C2410C]">+ Tambah</a>
-                </div>
+        {{-- 2. Mobile Add Button Right Above Calendar --}}
+        <div class="lg:hidden">
+            <a href="{{ route('app.sales.create', ['date' => $date->toDateString()]) }}"
+               class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal flex items-center justify-center shadow-xs transition">
+                + Tambah Terjual / Refund ({{ $date->translatedFormat('d M') }})
+            </a>
+        </div>
 
-                @if ($summary['sales']->isEmpty())
-                    <x-empty-state title="Belum ada penjualan di tanggal ini" description="Catat porsi terjual di formulir sebelah kanan atau klik + Tambah." />
-                @else
-                    <div class="space-y-2">
-                        @foreach ($summary['sales'] as $sale)
-                            <div class="p-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    @if ($sale->product?->photoUrl())
-                                        <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-10 h-10 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
+        {{-- 3. Grid Utama: Mobile (Kalender -> Catatan); Desktop Kiri (Kalender + Catatan) & Kanan (Form Terjual & Refund) --}}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-6 space-y-5 min-w-0">
+                {{-- Kalender Interaktif Penjualan (Serasi di Mobile & Desktop) --}}
+                <div class="bg-white rounded-3xl border border-[#FED7AA] p-4 sm:p-5 space-y-3 overflow-hidden">
+                    <div class="flex items-center justify-between gap-2">
+                        <a href="{{ route('app.sales.index', ['date' => $calendar['prev_date']]) }}"
+                           class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
+                           aria-label="Bulan sebelumnya">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        </a>
+
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-normal text-base text-[#18181B] truncate">{{ $calendar['month_label'] }}</span>
+                            @if (! $date->isToday())
+                                <a href="{{ route('app.sales.index', ['date' => $calendar['today_date']]) }}"
+                                   class="px-2.5 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] shrink-0">
+                                    Hari Ini
+                                </a>
+                            @endif
+                        </div>
+
+                        @if ($calendar['next_date'])
+                            <a href="{{ route('app.sales.index', ['date' => $calendar['next_date']]) }}"
+                               class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
+                               aria-label="Bulan berikutnya">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            </a>
+                        @else
+                            <span class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#F4F4F5] flex items-center justify-center text-[#D4D4D8]">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            </span>
+                        @endif
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-[#71717A] pt-1">
+                        <span>Min</span>
+                        <span>Sen</span>
+                        <span>Sel</span>
+                        <span>Rab</span>
+                        <span>Kam</span>
+                        <span>Jum</span>
+                        <span>Sab</span>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1.5">
+                        @for ($b = 0; $b < $calendar['leading_blanks']; $b++)
+                            <div class="min-h-[48px]"></div>
+                        @endfor
+
+                        @foreach ($calendar['days'] as $cell)
+                            @if ($cell['is_future'])
+                                <div class="min-h-[48px] rounded-2xl bg-[#FAFAFA] border border-[#F4F4F5] text-[#D4D4D8] flex flex-col items-center justify-center p-1 text-xs tabular-nums">
+                                    <span>{{ $cell['day'] }}</span>
+                                </div>
+                            @else
+                                <a href="{{ route('app.sales.index', ['date' => $cell['date']]) }}"
+                                   class="min-h-[48px] rounded-2xl border flex flex-col items-center justify-center gap-0.5 p-1 transition overflow-hidden
+                                       {{ $cell['is_selected']
+                                           ? 'bg-[#EA580C] border-[#EA580C] text-white shadow-xs'
+                                           : ($cell['has_activity']
+                                               ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]'
+                                               : 'bg-[#FAFAFA] border-[#E4E4E7] text-[#18181B]') }}">
+                                    <span class="text-xs sm:text-sm tabular-nums leading-none">{{ $cell['day'] }}</span>
+                                    @if ($cell['has_activity'])
+                                        <span class="inline-flex items-center gap-0.5 text-[9px] leading-none tabular-nums {{ $cell['is_selected'] ? 'text-white/95' : 'text-[#EA580C]' }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $cell['is_selected'] ? 'bg-white' : ($cell['refund_count'] > 0 && $cell['sales_count'] === 0 ? 'bg-[#DC2626]' : 'bg-[#EA580C]') }}"></span>
+                                            <span>{{ $cell['tx_count'] }}</span>
+                                        </span>
+                                    @elseif ($cell['is_today'])
+                                        <span class="text-[8px] leading-none {{ $cell['is_selected'] ? 'text-white/85' : 'text-[#EA580C]' }}">Kini</span>
                                     @endif
-                                    <div class="min-w-0">
-                                        <div class="font-normal text-sm text-[#18181B] truncate">{{ $sale->product_name_snapshot }}</div>
-                                        <div class="text-xs text-[#71717A] mt-0.5">
-                                            {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
-                                        </div>
-                                        <div class="flex items-center gap-3 mt-1">
-                                            <a href="{{ route('app.sales.edit', $sale) }}" class="text-[11px] font-normal text-[#18181B] hover:underline">Ubah</a>
-                                            <a href="{{ route('app.sales.delete', $sale) }}" class="text-[11px] font-normal text-[#18181B] hover:underline">Hapus</a>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="text-right shrink-0 space-y-1">
-                                    <div class="font-normal text-sm tabular-nums text-[#18181B]">+@rupiah($sale->total_omzet_idr)</div>
-                                    <span class="inline-block px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-normal text-[#C2410C] tabular-nums">
-                                        {{ $sale->total_profit_idr >= 0 ? '+Rp '.number_format($sale->total_profit_idr, 0, ',', '.') : '-Rp '.number_format(abs($sale->total_profit_idr), 0, ',', '.') }}
-                                    </span>
-                                </div>
-                            </div>
+                                </a>
+                            @endif
                         @endforeach
                     </div>
-                @endif
-
-                {{-- Operational Cash Out from Arus Kas (Anti-Double-Count Note) --}}
-                <div class="space-y-2 pt-2 border-t border-[#E4E4E7]">
-                    <div class="flex items-center justify-between">
-                        <h3 class="font-normal text-sm text-[#18181B]">Potongan Operasional (Dari Arus Kas)</h3>
-                        <span class="text-[11px] text-[#71717A]">Belanja bahan masuk kas riil</span>
-                    </div>
-                    @forelse ($summary['operational_entries'] as $op)
-                        <div class="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-between text-xs">
-                            <span class="font-normal text-[#18181B]">{{ $op->description }} ({{ $op->formattedQty() }} {{ $op->unit_name }})</span>
-                            <span class="font-normal tabular-nums text-[#DC2626]">-@rupiah($op->amount_idr)</span>
-                        </div>
-                    @empty
-                        <div class="text-xs text-[#71717A]">Belum ada pengeluaran operasional non-bahan hari ini.</div>
-                    @endforelse
                 </div>
 
-                <a href="{{ route('app.cashflow.index', ['date' => $date->toDateString()]) }}"
-                   class="w-full h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] font-normal text-sm flex items-center justify-center hover:bg-[#FFEDD5]">
-                    Buka Template Arus Kas Detail ->
-                </a>
+                {{-- Catatan Omzet Terjual & Refund --}}
+                <div class="bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4 overflow-hidden">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="font-normal text-[15px] text-[#18181B] truncate">Catatan Omzet Terjual</h2>
+                    <span class="text-xs text-[#71717A] shrink-0">{{ $date->translatedFormat('d M Y') }}</span>
+                </div>
+
+                @if ($summary['sales']->isEmpty() && $summary['refunds']->isEmpty())
+                    <x-empty-state title="Belum ada transaksi di tanggal ini" description="Pilih tanggal lain di kalender atau catat porsi terjual dari tombol di atas." />
+                @else
+                    @if ($summary['sales']->isNotEmpty())
+                        <div class="space-y-2.5">
+                            @foreach ($summary['sales'] as $sale)
+                                <a href="{{ route('app.sales.edit', $sale) }}"
+                                   class="block w-full p-3.5 rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED]/70 border border-[#E4E4E7] hover:border-[#FED7AA] transition overflow-hidden">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                                            @if ($sale->product?->photoUrl())
+                                                <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-10 h-10 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
+                                            @endif
+                                            <div class="min-w-0 flex-1 space-y-0.5">
+                                                <div class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $sale->product_name_snapshot }}</div>
+                                                <div class="text-xs text-[#71717A] break-words leading-snug">
+                                                    {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="text-right shrink-0 space-y-1 flex flex-col items-end">
+                                            <div class="font-normal text-sm tabular-nums text-[#18181B] whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</div>
+                                            <span class="inline-block px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-normal text-[#C2410C] tabular-nums whitespace-nowrap">
+                                                {{ $sale->total_profit_idr >= 0 ? '+Rp '.number_format($sale->total_profit_idr, 0, ',', '.') : '-Rp '.number_format(abs($sale->total_profit_idr), 0, ',', '.') }}
+                                            </span>
+                                            <span class="text-[11px] text-[#EA580C]">Detail ›</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if ($summary['refunds']->isNotEmpty())
+                        <div class="space-y-2.5 {{ $summary['sales']->isNotEmpty() ? 'pt-3 border-t border-[#E4E4E7]' : '' }}">
+                            <div class="text-xs text-[#DC2626]">Menu Direfund ({{ $summary['refunds']->count() }})</div>
+                            @foreach ($summary['refunds'] as $refund)
+                                <a href="{{ route('app.refunds.edit', $refund) }}"
+                                   class="block w-full p-3.5 rounded-2xl bg-[#FEF2F2]/75 hover:bg-[#FEE2E2]/60 border border-[#FECACA] transition overflow-hidden">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0 flex-1 space-y-0.5">
+                                            <div class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $refund->item_note }}</div>
+                                            <div class="text-xs text-[#991B1B] break-words leading-snug">{{ $refund->customer_name }} · {{ $refund->order_number }}</div>
+                                        </div>
+                                        <div class="text-right shrink-0 space-y-1 flex flex-col items-end">
+                                            <div class="font-normal text-sm tabular-nums text-[#DC2626] whitespace-nowrap">-@rupiah($refund->manual_refund_idr)</div>
+                                            <span class="text-[11px] text-[#DC2626]">Detail ›</span>
+                                        </div>
+                                    </div>
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+                @endif
+                </div>
             </div>
 
             {{-- Right Desktop Forms --}}

@@ -86,7 +86,7 @@
 
         <div>
             <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">3. Keterangan / Nama Item</label>
-            <input type="text" name="description" required value="{{ old('description') }}" placeholder="Contoh: Ayam Fillet + Bumbu Dapur"
+            <input type="text" name="description" required value="{{ old('description') }}"
                    :class="entryType === 'masuk' ? 'border-[#16A34A]' : 'border-[#DC2626]'"
                    class="w-full h-11 px-3.5 rounded-xl border bg-white text-sm font-normal outline-none">
         </div>
@@ -110,16 +110,16 @@
 
         <div x-show="unitChoice === 'Lainnya'" x-cloak>
             <label class="block text-xs font-medium text-[#C2410C] mb-1">Nama Satuan Manual</label>
-            <input type="text" name="custom_unit_name" :required="unitChoice === 'Lainnya'" value="{{ old('custom_unit_name') }}" placeholder="Contoh: Karton, Ember, Karung"
+            <input type="text" name="custom_unit_name" :required="unitChoice === 'Lainnya'" value="{{ old('custom_unit_name') }}"
                    class="w-full h-11 px-3.5 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] text-sm font-normal outline-none">
         </div>
 
         <div>
             <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">5. Nominal Transaksi (Input Manual)</label>
-            <div class="flex items-center h-11 rounded-xl border overflow-hidden"
+            <div class="rinciin-input-group flex items-center h-11 rounded-xl border overflow-hidden"
                  :class="entryType === 'keluar' ? 'border-[#DC2626]' : 'border-[#16A34A]'">
-                <span class="px-3.5 h-full bg-[#F4F4F5] text-xs font-medium text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
-                <input type="number" name="amount_idr" x-model.number="amount" min="100" required placeholder="150000"
+                <span class="rinciin-input-addon px-3.5 h-full bg-[#F4F4F5] text-xs font-medium text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
+                <input type="number" name="amount_idr" x-model.number="amount" min="100" required
                        :class="entryType === 'keluar' ? 'text-[#DC2626]' : 'text-[#15803D]'"
                        class="w-full h-full px-3 text-sm sm:text-[15px] font-medium tabular-nums outline-none">
             </div>

@@ -223,20 +223,20 @@
          }"
          class="space-y-5">
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="w-full sm:w-auto grid grid-cols-2 sm:flex sm:items-center gap-2">
                 <button type="button"
                         @click="showImport = !showImport; if (showImport) showBulkCalc = false"
                         :class="showImport ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#18181B] border-[#FED7AA] hover:border-[#EA580C]'"
-                        class="h-10 px-3.5 rounded-xl border text-xs font-normal inline-flex items-center gap-1.5 transition cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                        class="w-full sm:w-auto h-10 px-3 sm:px-3.5 rounded-xl border text-xs font-normal inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                     <span>Tempel dari Catatan</span>
                 </button>
                 <button type="button"
                         @click="showBulkCalc = !showBulkCalc; if (showBulkCalc) showImport = false"
                         :class="showBulkCalc ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#18181B] border-[#FED7AA] hover:border-[#EA580C]'"
-                        class="h-10 px-3.5 rounded-xl border text-xs font-normal inline-flex items-center gap-1.5 transition cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                        class="w-full sm:w-auto h-10 px-3 sm:px-3.5 rounded-xl border text-xs font-normal inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span>Hitung Beli Borongan</span>
                 </button>
             </div>
@@ -263,7 +263,6 @@
                 </div>
             </div>
             <textarea x-model="notesText" rows="5"
-                      placeholder="- minyak ayam 15 ml Rp 600&#10;- Mie basah mentah 120 gr Rp 2.500&#10;- Ayam toping Rp 2.400 (2 kg jadi 25)&#10;- Box ivory UK M Rp 814&#10;- Kerupuk 500"
                       class="w-full p-3 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] text-xs sm:text-sm font-normal outline-none focus:border-[#EA580C]"></textarea>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span x-text="importStatus" class="text-xs text-[#C2410C]"></span>
@@ -279,16 +278,16 @@
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div class="sm:col-span-3">
                     <label class="block text-[11px] text-[#71717A] mb-1">Nama Bahan / Kemasan</label>
-                    <input type="text" x-model="bulk.name" placeholder="Misal: Ayam toping" class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm outline-none focus:border-[#EA580C]">
+                    <input type="text" x-model="bulk.name" class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm outline-none focus:border-[#EA580C]">
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block text-[11px] text-[#71717A] mb-1">Total Harga Beli (Rp)</label>
-                    <input type="number" x-model.number="bulk.totalCost" min="0" placeholder="60000" class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
+                    <input type="number" x-model.number="bulk.totalCost" min="0" class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
                 </div>
                 <div class="sm:col-span-3">
                     <label class="block text-[11px] text-[#71717A] mb-1">Isi Total &amp; Satuan (Opsional)</label>
                     <div class="flex items-center gap-1.5">
-                        <input type="number" step="any" min="0" x-model="bulk.totalQty" placeholder="2" class="w-20 h-10 px-2.5 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
+                        <input type="number" step="any" min="0" x-model="bulk.totalQty" class="w-20 h-10 px-2.5 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
                         <select x-model="bulk.unit" class="flex-1 h-10 px-2 rounded-xl border border-[#E4E4E7] bg-white text-xs outline-none focus:border-[#EA580C]">
                             <option value="kg">kg</option>
                             <option value="gr">gr</option>
@@ -302,7 +301,7 @@
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block text-[11px] text-[#71717A] mb-1">Jadi Berapa Porsi</label>
-                    <input type="number" min="1" x-model.number="bulk.portions" placeholder="25" class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
+                    <input type="number" min="1" x-model.number="bulk.portions" class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs sm:text-sm tabular-nums outline-none focus:border-[#EA580C]">
                 </div>
                 <div class="sm:col-span-2">
                     <label class="block text-[11px] text-[#71717A] mb-1">Kelompok</label>
@@ -324,7 +323,12 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <form method="POST" action="{{ route('app.products.hpp.update', $product) }}" class="lg:col-span-7 space-y-5">
+            <form method="POST" action="{{ route('app.products.hpp.update', $product) }}"
+                  data-swal-confirm="edit"
+                  data-swal-title="Simpan Rincian HPP?"
+                  data-swal-text="Modal HPP menu {{ $product->name }} akan dihitung ulang sesuai daftar bahan dan kemasan."
+                  data-swal-confirm-text="Ya, Simpan"
+                  class="lg:col-span-7 space-y-5">
                 @csrf
                 @method('PUT')
 
@@ -352,23 +356,21 @@
                                        :name="`items[${idx}][item_name]`"
                                        x-model="item.item_name"
                                        :disabled="item.group_type !== 'bahan_baku'"
-                                       placeholder="Misal: Minyak ayam"
                                        class="col-span-4 h-10 px-2.5 sm:px-3 rounded-xl bg-white border border-[#E4E4E7] text-xs sm:text-sm font-normal outline-none focus:border-[#EA580C]">
 
                                 {{-- Kolom 2: Takaran + Satuan --}}
-                                <div class="col-span-4 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] overflow-hidden focus-within:border-[#EA580C]">
+                                <div class="rinciin-input-group col-span-4 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] overflow-hidden focus-within:border-[#EA580C]">
                                     <input type="number"
                                            step="any"
                                            min="0"
                                            :name="`items[${idx}][qty_amount]`"
                                            x-model="item.qty_amount"
                                            :disabled="item.group_type !== 'bahan_baku'"
-                                           placeholder="15"
                                            class="w-11 sm:w-14 px-1.5 sm:px-2 text-xs sm:text-sm font-normal tabular-nums outline-none min-w-0">
                                     <select :name="`items[${idx}][unit_name]`"
                                             x-model="item.unit_name"
                                             :disabled="item.group_type !== 'bahan_baku'"
-                                            class="flex-1 min-w-[52px] h-full px-1.5 bg-[#FAFAFA] border-l border-[#E4E4E7] text-xs font-normal text-[#18181B] outline-none">
+                                            class="rinciin-input-addon flex-1 min-w-[52px] h-full px-1.5 bg-[#FAFAFA] border-l border-[#E4E4E7] text-xs font-normal text-[#18181B] outline-none">
                                         @foreach ($unitOptions as $uVal => $uLabel)
                                             <option value="{{ $uVal }}">{{ $uLabel }}</option>
                                         @endforeach
@@ -376,7 +378,7 @@
                                 </div>
 
                                 {{-- Kolom 3: Harga / Biaya Rp --}}
-                                <div class="col-span-3 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] px-2 focus-within:border-[#EA580C]">
+                                <div class="rinciin-input-group col-span-3 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] px-2 focus-within:border-[#EA580C]">
                                     <span class="text-[11px] font-normal text-[#71717A] mr-1">Rp</span>
                                     <input type="number"
                                            :name="`items[${idx}][cost_idr]`"
@@ -419,29 +421,27 @@
                                        :name="`items[${idx}][item_name]`"
                                        x-model="item.item_name"
                                        :disabled="item.group_type !== 'kemasan'"
-                                       placeholder="Misal: Box ivory UK M"
                                        class="col-span-4 h-10 px-2.5 sm:px-3 rounded-xl bg-white border border-[#E4E4E7] text-xs sm:text-sm font-normal outline-none focus:border-[#EA580C]">
 
-                                <div class="col-span-4 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] overflow-hidden focus-within:border-[#EA580C]">
+                                <div class="rinciin-input-group col-span-4 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] overflow-hidden focus-within:border-[#EA580C]">
                                     <input type="number"
                                            step="any"
                                            min="0"
                                            :name="`items[${idx}][qty_amount]`"
                                            x-model="item.qty_amount"
                                            :disabled="item.group_type !== 'kemasan'"
-                                           placeholder="1"
                                            class="w-11 sm:w-14 px-1.5 sm:px-2 text-xs sm:text-sm font-normal tabular-nums outline-none min-w-0">
                                     <select :name="`items[${idx}][unit_name]`"
                                             x-model="item.unit_name"
                                             :disabled="item.group_type !== 'kemasan'"
-                                            class="flex-1 min-w-[52px] h-full px-1.5 bg-[#FAFAFA] border-l border-[#E4E4E7] text-xs font-normal text-[#18181B] outline-none">
+                                            class="rinciin-input-addon flex-1 min-w-[52px] h-full px-1.5 bg-[#FAFAFA] border-l border-[#E4E4E7] text-xs font-normal text-[#18181B] outline-none">
                                         @foreach ($unitOptions as $uVal => $uLabel)
                                             <option value="{{ $uVal }}">{{ $uLabel }}</option>
                                         @endforeach
                                     </select>
                                 </div>
 
-                                <div class="col-span-3 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] px-2 focus-within:border-[#EA580C]">
+                                <div class="rinciin-input-group col-span-3 flex items-center h-10 rounded-xl bg-white border border-[#E4E4E7] px-2 focus-within:border-[#EA580C]">
                                     <span class="text-[11px] font-normal text-[#71717A] mr-1">Rp</span>
                                     <input type="number"
                                            :name="`items[${idx}][cost_idr]`"

@@ -23,12 +23,14 @@ class CashflowController extends Controller
     {
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
-        $date = $this->parseDate($request->query('date'));
+        [$startDate, $endDate] = $this->resolveRange($request);
         $user = $request->user();
 
         return view('app.cashflow.index', [
-            'date' => $date,
-            'summary' => $ledger->summaryForDate($profile, $date),
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'date' => $endDate,
+            'summary' => $ledger->summaryForRange($profile, $startDate, $endDate),
             'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'platformOptions' => CashflowEntry::platformOptions(),
             'isPro' => $user->isProActive(),
@@ -237,18 +239,42 @@ class CashflowController extends Controller
     {
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
-        $date = $this->parseDate($request->query('date'));
+        [$startDate, $endDate] = $this->resolveRange($request);
 
-        return $exporter->downloadPdf($profile, $date);
+        return $exporter->downloadPdf($profile, $startDate, $endDate);
     }
 
     public function exportCsv(Request $request, CashflowExportService $exporter)
     {
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
-        $date = $this->parseDate($request->query('date'));
+        [$startDate, $endDate] = $this->resolveRange($request);
 
-        return $exporter->downloadCsv($profile, $date);
+        return $exporter->downloadCsv($profile, $startDate, $endDate);
+    }
+
+    /**
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveRange(Request $request): array
+    {
+        $rawStart = $request->query('start_date');
+        $rawEnd = $request->query('end_date');
+
+        if ($rawStart !== null || $rawEnd !== null) {
+            $start = $this->parseDate($rawStart ?: $rawEnd)->startOfDay();
+            $end = $this->parseDate($rawEnd ?: $rawStart)->startOfDay();
+        } else {
+            $single = $this->parseDate($request->query('date'))->startOfDay();
+            $start = $single->copy();
+            $end = $single->copy();
+        }
+
+        if ($start->gt($end)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        return [$start, $end];
     }
 
     private function parseDate(?string $raw): Carbon

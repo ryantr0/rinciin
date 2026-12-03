@@ -14,6 +14,11 @@ class BusinessProfile extends Model
     protected $fillable = [
         'user_id',
         'business_name_optional',
+        'category_optional',
+        'phone_optional',
+        'city_optional',
+        'address_optional',
+        'notes_optional',
         'is_default',
     ];
 

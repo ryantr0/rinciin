@@ -4,7 +4,7 @@ namespace App\Services\Ledger;
 
 use App\Models\BusinessProfile;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CashflowExportService
@@ -13,66 +13,241 @@ class CashflowExportService
     {
     }
 
-    public function downloadPdf(BusinessProfile $profile, Carbon $date)
+    public function downloadPdf(BusinessProfile $profile, CarbonInterface $startDate, ?CarbonInterface $endDate = null)
     {
-        $summary = $this->ledger->summaryForDate($profile, $date);
+        [$start, $end] = $this->normalizeDates($startDate, $endDate);
+        $summary = $this->ledger->summaryForRange($profile, $start, $end);
+        $rows = $this->buildLedgerTimeline($summary);
+        $periodLabel = $this->formatPeriodLabel($start, $end);
+        $logoDataUri = $this->resolveLogoDataUri();
 
         $pdf = Pdf::loadView('app.cashflow.pdf-recap', [
             'profile' => $profile,
-            'date' => $date,
+            'startDate' => $start,
+            'endDate' => $end,
+            'periodLabel' => $periodLabel,
             'summary' => $summary,
+            'rows' => $rows,
+            'logoDataUri' => $logoDataUri,
+            'generatedAt' => now()->translatedFormat('d M Y H:i').' WIB',
         ])->setPaper('a4', 'portrait');
 
-        $filename = 'rinciin-arus-kas-'.$date->format('Y-m-d').'.pdf';
-
-        return $pdf->download($filename);
+        return $pdf->download($this->buildFilename($start, $end, 'pdf'));
     }
 
-    public function downloadCsv(BusinessProfile $profile, Carbon $date): StreamedResponse
+    public function downloadCsv(BusinessProfile $profile, CarbonInterface $startDate, ?CarbonInterface $endDate = null): StreamedResponse
     {
-        $summary = $this->ledger->summaryForDate($profile, $date);
-        $filename = 'rinciin-arus-kas-'.$date->format('Y-m-d').'.csv';
+        [$start, $end] = $this->normalizeDates($startDate, $endDate);
+        $summary = $this->ledger->summaryForRange($profile, $start, $end);
+        $rows = $this->buildLedgerTimeline($summary);
+        $periodLabel = $this->formatPeriodLabel($start, $end);
+        $filename = $this->buildFilename($start, $end, 'csv');
 
-        return response()->streamDownload(function () use ($profile, $date, $summary): void {
+        return response()->streamDownload(function () use ($profile, $summary, $rows, $periodLabel): void {
             $out = fopen('php://output', 'w');
-            // UTF-8 BOM agar Excel Windows membaca format karakter & angka rapi
+            // UTF-8 BOM agar Excel Windows membaca karakter & format angka rapi
             fwrite($out, "\xEF\xBB\xBF");
 
-            fputcsv($out, ['Rekap Arus Kas Rinciin', $profile->business_name_optional, $date->translatedFormat('d M Y')]);
+            fputcsv($out, ['RINCIIN REKAP ARUS KAS', $profile->business_name_optional]);
+            fputcsv($out, ['Periode', $periodLabel.' ('.$summary['days_count'].' hari)']);
+            if ($profile->category_optional) {
+                fputcsv($out, ['Jenis Usaha', $profile->category_optional]);
+            }
+            $locationParts = array_filter([$profile->address_optional, $profile->city_optional]);
+            if ($locationParts !== []) {
+                fputcsv($out, ['Alamat Outlet', implode(', ', $locationParts)]);
+            }
+            $contact = $profile->phone_optional ?: $profile->user?->formattedWhatsapp();
+            if ($contact) {
+                fputcsv($out, ['Telepon / WhatsApp', $contact]);
+            }
+            fputcsv($out, ['Dicetak Pada', now()->translatedFormat('d M Y H:i').' WIB']);
             fputcsv($out, []);
-            fputcsv($out, ['Ringkasan', 'Nominal (Rp)']);
+
+            fputcsv($out, ['RINGKASAN KEUANGAN PERIODE', 'Nilai (Rp)']);
             fputcsv($out, ['Saldo Kas Awal', $summary['opening_balance_idr']]);
-            fputcsv($out, ['Total Kas Masuk', $summary['total_kas_masuk']]);
-            fputcsv($out, ['Total Kas Keluar Riil', -$summary['total_kas_keluar_riil']]);
+            fputcsv($out, ['Total Pemasukan Kas', $summary['total_kas_masuk']]);
+            fputcsv($out, ['Total Pengeluaran Kas Riil', -$summary['total_kas_keluar_riil']]);
+            fputcsv($out, ['Arus Kas Bersih Periode', $summary['arus_kas_bersih']]);
             fputcsv($out, ['Saldo Kas Akhir', $summary['saldo_kas_akhir']]);
-            fputcsv($out, ['Laba Bersih Usaha (Menu 3)', $summary['pendapatan_bersih_usaha']]);
+            fputcsv($out, ['Total Porsi Terjual', $summary['total_porsi']]);
+            fputcsv($out, ['Total Omzet Terjual', $summary['omzet_masuk']]);
+            fputcsv($out, ['Modal HPP Terpakai', $summary['hpp_terpakai']]);
+            fputcsv($out, ['Estimasi Laba Bersih Usaha', $summary['pendapatan_bersih_usaha']]);
             fputcsv($out, []);
-            fputcsv($out, ['Tipe', 'Platform', 'Kategori', 'Keterangan', 'Qty', 'Satuan', 'Nominal (Rp)']);
 
-            foreach ($summary['sales'] as $sale) {
-                fputcsv($out, ['Pemasukan Penjualan', 'Offline / Warung', 'Penjualan Produk', $sale->product_name_snapshot, $sale->qty, 'Porsi', $sale->total_omzet_idr]);
-            }
+            fputcsv($out, ['RINCIAN MUTASI ARUS KAS']);
+            fputcsv($out, [
+                'No',
+                'Tanggal',
+                'Arah Arus',
+                'Platform / Sumber',
+                'Kategori',
+                'Keterangan',
+                'Qty',
+                'Satuan',
+                'Pemasukan (Rp)',
+                'Pengeluaran (Rp)',
+                'Saldo Berjalan (Rp)',
+            ]);
 
-            foreach ($summary['refunds'] as $refund) {
-                fputcsv($out, ['Pengeluaran Refund', 'Aplikasi / Online', 'Refund Order', $refund->item_note.' ('.$refund->order_number.')', $refund->qty, 'Porsi', -$refund->manual_refund_idr]);
-            }
-
-            foreach ($summary['entries'] as $entry) {
-                $sign = $entry->entry_type->value === 'masuk' ? 1 : -1;
+            foreach ($rows as $idx => $row) {
+                $isIn = $row['direction'] === 'in';
                 fputcsv($out, [
-                    $entry->entry_type->value === 'masuk' ? 'Uang Masuk' : 'Uang Keluar',
-                    $entry->platformLabel(),
-                    $entry->expense_category->label(),
-                    $entry->description,
-                    $entry->qty,
-                    $entry->unit_name,
-                    $sign * $entry->amount_idr,
+                    $idx + 1,
+                    $row['date_formatted'],
+                    $isIn ? 'Pemasukan' : 'Pengeluaran',
+                    $row['platform'],
+                    $row['category'],
+                    $row['description'],
+                    $row['qty'],
+                    $row['unit'],
+                    $isIn ? $row['amount_idr'] : 0,
+                    $isIn ? 0 : $row['amount_idr'],
+                    $row['running_balance_idr'],
                 ]);
             }
+
+            fputcsv($out, [
+                '',
+                '',
+                '',
+                '',
+                '',
+                'TOTAL PERIODE',
+                '',
+                '',
+                $summary['total_kas_masuk'],
+                $summary['total_kas_keluar_riil'],
+                $summary['saldo_kas_akhir'],
+            ]);
 
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    /**
+     * @return array{0: CarbonInterface, 1: CarbonInterface}
+     */
+    private function normalizeDates(CarbonInterface $startDate, ?CarbonInterface $endDate): array
+    {
+        $start = $startDate->copy()->startOfDay();
+        $end = ($endDate ?? $startDate)->copy()->startOfDay();
+
+        if ($start->gt($end)) {
+            [$start, $end] = [$end, $start];
+        }
+
+        return [$start, $end];
+    }
+
+    /**
+     * @param  array<string, mixed>  $summary
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildLedgerTimeline(array $summary): array
+    {
+        $items = [];
+
+        foreach ($summary['sales'] as $sale) {
+            $items[] = [
+                'sort_date' => $sale->sale_date->toDateString(),
+                'sort_order' => 1,
+                'sort_id' => (int) $sale->id,
+                'date_formatted' => $sale->sale_date->translatedFormat('d M Y'),
+                'direction' => 'in',
+                'platform' => 'Offline / Warung',
+                'category' => 'Penjualan Produk',
+                'description' => 'Penjualan '.$sale->product_name_snapshot,
+                'qty' => (string) $sale->qty,
+                'unit' => 'Porsi',
+                'amount_idr' => (int) $sale->total_omzet_idr,
+            ];
+        }
+
+        foreach ($summary['entries'] as $entry) {
+            $items[] = [
+                'sort_date' => $entry->cash_date->toDateString(),
+                'sort_order' => 2,
+                'sort_id' => (int) $entry->id,
+                'date_formatted' => $entry->cash_date->translatedFormat('d M Y'),
+                'direction' => $entry->entry_type->value === 'masuk' ? 'in' : 'out',
+                'platform' => $entry->platformLabel(),
+                'category' => $entry->expense_category->label(),
+                'description' => $entry->description,
+                'qty' => $entry->formattedQty(),
+                'unit' => $entry->unit_name,
+                'amount_idr' => (int) $entry->amount_idr,
+            ];
+        }
+
+        foreach ($summary['refunds'] as $refund) {
+            $items[] = [
+                'sort_date' => $refund->sale_date->toDateString(),
+                'sort_order' => 3,
+                'sort_id' => (int) $refund->id,
+                'date_formatted' => $refund->sale_date->translatedFormat('d M Y'),
+                'direction' => 'out',
+                'platform' => 'Aplikasi / Online',
+                'category' => 'Refund Order',
+                'description' => 'Refund '.$refund->item_note.' ('.$refund->customer_name.' · '.$refund->order_number.')',
+                'qty' => (string) $refund->qty,
+                'unit' => 'Porsi',
+                'amount_idr' => (int) $refund->manual_refund_idr,
+            ];
+        }
+
+        usort($items, static fn (array $a, array $b): int => [$a['sort_date'], $a['sort_order'], $a['sort_id']] <=> [$b['sort_date'], $b['sort_order'], $b['sort_id']]);
+
+        $runningBalance = (int) $summary['opening_balance_idr'];
+
+        foreach ($items as $idx => $item) {
+            $runningBalance += $item['direction'] === 'in'
+                ? $item['amount_idr']
+                : -$item['amount_idr'];
+
+            $items[$idx]['running_balance_idr'] = $runningBalance;
+        }
+
+        return $items;
+    }
+
+    private function formatPeriodLabel(CarbonInterface $start, CarbonInterface $end): string
+    {
+        if ($start->isSameDay($end)) {
+            return $start->translatedFormat('d F Y');
+        }
+
+        return $start->translatedFormat('d M Y').' s.d. '.$end->translatedFormat('d M Y');
+    }
+
+    private function buildFilename(CarbonInterface $start, CarbonInterface $end, string $ext): string
+    {
+        if ($start->isSameDay($end)) {
+            return 'rinciin-arus-kas-'.$start->format('Y-m-d').'.'.$ext;
+        }
+
+        return 'rinciin-arus-kas-'.$start->format('Y-m-d').'-sd-'.$end->format('Y-m-d').'.'.$ext;
+    }
+
+    private function resolveLogoDataUri(): ?string
+    {
+        $candidates = [
+            public_path('images/rinciin/rinciin-logo-horizontal.png'),
+            public_path('images/rinciin/rinciin-icon-192.png'),
+        ];
+
+        foreach ($candidates as $path) {
+            if (is_file($path)) {
+                $raw = file_get_contents($path);
+                if ($raw !== false) {
+                    return 'data:image/png;base64,'.base64_encode($raw);
+                }
+            }
+        }
+
+        return null;
     }
 }

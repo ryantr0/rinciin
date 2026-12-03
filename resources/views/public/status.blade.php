@@ -1,4 +1,4 @@
-<x-layouts.docs title="Status Sistem Operasional - Rinciin">
+<x-layouts.docs title="Status Sistem Operasional Rinciin">
     <div class="max-w-2xl mx-auto bg-white rounded-3xl border border-[#E4E4E7] p-6 sm:p-8 space-y-6">
         <div class="flex items-center justify-between gap-3">
             <div>

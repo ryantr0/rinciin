@@ -14,7 +14,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-[#18181B] mb-1.5">Alasan Audit (Wajib)</label>
-                    <input type="text" name="reason_note" required value="{{ old('reason_note') }}" placeholder="Contoh: Bantu cek selisih HPP / Mutasi QRIS terverifikasi"
+                    <input type="text" name="reason_note" required value="{{ old('reason_note') }}"
                            class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm outline-none focus:border-[#EA580C]">
                 </div>
 

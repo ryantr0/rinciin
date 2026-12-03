@@ -40,8 +40,7 @@
                 <div class="flex-1 flex items-center gap-2.5 h-12 px-4 rounded-2xl border border-[#E4E4E7] focus-within:border-[#EA580C] bg-[#FAFAFA]">
                     <svg class="w-4 h-4 text-[#EA580C] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
                     <input type="text" name="q" x-model="query" @input.debounce.200ms="liveSearch()" autofocus
-                           placeholder="Cari panduan menu, Alarm Boncos, QRIS, atau pasal UU PDP..."
-                           class="w-full text-sm bg-transparent outline-none text-[#18181B] placeholder:text-[#71717A]">
+                           class="w-full text-sm bg-transparent outline-none text-[#18181B]">
                 </div>
                 <button type="submit" class="h-12 px-5 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer shrink-0">
                     Cari

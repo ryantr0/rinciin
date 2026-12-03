@@ -24,7 +24,11 @@
         $initialOptionalCampaignIds = $standarId ? [(int) $standarId] : [];
     }
 @endphp
-<x-layouts.app title="Hitung Cepat Harga Jual" activeMenu="calculator" headerTitle="Hitung Cepat Harga Jual" :headerBadge="$latestCalculation ? 'Menu: '.$latestCalculation->product_name_snapshot : null">
+<x-layouts.app title="Hitung Cepat Harga Jual"
+               activeMenu="calculator"
+               headerTitle="Hitung Cepat Harga Jual"
+               :backUrl="(request()->filled('calc_id') && $latestCalculation) ? route('app.calculator.index') : null"
+               :headerBadge="$latestCalculation ? 'Menu: '.$latestCalculation->product_name_snapshot : null">
     <div x-data="{
             selectedProduct: '{{ $initialSelectedProduct ?? '' }}',
             selectedPlatform: '{{ old('platform_code', $latestCalculation?->platform?->code ?? $platforms->first()?->code) }}',
@@ -189,6 +193,14 @@
                             Buatkan Harga Jual
                         </button>
 
+                        @if ($recentCalculations->isNotEmpty())
+                            <a href="#riwayat-hitungan"
+                               class="lg:hidden w-full h-10 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-xs font-normal flex items-center justify-center gap-1.5">
+                                <span>Lihat Riwayat Hitungan ({{ $recentCalculations->count() }})</span>
+                                <span>↓</span>
+                            </a>
+                        @endif
+
                         @if (!$isPro)
                             <div class="text-center text-xs font-medium text-[#71717A]">
                                 Sisa {{ $remainingQuota }}x hitung gratis sebelum paket Pro
@@ -198,9 +210,9 @@
                 @endif
             </div>
 
-            {{-- Right Column: Result View M06 / D01 --}}
-            <div class="lg:col-span-7 space-y-5"
-                 :class="{ 'hidden lg:block': showFormOnMobile && {{ $latestCalculation ? 'false' : 'true' }} }">
+            {{-- Right Column: Result View + Riwayat Hitungan (Selalu tampil di Mobile & Desktop) --}}
+            <div class="lg:col-span-7 space-y-5">
+                <div :class="{ 'hidden lg:block': showFormOnMobile && {{ $latestCalculation ? 'false' : 'true' }} }">
                 @if ($latestCalculation)
                     <div class="bg-white rounded-2xl border {{ $latestCalculation->is_loss_alert ? 'border-[#FECACA]' : 'border-[#FED7AA]' }} p-5 space-y-4">
                         <div class="flex items-center justify-between gap-3">
@@ -208,7 +220,7 @@
                                 @if ($latestCalculation->product?->photoUrl())
                                     <img src="{{ $latestCalculation->product->photoUrl() }}" alt="{{ $latestCalculation->product_name_snapshot }}" class="w-10 h-10 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
                                 @else
-                                    <span class="w-9 h-9 rounded-xl bg-white border border-[#E4E4E7] p-1.5 flex items-center justify-center">
+                                    <span class="rinciin-logo-plate w-9 h-9 rounded-xl bg-white border border-[#E4E4E7] p-1.5 flex items-center justify-center">
                                         <img src="{{ $latestCalculation->platform?->logoPath() }}" alt="{{ $latestCalculation->platform?->name }}" class="w-full h-full object-contain">
                                     </span>
                                 @endif
@@ -284,7 +296,7 @@
                                     <div class="font-medium text-sm">Untung Bersih Per Porsi</div>
                                     <div class="text-xs opacity-90">Setelah potongan &amp; voucher terpilih</div>
                                 </div>
-                                <div class="text-base sm:text-lg font-medium tabular-nums">+@rupiah($latestCalculation->net_profit_idr)</div>
+                                <div class="text-base sm:text-lg font-medium tabular-nums whitespace-nowrap shrink-0">+@rupiah($latestCalculation->net_profit_idr)</div>
                             </div>
                         @endif
 
@@ -299,21 +311,22 @@
                             description="Tekan Buatkan Harga Jual untuk melihat rekomendasi harga jual aplikasi, potongan platform, uang bersih masuk kantong, dan untung bersih dalam Rupiah." />
                     </div>
                 @endif
+                </div>
 
-                {{-- GAP-17: Riwayat Hitung Terakhir (Gratis dibaca kapan saja tanpa makan kuota) --}}
+                {{-- GAP-17: Riwayat Hitung Terakhir (Selalu tampil di Mobile & Desktop, gratis dibaca kapan saja) --}}
                 @if ($recentCalculations->isNotEmpty())
-                    <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-3">
-                        <div class="flex items-center justify-between">
+                    <div id="riwayat-hitungan" class="bg-white rounded-3xl border border-[#E4E4E7] p-4 sm:p-5 space-y-3 overflow-hidden">
+                        <div class="flex items-center justify-between gap-2">
                             <h3 class="font-normal text-sm text-[#18181B]">Riwayat Hitungan Terakhir</h3>
-                            <span class="text-xs text-[#71717A]">Ketuk untuk buka ulang gratis</span>
+                            <span class="text-xs text-[#71717A] shrink-0">Ketuk untuk buka</span>
                         </div>
                         <div class="divide-y divide-[#E4E4E7]">
                             @foreach ($recentCalculations as $hist)
                                 <a href="{{ route('app.calculator.index', ['calc_id' => $hist->id]) }}"
-                                   class="py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] px-2 rounded-xl transition">
-                                    <div class="min-w-0">
+                                   class="py-3 flex items-center justify-between gap-3 hover:bg-[#FFF7ED]/60 px-2.5 rounded-xl transition overflow-hidden">
+                                    <div class="min-w-0 flex-1">
                                         <div class="font-normal text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</div>
-                                        <div class="text-xs text-[#71717A]">{{ $hist->platform?->name }} · {{ $hist->created_at->translatedFormat('d M H:i') }}</div>
+                                        <div class="text-xs text-[#71717A] truncate">{{ $hist->platform?->name }} · {{ $hist->created_at->translatedFormat('d M H:i') }}</div>
                                     </div>
                                     <div class="text-right shrink-0">
                                         <div class="font-normal text-sm tabular-nums text-[#C2410C]">@rupiah($hist->recommended_price_idr)</div>

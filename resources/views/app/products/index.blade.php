@@ -122,7 +122,7 @@
 
                     <div>
                         <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Nama Menu</label>
-                        <input type="text" name="name" required value="{{ old('name') }}" placeholder="Contoh: Ayam Geprek Sambal Matah"
+                        <input type="text" name="name" required value="{{ old('name') }}"
                                class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] text-sm font-normal outline-none">
                     </div>
 
@@ -161,7 +161,6 @@
                                        x-model="newCategoryName"
                                        @keydown.enter.prevent="saveNewCategory()"
                                        maxlength="60"
-                                       placeholder="Misal: Mie, Makanan, Minuman, Snack"
                                        class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
                                 <button type="button"
                                         @click="saveNewCategory()"
@@ -176,7 +175,7 @@
 
                     <div>
                         <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Harga Offline (Warung)</label>
-                        <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', 0)" placeholder="20.000" required />
+                        <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', 0)" required />
                     </div>
 
                     <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 flex items-center justify-between gap-2">
@@ -239,44 +238,29 @@
                                 <div x-show="filterCategory === 'Semua' || filterCategory === @js($prod->category)"
                                      class="py-3.5 border-b border-[#E4E4E7] last:border-b-0 flex items-center justify-between gap-3 transition-opacity"
                                      :class="!isMenuActive({{ $prod->id }}) ? 'opacity-60' : ''">
-                                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                                        @if ($prod->photoUrl())
-                                            <img src="{{ $prod->photoUrl() }}" alt="{{ $prod->name }}" class="w-11 h-11 rounded-xl object-cover border border-[#E4E4E7] shrink-0 mt-0.5">
-                                        @else
-                                            <span class="w-11 h-11 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0 mt-0.5">
-                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                            </span>
-                                        @endif
-                                        <div class="min-w-0 space-y-1">
-                                            <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="font-normal text-sm text-[#18181B]">{{ $prod->name }}</span>
-                                                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#F4F4F5] text-[#52525B]">{{ $prod->category }}</span>
-                                                <span x-show="!isMenuActive({{ $prod->id }})" x-cloak class="text-[11px] px-2 py-0.5 rounded-full bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]">Nonaktif</span>
-                                                @if ($prod->is_boncos)
-                                                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] font-normal">Boncos</span>
-                                                @elseif ($prod->cached_hpp_idr > 0)
-                                                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Aman</span>
-                                                @endif
-                                            </div>
-                                            <div class="text-xs text-[#71717A]">
-                                                Harga Offline: <span class="font-normal text-[#18181B]">@rupiah($prod->offline_price_idr)</span>
-                                                · Modal HPP: <span class="font-normal text-[#18181B]">@rupiah($prod->cached_hpp_idr)</span>
-                                            </div>
-                                            {{-- Input HPP / Detail di bawah menu tanpa background --}}
-                                            <div class="flex items-center gap-1.5 pt-0.5 text-xs font-normal">
-                                                <a href="{{ route('app.products.hpp.edit', $prod) }}"
-                                                   class="hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
-                                                    Input HPP
-                                                </a>
-                                                <span class="text-[#A1A1AA]">/</span>
-                                                <a href="{{ route('app.products.show', $prod) }}"
-                                                   class="inline-flex items-center gap-0.5 hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
-                                                    <span>{{ $prod->is_boncos ? 'Boncos · Detail' : 'Detail' }}</span>
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                                                </a>
+                                    <a href="{{ route('app.products.show', $prod) }}"
+                                       class="group flex items-center justify-between gap-3 min-w-0 flex-1 py-0.5 rounded-xl transition">
+                                        <div class="flex items-start gap-3 min-w-0 flex-1">
+                                            @if ($prod->photoUrl())
+                                                <img src="{{ $prod->photoUrl() }}" alt="{{ $prod->name }}" class="w-11 h-11 rounded-xl object-cover border border-[#E4E4E7] shrink-0 mt-0.5">
+                                            @else
+                                                <span class="w-11 h-11 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0 mt-0.5">
+                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                                </span>
+                                            @endif
+                                            <div class="min-w-0 space-y-1 flex-1">
+                                                <div class="font-normal text-sm text-[#18181B] group-hover:text-[#EA580C] transition-colors truncate">{{ $prod->name }}</div>
+                                                <div class="text-xs text-[#71717A] leading-relaxed">
+                                                    <span>Harga Offline: <span class="font-normal text-[#18181B] tabular-nums whitespace-nowrap">@rupiah($prod->offline_price_idr)</span></span>
+                                                    <span class="mx-1">·</span>
+                                                    <span>Modal HPP: <span class="font-normal text-[#18181B] tabular-nums whitespace-nowrap">@rupiah($prod->cached_hpp_idr)</span></span>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
+                                        <svg class="w-4 h-4 text-[#A1A1AA] group-hover:text-[#EA580C] shrink-0 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                        </svg>
+                                    </a>
 
                                     <div class="shrink-0">
                                         {{-- Toggle On/Off polos di samping kanan tanpa teks Aktif/Nonaktif --}}

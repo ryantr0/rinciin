@@ -3,20 +3,8 @@
     $bahanItems = $product->hppItems->where('group_type', \App\Enums\HppGroupType::BahanBaku);
     $kemasanItems = $product->hppItems->where('group_type', \App\Enums\HppGroupType::Kemasan);
 @endphp
-<x-layouts.app :title="'Detail Menu - '.$product->name" activeMenu="products" headerTitle="Detail Menu" :backUrl="route('app.products.index')" :headerBadge="$product->category">
+<x-layouts.app :title="'Detail Menu '.$product->name" activeMenu="products" headerTitle="Detail Menu" :backUrl="route('app.products.index')" :headerBadge="$product->category">
     <div class="max-w-3xl mx-auto space-y-5">
-        <div class="flex flex-wrap items-center justify-end gap-3">
-            <form method="POST" action="{{ route('app.products.toggle', $product) }}">
-                @csrf
-                @method('PATCH')
-                <button type="submit"
-                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-normal cursor-pointer transition {{ $product->is_active ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5]' : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#52525B] hover:border-[#EA580C]' }}">
-                    <span class="w-2 h-2 rounded-full {{ $product->is_active ? 'bg-[#EA580C]' : 'bg-[#A1A1AA]' }}"></span>
-                    <span>{{ $product->is_active ? 'Menu Aktif (Klik untuk Nonaktifkan)' : 'Menu Nonaktif (Klik untuk Aktifkan)' }}</span>
-                </button>
-            </form>
-        </div>
-
         <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-5">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="flex items-center gap-3.5 min-w-0">
@@ -107,10 +95,40 @@
 
             {{-- Aksi Ubah & Hapus --}}
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E4E4E7]">
-                <a href="{{ route('app.products.delete', $product) }}"
-                   class="h-11 px-5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-sm font-normal text-[#DC2626] inline-flex items-center justify-center transition">
-                    Hapus Menu
-                </a>
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="{{ route('app.products.delete', $product) }}"
+                       data-swal-destroy-url="{{ route('app.products.destroy', $product) }}"
+                       data-swal-title="Hapus Menu {{ $product->name }}?"
+                       data-swal-text="Menu akan dihapus dari daftar aktif. Catatan penjualan lama tetap tersimpan rapi."
+                       data-swal-confirm-text="Ya, Hapus"
+                       class="h-11 px-5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-sm font-normal text-[#DC2626] inline-flex items-center justify-center transition">
+                        Hapus Menu
+                    </a>
+
+                    <form method="POST" action="{{ route('app.products.toggle', $product) }}"
+                          data-swal-confirm="edit"
+                          data-swal-title="{{ $product->is_active ? 'Nonaktifkan Menu Ini?' : 'Aktifkan Menu Ini?' }}"
+                          data-swal-text="Status tampil menu {{ $product->name }} di kalkulator dan catatan penjualan akan diubah."
+                          data-swal-confirm-text="Ya, Ubah Status"
+                          class="inline-flex items-center">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit"
+                                role="switch"
+                                aria-checked="{{ $product->is_active ? 'true' : 'false' }}"
+                                aria-label="{{ $product->is_active ? 'Nonaktifkan menu' : 'Aktifkan menu' }}"
+                                class="inline-flex items-center gap-2.5 h-11 px-3 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FED7AA] transition cursor-pointer">
+                            <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 {{ $product->is_active ? 'bg-[#EA580C]' : 'bg-[#D4D4D8]' }}">
+                                <span class="inline-block h-4.5 w-4.5 transform rounded-full shadow-xs transition-transform duration-200 {{ $product->is_active ? 'translate-x-[22px]' : 'translate-x-1' }}"
+                                      style="background-color: #FFFFFF;"></span>
+                            </span>
+                            <span class="text-xs font-normal {{ $product->is_active ? 'text-[#18181B]' : 'text-[#71717A]' }}">
+                                {{ $product->is_active ? 'Aktif' : 'Nonaktif' }}
+                            </span>
+                        </button>
+                    </form>
+                </div>
+
                 <a href="{{ route('app.products.edit', $product) }}"
                    class="h-11 px-6 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal inline-flex items-center justify-center transition">
                     Ubah Data Menu

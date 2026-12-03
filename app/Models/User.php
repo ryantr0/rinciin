@@ -12,6 +12,12 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    public const APPEARANCE_MODES = ['light', 'dark'];
+
+    public const THEME_COLORS = ['shopeefood', 'gofood', 'grabfood', 'maximfood'];
+
+    public const SECURITY_MODES = ['none', 'pin', 'password', 'otp'];
+
     protected $fillable = [
         'whatsapp_number',
         'full_name_optional',
@@ -23,6 +29,11 @@ class User extends Authenticatable
         'free_sales_used',
         'free_cashflow_used',
         'plan_status',
+        'appearance_mode',
+        'theme_color',
+        'security_mode',
+        'pin_hash',
+        'password_hash',
         'pro_expires_at',
         'deletion_requested_at',
         'anonymized_at',
@@ -30,6 +41,8 @@ class User extends Authenticatable
 
     protected $hidden = [
         'remember_token',
+        'pin_hash',
+        'password_hash',
     ];
 
     protected function casts(): array
@@ -69,6 +82,44 @@ class User extends Authenticatable
         }
 
         return $this->pro_expires_at === null || $this->pro_expires_at->isFuture();
+    }
+
+    public function resolvedAppearanceMode(): string
+    {
+        return in_array($this->appearance_mode, self::APPEARANCE_MODES, true)
+            ? (string) $this->appearance_mode
+            : 'light';
+    }
+
+    public function resolvedThemeColor(): string
+    {
+        return in_array($this->theme_color, self::THEME_COLORS, true)
+            ? (string) $this->theme_color
+            : 'shopeefood';
+    }
+
+    public function hasPin(): bool
+    {
+        return ! empty($this->pin_hash);
+    }
+
+    public function hasPassword(): bool
+    {
+        return ! empty($this->password_hash);
+    }
+
+    public function resolvedSecurityMode(bool $waConfigured = true): string
+    {
+        $mode = in_array($this->security_mode, self::SECURITY_MODES, true)
+            ? (string) $this->security_mode
+            : 'none';
+
+        return match ($mode) {
+            'pin' => $this->hasPin() ? 'pin' : 'none',
+            'password' => $this->hasPassword() ? 'password' : 'none',
+            'otp' => $waConfigured ? 'otp' : 'none',
+            default => 'none',
+        };
     }
 
     public function displayName(): string

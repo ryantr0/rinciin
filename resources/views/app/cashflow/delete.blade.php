@@ -13,7 +13,11 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('app.cashflow.destroy', $entry) }}">
+            <form method="POST" action="{{ route('app.cashflow.destroy', $entry) }}"
+                  data-swal-confirm="delete"
+                  data-swal-title="Hapus Catatan Arus Kas?"
+                  data-swal-text="Catatan {{ $entry->description }} akan dihapus dari riwayat kas Anda."
+                  data-swal-confirm-text="Ya, Hapus">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-normal text-sm transition cursor-pointer">

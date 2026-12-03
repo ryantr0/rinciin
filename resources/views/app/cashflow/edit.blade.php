@@ -20,7 +20,12 @@
         <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
             <h2 class="font-normal text-lg text-[#18181B]">Ubah Catatan Arus Kas</h2>
 
-            <form method="POST" action="{{ route('app.cashflow.update', $entry) }}" class="space-y-4">
+            <form method="POST" action="{{ route('app.cashflow.update', $entry) }}"
+                  data-swal-confirm="edit"
+                  data-swal-title="Simpan Perubahan Arus Kas?"
+                  data-swal-text="Nominal dan keterangan catatan arus kas ini akan diperbarui."
+                  data-swal-confirm-text="Ya, Simpan"
+                  class="space-y-4">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="entry_type" :value="entryType">
@@ -102,13 +107,13 @@
 
                 <div x-show="unitChoice === 'Lainnya'" x-cloak>
                     <label class="block text-xs font-medium text-[#C2410C] mb-1">Nama Satuan Manual</label>
-                    <input type="text" x-model="customUnit" :required="unitChoice === 'Lainnya'" placeholder="Contoh: Karton, Ember, Karung"
+                    <input type="text" x-model="customUnit" :required="unitChoice === 'Lainnya'"
                            class="w-full h-11 px-3.5 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] text-sm font-normal outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nominal (Rp)</label>
-                    <x-rupiah-input name="amount_idr" :value="old('amount_idr', $entry->amount_idr)" placeholder="150.000" required />
+                    <x-rupiah-input name="amount_idr" :value="old('amount_idr', $entry->amount_idr)" required />
                 </div>
 
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">

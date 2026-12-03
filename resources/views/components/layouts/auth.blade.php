@@ -1,5 +1,5 @@
 @props([
-    'title' => 'Masuk Pakai WhatsApp - Rinciin',
+    'title' => 'Masuk Pakai WhatsApp Rinciin',
     'description' => 'Masuk cepat ke Rinciin cukup dengan nomor WhatsApp aktif tanpa form daftar dan tanpa kode OTP.',
 ])
 <!DOCTYPE html>

@@ -12,7 +12,7 @@
         {{-- Search & Filter Pills --}}
         <form method="GET" action="{{ route('admin.merchants.index') }}" class="bg-white rounded-2xl border border-[#E4E4E7] p-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex-1 min-w-[220px]">
-                <input type="text" name="q" value="{{ $searchQuery }}" placeholder="Cari nama, nomor WhatsApp, atau usaha..."
+                <input type="text" name="q" value="{{ $searchQuery }}"
                        class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm outline-none focus:border-[#EA580C]">
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold">

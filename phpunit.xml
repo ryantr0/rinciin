@@ -36,5 +36,6 @@
         <env name="QRIS_GATEWAY" value="manual_static"/>
         <env name="MAYAR_API_KEY" value=""/>
         <env name="MAYAR_WEBHOOK_TOKEN" value=""/>
+        <env name="VEXAHOST_WA_API_KEY" value=""/>
     </php>
 </phpunit>

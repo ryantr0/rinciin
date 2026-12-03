@@ -85,7 +85,7 @@ class CalculatorController extends Controller
             ->with('platform')
             ->where('business_profile_id', $profile->id)
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(12)
             ->get();
 
         return view('app.calculator.index', [

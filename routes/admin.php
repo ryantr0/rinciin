@@ -52,6 +52,7 @@ Route::middleware('admin.auth')->group(function (): void {
 
     // A05 & AM05: WhatsApp OTP, CMS & Audit
     Route::get('/sistem', [SystemAdminController::class, 'index'])->name('system.index');
+    Route::put('/sistem/wa-gateway', [SystemAdminController::class, 'updateWaGateway'])->name('system.wa.update');
     Route::get('/sistem/uji-wa', [SystemAdminController::class, 'testWaForm'])->name('system.test-wa.form');
     Route::post('/sistem/kunci-akses', [SystemAdminController::class, 'toggleWaLock'])->name('system.toggle-lock');
     Route::post('/sistem/uji-otp', [SystemAdminController::class, 'testOtp'])->name('system.test-otp');

@@ -1,4 +1,4 @@
-<x-layouts.admin :title="'Detail Tagihan - '.$subscription->invoice_code" activeTab="billing" :backUrl="route('admin.billing.index')">
+<x-layouts.admin :title="'Detail Tagihan '.$subscription->invoice_code" activeTab="billing" :backUrl="route('admin.billing.index')">
     <div class="max-w-lg mx-auto space-y-5">
         <div class="bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4 text-sm">
             <div class="flex items-center justify-between gap-2">
