@@ -50,7 +50,7 @@
          }">
 
         <div class="bg-white rounded-3xl border border-[#FED7AA] p-5 sm:p-6 space-y-5">
-            <h2 class="font-bold text-lg text-[#18181B]">Ubah Data Menu</h2>
+            <h2 class="font-normal text-lg text-[#18181B]">Ubah Data Menu</h2>
 
             <form method="POST" action="{{ route('app.products.update', $product) }}" enctype="multipart/form-data" class="space-y-4">
                 @csrf
@@ -117,7 +117,7 @@
                     <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', $product->offline_price_idr)" placeholder="20.000" required />
                 </div>
 
-                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
                     Simpan Perubahan Menu
                 </button>
             </form>

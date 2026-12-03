@@ -50,13 +50,40 @@ class ProductHppController extends Controller
             ]);
         }
 
+        $rawItems = collect($request->input('items', []))
+            ->filter(function ($item): bool {
+                if (! is_array($item)) {
+                    return false;
+                }
+                $name = trim((string) ($item['item_name'] ?? ''));
+                $cost = (int) ($item['cost_idr'] ?? 0);
+                $qtyRaw = str_replace(',', '.', trim((string) ($item['qty_amount'] ?? '')));
+
+                return $name !== '' || $cost > 0 || ($qtyRaw !== '' && (float) $qtyRaw > 0);
+            })
+            ->map(function (array $item): array {
+                if (isset($item['qty_amount']) && is_string($item['qty_amount'])) {
+                    $normalizedQty = str_replace(',', '.', trim($item['qty_amount']));
+                    $item['qty_amount'] = $normalizedQty === '' ? null : $normalizedQty;
+                }
+
+                return $item;
+            })
+            ->values()
+            ->all();
+
+        $request->merge(['items' => $rawItems]);
+
         $validated = $request->validate([
             'items' => ['nullable', 'array'],
             'items.*.group_type' => ['required', 'in:bahan_baku,kemasan'],
             'items.*.item_name' => ['required', 'string', 'max:120'],
+            'items.*.qty_amount' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'items.*.unit_name' => ['nullable', 'string', 'max:40'],
             'items.*.cost_idr' => ['required', 'integer', 'min:0', 'max:10000000'],
         ], [
             'items.*.item_name.required' => 'Nama bahan/kemasan tidak boleh kosong.',
+            'items.*.qty_amount.numeric' => 'Takaran bahan harus berupa angka.',
             'items.*.cost_idr.required' => 'Nominal biaya bahan/kemasan wajib diisi.',
         ]);
 

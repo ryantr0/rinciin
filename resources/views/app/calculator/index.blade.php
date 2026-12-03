@@ -288,7 +288,7 @@
                             </div>
                         @endif
 
-                        <button type="button" @click="showFormOnMobile = true" class="lg:hidden w-full h-12 rounded-2xl border border-[#E4E4E7] font-bold text-sm text-[#18181B]">
+                        <button type="button" @click="showFormOnMobile = true" class="lg:hidden w-full h-12 rounded-2xl border border-[#E4E4E7] font-normal text-sm text-[#18181B]">
                             Hitung Ulang / Ganti Pilihan
                         </button>
                     </div>
@@ -304,7 +304,7 @@
                 @if ($recentCalculations->isNotEmpty())
                     <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-3">
                         <div class="flex items-center justify-between">
-                            <h3 class="font-bold text-sm text-[#18181B]">Riwayat Hitungan Terakhir</h3>
+                            <h3 class="font-normal text-sm text-[#18181B]">Riwayat Hitungan Terakhir</h3>
                             <span class="text-xs text-[#71717A]">Ketuk untuk buka ulang gratis</span>
                         </div>
                         <div class="divide-y divide-[#E4E4E7]">
@@ -312,12 +312,12 @@
                                 <a href="{{ route('app.calculator.index', ['calc_id' => $hist->id]) }}"
                                    class="py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] px-2 rounded-xl transition">
                                     <div class="min-w-0">
-                                        <div class="font-bold text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</div>
+                                        <div class="font-normal text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</div>
                                         <div class="text-xs text-[#71717A]">{{ $hist->platform?->name }} · {{ $hist->created_at->translatedFormat('d M H:i') }}</div>
                                     </div>
                                     <div class="text-right shrink-0">
-                                        <div class="font-extrabold text-sm tabular-nums text-[#C2410C]">@rupiah($hist->recommended_price_idr)</div>
-                                        <div class="text-[11px] font-semibold {{ $hist->is_loss_alert ? 'text-[#DC2626]' : 'text-[#52525B]' }}">
+                                        <div class="font-normal text-sm tabular-nums text-[#C2410C]">@rupiah($hist->recommended_price_idr)</div>
+                                        <div class="text-[11px] font-normal {{ $hist->is_loss_alert ? 'text-[#DC2626]' : 'text-[#52525B]' }}">
                                             {{ $hist->is_loss_alert ? 'Boncos' : 'Untung +Rp '.number_format($hist->net_profit_idr, 0, ',', '.') }}
                                         </div>
                                     </div>

@@ -1,8 +1,8 @@
 <x-layouts.app title="Tambah Menu" activeMenu="products" headerTitle="Tambah Menu" :headerBadge="'Total: '.$products->count().' Menu Tersimpan'">
     @php
         $activeStates = $products->pluck('is_active', 'id')->map(fn ($v) => (bool) $v)->all();
-        $defaultOldCat = old('category', 'Makanan');
-        if (! in_array($defaultOldCat, $categories, true)) {
+        $defaultOldCat = old('category', $categories[0] ?? '');
+        if ($defaultOldCat !== '' && ! in_array($defaultOldCat, $categories, true)) {
             $categories[] = $defaultOldCat;
         }
     @endphp
@@ -12,7 +12,7 @@
             selectedCategory: @js($defaultOldCat),
             filterCategory: 'Semua',
             productCategories: @js($products->pluck('category')->values()->all()),
-            addingCategory: false,
+            addingCategory: @js(count($categories) === 0),
             newCategoryName: '',
             categoryError: '',
             categorySaving: false,
@@ -126,25 +126,29 @@
                                class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] text-sm font-normal outline-none">
                     </div>
 
-                    {{-- Template Bawaan Hanya Makanan & Minuman + Kategori Tambahan User di Sampingnya --}}
+                    {{-- Wajib Tambah Kategori Terlebih Dahulu (Tanpa Template Bawaan) --}}
                     <div class="space-y-2">
                         <div class="flex items-center justify-between gap-2">
-                            <label class="block text-[13px] font-medium text-[#18181B]">Kategori</label>
+                            <label class="block text-[13px] font-normal text-[#18181B]">Kategori</label>
                             <button type="button"
                                     @click="addingCategory = !addingCategory; categoryError = ''; if (addingCategory) $nextTick(() => $refs.catInput?.focus())"
-                                    class="text-xs font-medium text-[#EA580C] hover:underline cursor-pointer">
+                                    class="text-xs font-normal text-[#EA580C] hover:underline cursor-pointer">
                                 <span x-text="addingCategory ? 'Tutup' : '+ Tambah Kategori'"></span>
                             </button>
                         </div>
 
                         <input type="hidden" name="category" :value="selectedCategory">
 
-                        <div class="flex flex-wrap items-center gap-2">
+                        <p x-show="categories.length === 0" x-cloak class="text-xs text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-2">
+                            Belum ada kategori menu. Buat minimal 1 kategori dulu di bawah sebelum menambahkan menu.
+                        </p>
+
+                        <div x-show="categories.length > 0" class="flex flex-wrap items-center gap-2">
                             <template x-for="catItem in categories" :key="catItem">
                                 <button type="button"
                                         @click="selectedCategory = catItem"
                                         :class="selectedCategory === catItem ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
-                                        class="h-10 px-4 rounded-full border text-[13px] font-medium transition cursor-pointer"
+                                        class="h-10 px-4 rounded-full border text-[13px] font-normal transition cursor-pointer"
                                         x-text="catItem">
                                 </button>
                             </template>
@@ -157,12 +161,12 @@
                                        x-model="newCategoryName"
                                        @keydown.enter.prevent="saveNewCategory()"
                                        maxlength="60"
-                                       placeholder="Misal: Snack, Dessert, Paket Hemat"
+                                       placeholder="Misal: Mie, Makanan, Minuman, Snack"
                                        class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
                                 <button type="button"
                                         @click="saveNewCategory()"
                                         :disabled="categorySaving"
-                                        class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-medium transition cursor-pointer shrink-0">
+                                        class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal transition cursor-pointer shrink-0">
                                     <span x-text="categorySaving ? '...' : 'Simpan'"></span>
                                 </button>
                             </div>
@@ -171,21 +175,24 @@
                     </div>
 
                     <div>
-                        <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Harga Offline (Warung)</label>
+                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Harga Offline (Warung)</label>
                         <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', 0)" placeholder="20.000" required />
                     </div>
 
                     <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 flex items-center justify-between gap-2">
                         <div>
-                            <div class="font-medium text-[13px] text-[#18181B]">Rincian HPP</div>
-                            <div class="text-xs text-[#C2410C]">Pecah bahan baku &amp; kemasan per menu</div>
+                            <div class="font-normal text-[13px] text-[#18181B]">Rincian HPP</div>
+                            <div class="text-xs text-[#C2410C]">Pecah bahan per porsi &amp; kemasan per menu</div>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-medium shrink-0">
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-normal shrink-0">
                             {{ auth()->user()->isProActive() ? 'Pro Aktif' : 'Gratis 2x Simpan' }}
                         </span>
                     </div>
 
-                    <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer">
+                    <button type="submit"
+                            :disabled="categories.length === 0 || !selectedCategory"
+                            :class="(categories.length === 0 || !selectedCategory) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#C2410C] cursor-pointer'"
+                            class="w-full h-11 rounded-xl bg-[#EA580C] text-white font-normal text-sm transition">
                         + Simpan Menu
                     </button>
                 </form>
@@ -224,7 +231,7 @@
                         <x-empty-state title="Belum ada menu di usaha ini" description="Tambahkan menu pertama di formulir di atas atau di sebelah kiri." />
                     @else
                         <div x-show="filterCategory !== 'Semua' && categoryCount(filterCategory) === 0" x-cloak class="py-8 text-center text-xs text-[#71717A] border-t border-[#E4E4E7]">
-                            Belum ada menu di kategori <strong class="text-[#18181B]" x-text="filterCategory"></strong>.
+                            Belum ada menu di kategori <span class="text-[#18181B]" x-text="filterCategory"></span>.
                         </div>
 
                         <div class="border-t border-[#E4E4E7]">
@@ -242,23 +249,28 @@
                                         @endif
                                         <div class="min-w-0 space-y-1">
                                             <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="font-medium text-sm text-[#18181B]">{{ $prod->name }}</span>
+                                                <span class="font-normal text-sm text-[#18181B]">{{ $prod->name }}</span>
                                                 <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#F4F4F5] text-[#52525B]">{{ $prod->category }}</span>
                                                 <span x-show="!isMenuActive({{ $prod->id }})" x-cloak class="text-[11px] px-2 py-0.5 rounded-full bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]">Nonaktif</span>
                                                 @if ($prod->is_boncos)
-                                                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] font-medium">Boncos</span>
+                                                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] font-normal">Boncos</span>
                                                 @elseif ($prod->cached_hpp_idr > 0)
                                                     <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Aman</span>
                                                 @endif
                                             </div>
                                             <div class="text-xs text-[#71717A]">
-                                                Harga Offline: <span class="font-medium text-[#18181B]">@rupiah($prod->offline_price_idr)</span>
-                                                · Modal HPP: <span class="font-medium text-[#18181B]">@rupiah($prod->cached_hpp_idr)</span>
+                                                Harga Offline: <span class="font-normal text-[#18181B]">@rupiah($prod->offline_price_idr)</span>
+                                                · Modal HPP: <span class="font-normal text-[#18181B]">@rupiah($prod->cached_hpp_idr)</span>
                                             </div>
-                                            {{-- Detail di bawah produk tanpa background -> buka halaman Detail Menu --}}
-                                            <div>
+                                            {{-- Input HPP / Detail di bawah menu tanpa background --}}
+                                            <div class="flex items-center gap-1.5 pt-0.5 text-xs font-normal">
+                                                <a href="{{ route('app.products.hpp.edit', $prod) }}"
+                                                   class="hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
+                                                    Input HPP
+                                                </a>
+                                                <span class="text-[#A1A1AA]">/</span>
                                                 <a href="{{ route('app.products.show', $prod) }}"
-                                                   class="inline-flex items-center gap-1 pt-0.5 text-xs font-medium hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
+                                                   class="inline-flex items-center gap-0.5 hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
                                                     <span>{{ $prod->is_boncos ? 'Boncos · Detail' : 'Detail' }}</span>
                                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                                                 </a>
@@ -291,10 +303,10 @@
 
                 @foreach ($products->where('is_boncos', true) as $boncos)
                     <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex items-center justify-between gap-3">
-                        <div class="text-xs sm:text-sm text-[#DC2626] font-semibold">
+                        <div class="text-xs sm:text-sm text-[#DC2626] font-normal">
                             {{ $boncos->name }} rugi @rupiah($boncos->cached_hpp_idr - $boncos->offline_price_idr)/porsi (HPP @rupiah($boncos->cached_hpp_idr) &gt; Offline @rupiah($boncos->offline_price_idr))
                         </div>
-                        <a href="{{ route('app.products.hpp.edit', $boncos) }}" class="shrink-0 text-xs font-bold text-[#DC2626] underline">Cek HPP -&gt;</a>
+                        <a href="{{ route('app.products.hpp.edit', $boncos) }}" class="shrink-0 text-xs font-normal text-[#DC2626] underline">Cek HPP -&gt;</a>
                     </div>
                 @endforeach
             </div>

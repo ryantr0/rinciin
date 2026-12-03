@@ -1,0 +1,267 @@
+<?php
+
+namespace App\Services\Billing\Gateways;
+
+use App\Models\Subscription;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+class MayarQrisGateway implements PaymentGatewayInterface
+{
+    public function code(): string
+    {
+        return 'mayar';
+    }
+
+    private function baseUrl(): string
+    {
+        return rtrim((string) config('services.qris.mayar.base_url', 'https://api.mayar.id/hl/v1'), '/');
+    }
+
+    private function apiKey(): string
+    {
+        return trim((string) config('services.qris.mayar.api_key'));
+    }
+
+    public function createQrisCharge(Subscription $subscription): array
+    {
+        $apiKey = $this->apiKey();
+        if ($apiKey === '') {
+            throw new RuntimeException('MAYAR_API_KEY belum diisi.');
+        }
+
+        $subscription->loadMissing('user');
+        $user = $subscription->user;
+
+        $expiryMinutes = max(5, (int) config('services.qris.expiry_minutes', 15));
+        $expiresAt = now()->addMinutes($expiryMinutes);
+
+        $digits = preg_replace('/\D+/', '', (string) $user->whatsapp_number) ?: '6281200000000';
+        if (str_starts_with($digits, '62')) {
+            $mobile = '0'.substr($digits, 2);
+        } elseif (! str_starts_with($digits, '0')) {
+            $mobile = '0'.$digits;
+        } else {
+            $mobile = $digits;
+        }
+
+        $email = trim((string) $user->email_optional);
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $email = 'merchant-'.$user->id.'@rinciin.com';
+        }
+
+        $payload = [
+            'name' => $user->displayName(),
+            'email' => $email,
+            'mobile' => $mobile,
+            'redirectUrl' => route('app.billing.qris.show', $subscription),
+            'description' => "Langganan Rinciin Unlimited 1 Bulan ({$subscription->invoice_code})",
+            'expiredAt' => $expiresAt->copy()->utc()->toIso8601String(),
+            'items' => [
+                [
+                    'quantity' => 1,
+                    'rate' => (int) $subscription->amount_idr,
+                    'description' => 'Rinciin Unlimited (30 Hari)',
+                ],
+            ],
+            'extraData' => [
+                'invoice_code' => $subscription->invoice_code,
+                'subscription_id' => (string) $subscription->id,
+                'user_id' => (string) $user->id,
+            ],
+        ];
+
+        $response = Http::timeout(15)
+            ->acceptJson()
+            ->withToken($apiKey)
+            ->post($this->baseUrl().'/invoice/create', $payload);
+
+        if (! $response->successful()) {
+            $msg = $response->json('messages') ?? ('HTTP '.$response->status());
+            throw new RuntimeException('Gagal membuat tagihan Mayar: '.$msg);
+        }
+
+        $data = (array) $response->json('data', []);
+        $invoiceId = (string) ($data['id'] ?? '');
+        if ($invoiceId === '') {
+            throw new RuntimeException('Respons Mayar tidak menyertakan ID invoice.');
+        }
+
+        $checkoutUrl = $this->normalizeCheckoutUrl(
+            (string) ($data['paymentUrl'] ?? $data['link'] ?? ''),
+            $invoiceId
+        );
+
+        return [
+            'gateway_reference' => $invoiceId,
+            'qris_payload' => $checkoutUrl,
+            'qris_expires_at' => $expiresAt,
+        ];
+    }
+
+    public function queryChargeStatus(Subscription $subscription): array
+    {
+        $apiKey = $this->apiKey();
+        $ref = trim((string) $subscription->gateway_reference);
+
+        if ($apiKey === '' || $ref === '') {
+            return [
+                'paid' => $subscription->status->value === 'paid',
+                'failed' => false,
+                'expired' => $subscription->isQrisExpired(),
+                'gateway_reference' => $subscription->gateway_reference,
+            ];
+        }
+
+        $response = Http::timeout(12)
+            ->acceptJson()
+            ->withToken($apiKey)
+            ->get($this->baseUrl()."/invoice/{$ref}");
+
+        if (! $response->successful()) {
+            return [
+                'paid' => false,
+                'failed' => false,
+                'expired' => $subscription->isQrisExpired(),
+                'gateway_reference' => $subscription->gateway_reference,
+            ];
+        }
+
+        $rawData = $response->json('data');
+        $data = is_array($rawData) && array_is_list($rawData)
+            ? (array) ($rawData[0] ?? [])
+            : (array) $rawData;
+
+        $status = strtolower((string) ($data['status'] ?? ''));
+        $transactions = (array) ($data['transactions'] ?? []);
+        $txPaid = collect($transactions)->contains(function ($tx): bool {
+            $txStatus = strtolower((string) ($tx['status'] ?? ''));
+
+            return in_array($txStatus, ['paid', 'settled', 'completed', 'success'], true);
+        });
+
+        $isPaid = $txPaid || in_array($status, ['paid', 'settled', 'completed', 'success'], true);
+        $isExpired = ! $isPaid && in_array($status, ['expired', 'closed'], true);
+
+        return [
+            'paid' => $isPaid,
+            'failed' => in_array($status, ['failed', 'cancelled', 'void'], true),
+            'expired' => $isExpired || $subscription->isQrisExpired(),
+            'gateway_reference' => (string) ($data['id'] ?? $subscription->gateway_reference),
+        ];
+    }
+
+    public function verifyWebhookSignature(Request $request): bool
+    {
+        $expected = trim((string) config('services.qris.mayar.webhook_token'));
+        if ($expected === '') {
+            return false;
+        }
+
+        $candidates = [
+            $request->header('x-callback-token'),
+            $request->header('x-mayar-token'),
+            $request->header('x-webhook-token'),
+            $request->bearerToken(),
+            $request->query('token'),
+        ];
+
+        foreach ($candidates as $candidate) {
+            $val = trim((string) $candidate);
+            if ($val !== '' && hash_equals($expected, $val)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function parseWebhookPayload(Request $request): array
+    {
+        $event = strtolower((string) ($request->input('event') ?? $request->input('event.received') ?? ''));
+        $data = (array) $request->input('data', $request->all());
+        $extraData = (array) ($data['extraData'] ?? []);
+
+        $rawStatus = $data['status'] ?? null;
+        $statusStr = is_bool($rawStatus)
+            ? ($rawStatus ? 'paid' : 'unpaid')
+            : strtolower((string) $rawStatus);
+
+        if ($event === 'testing') {
+            return [
+                'external_event_id' => 'mayar_testing_'.md5(json_encode($request->all()).'|'.microtime(true)),
+                'invoice_code' => null,
+                'gateway_reference' => null,
+                'is_paid' => false,
+                'is_expired' => false,
+            ];
+        }
+
+        $invoiceCode = (string) ($extraData['invoice_code'] ?? $extraData['invoice_number'] ?? '');
+        if ($invoiceCode === '') {
+            $desc = (string) ($data['description'] ?? $data['productDescription'] ?? '');
+            if (preg_match('/#QR-\d{6}-[A-Za-z0-9]+/', $desc, $m)) {
+                $invoiceCode = $m[0];
+            }
+        }
+
+        $ref = (string) (
+            $data['paymentLinkId']
+            ?? $data['productId']
+            ?? $data['invoiceId']
+            ?? $data['id']
+            ?? $data['transactionId']
+            ?? ''
+        );
+
+        $isPaid = ($event === 'payment.received' && $rawStatus !== false && $statusStr !== 'unpaid')
+            || in_array($statusStr, ['paid', 'settled', 'completed', 'success'], true);
+
+        $isExpired = ! $isPaid && in_array($statusStr, ['expired', 'closed'], true);
+
+        $eventKey = (string) ($data['id'] ?? $data['transactionId'] ?? $ref ?: uniqid());
+
+        return [
+            'external_event_id' => 'mayar_'.$eventKey.'_'.($event ?: $statusStr ?: 'event'),
+            'invoice_code' => $invoiceCode !== '' ? '#'.ltrim($invoiceCode, '#') : null,
+            'gateway_reference' => $ref !== '' ? $ref : null,
+            'is_paid' => $isPaid,
+            'is_expired' => $isExpired,
+        ];
+    }
+
+    private function normalizeCheckoutUrl(string $rawLink, string $invoiceId): string
+    {
+        $clean = trim($rawLink);
+        if ($clean === '') {
+            return 'https://web.mayar.id/invoices/'.$invoiceId;
+        }
+
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            return $clean;
+        }
+
+        if (str_contains($clean, '.')) {
+            return 'https://'.$clean;
+        }
+
+        $merchantSub = $this->extractMerchantSlugFromApiKey();
+
+        return $merchantSub !== ''
+            ? "https://{$merchantSub}.myr.id/invoices/{$clean}"
+            : "https://web.mayar.id/invoices/{$invoiceId}";
+    }
+
+    private function extractMerchantSlugFromApiKey(): string
+    {
+        $parts = explode('.', $this->apiKey());
+        if (count($parts) < 2) {
+            return '';
+        }
+
+        $decoded = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
+
+        return is_array($decoded) ? trim((string) ($decoded['link'] ?? '')) : '';
+    }
+}

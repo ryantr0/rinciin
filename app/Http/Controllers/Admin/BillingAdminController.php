@@ -89,7 +89,7 @@ class BillingAdminController extends Controller
         $validated = $request->validate([
             'subscription_price_idr' => ['required', 'integer', 'min:1000', 'max:1000000'],
             'free_calc_quota' => ['required', 'integer', 'min:0', 'max:20'],
-            'active_qris_gateway' => ['required', 'in:manual_static,midtrans,xendit'],
+            'active_qris_gateway' => ['required', 'in:manual_static,mayar,midtrans,xendit'],
         ]);
 
         $adminId = Auth::guard('admin')->id();

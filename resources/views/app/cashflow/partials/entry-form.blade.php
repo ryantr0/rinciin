@@ -21,8 +21,8 @@
          }
      }">
     <div class="flex items-center justify-between gap-2">
-        <h2 class="font-extrabold text-base text-[#18181B]">Input Arus Kas (Detail Qty &amp; Satuan)</h2>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">{{ $date->translatedFormat('d M Y') }}</span>
+        <h2 class="font-normal text-base text-[#18181B]">Input Arus Kas (Detail Qty &amp; Satuan)</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">{{ $date->translatedFormat('d M Y') }}</span>
     </div>
 
     <form method="POST" action="{{ route('app.cashflow.store') }}" class="space-y-4">
@@ -33,33 +33,33 @@
         <input type="hidden" name="platform_code" :value="platformCode">
 
         <div>
-            <label class="block text-xs font-bold text-[#18181B] mb-1.5">1. Jenis Transaksi</label>
+            <label class="block text-xs font-normal text-[#18181B] mb-1.5">1. Jenis Transaksi</label>
             <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" @click="entryType = 'masuk'"
                         :class="entryType === 'masuk' ? 'bg-[#F0FDF4] border-2 border-[#16A34A] text-[#15803D]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
-                        class="h-12 rounded-full font-bold text-sm transition cursor-pointer">
+                        class="h-12 rounded-full font-normal text-sm transition cursor-pointer">
                     (+) Uang Masuk
                 </button>
                 <button type="button" @click="entryType = 'keluar'"
                         :class="entryType === 'keluar' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
-                        class="h-12 rounded-full font-bold text-sm transition cursor-pointer">
+                        class="h-12 rounded-full font-normal text-sm transition cursor-pointer">
                     (-) Uang Keluar
                 </button>
             </div>
         </div>
 
         <div x-show="entryType === 'keluar'" x-collapse>
-            <label class="block text-xs font-bold text-[#18181B] mb-1.5">Keperluan Uang Keluar</label>
+            <label class="block text-xs font-normal text-[#18181B] mb-1.5">Keperluan Uang Keluar</label>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" @click="expenseCategory = 'operational'"
                         :class="expenseCategory === 'operational' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
-                        class="px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer">
+                        class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                     Operasional / Gas / Lainnya
                     <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas &amp; Laba</span>
                 </button>
                 <button type="button" @click="expenseCategory = 'cogs_purchase'"
                         :class="expenseCategory === 'cogs_purchase' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
-                        class="px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer">
+                        class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                     Belanja Bahan Baku / Stok
                     <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas Riil saja</span>
                 </button>
@@ -68,8 +68,8 @@
 
         <div>
             <div class="flex items-center justify-between mb-1.5">
-                <label class="text-xs font-bold text-[#18181B]">2. Pilih Platform / Sumber</label>
-                <span class="text-[11px] font-semibold text-[#71717A]">Pilih salah satu</span>
+                <label class="text-xs font-normal text-[#18181B]">2. Pilih Platform / Sumber</label>
+                <span class="text-[11px] font-normal text-[#71717A]">Pilih salah satu</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 @foreach ($platformOptions as $opt)
@@ -78,7 +78,7 @@
                             :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
                             class="h-11 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
                         <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-5 h-5 object-contain shrink-0">
-                        <span class="text-xs font-bold truncate">{{ $opt['name'] }}</span>
+                        <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                     </button>
                 @endforeach
             </div>

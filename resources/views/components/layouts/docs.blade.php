@@ -53,7 +53,7 @@
                 </a>
                 <a href="{{ auth()->check() ? route('app.calculator.index') : route('login') }}"
                    class="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition whitespace-nowrap">
-                    {{ auth()->check() ? 'Buka Aplikasi' : 'Masuk via WhatsApp' }}
+                    {{ auth()->check() ? 'Buka Aplikasi' : 'Login' }}
                 </a>
             </div>
         </div>

@@ -126,14 +126,14 @@
 
             {{-- GAP-02: Banner Mode Support Impersonation --}}
             @if (!empty($impersonatedByAdminName))
-                <div class="sticky top-0 z-50 bg-[#DC2626] text-white px-4 py-2.5 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-2 shrink-0 lg:rounded-t-2xl">
+                <div class="sticky top-0 z-50 bg-[#DC2626] text-white px-4 py-2.5 text-xs sm:text-sm font-normal flex flex-wrap items-center justify-between gap-2 shrink-0 lg:rounded-t-2xl">
                     <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded bg-white text-[#DC2626] font-bold text-[11px]">MODE SUPPORT ADMIN</span>
+                        <span class="px-2 py-0.5 rounded bg-white text-[#DC2626] font-normal text-[11px]">MODE SUPPORT ADMIN</span>
                         <span>Anda ({{ $impersonatedByAdminName }}) sedang melihat akun {{ $profile?->business_name_optional ?? $user?->displayName() }} ({{ $user?->formattedWhatsapp() }})</span>
                     </div>
                     <form method="POST" action="{{ route('app.impersonate.exit') }}">
                         @csrf
-                        <button type="submit" class="px-3 py-1 rounded-lg bg-white text-[#DC2626] font-bold text-xs hover:bg-[#FEF2F2] transition cursor-pointer">
+                        <button type="submit" class="px-3 py-1 rounded-lg bg-white text-[#DC2626] font-normal text-xs hover:bg-[#FEF2F2] transition cursor-pointer">
                             Kembali ke Admin Panel
                         </button>
                     </form>
@@ -183,9 +183,9 @@
                 @if ($user?->plan_status?->value === 'expired')
                     <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="text-sm text-[#991B1B]">
-                            <span class="font-bold">Masa Pro Anda sudah berakhir.</span> Data lama Anda tetap aman tersimpan. Perpanjang Rp 12.000/bulan via QRIS untuk lanjut catat Rincian HPP, Penjualan &amp; Arus Kas.
+                            <span class="font-normal">Masa Pro Anda sudah berakhir.</span> Data lama Anda tetap aman tersimpan. Perpanjang Rp 12.000/bulan via QRIS untuk lanjut catat Rincian HPP, Penjualan &amp; Arus Kas.
                         </div>
-                        <a href="{{ route('app.billing.paywall') }}" class="shrink-0 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-bold text-center">Perpanjang QRIS</a>
+                        <a href="{{ route('app.billing.paywall') }}" class="shrink-0 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-normal text-center">Perpanjang QRIS</a>
                     </div>
                 @endif
 
@@ -201,7 +201,7 @@
                     </div>
                 @endif
                 @if (session('error'))
-                    <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-sm font-semibold text-[#DC2626]">
+                    <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-sm font-normal text-[#DC2626]">
                         {{ session('error') }}
                     </div>
                 @endif
@@ -218,17 +218,18 @@
         </div>
     </div>
 
-    {{-- Mobile Bottom 4-Tab Clear Liquid Glass Floating Dock (gaya Flustra mobile, NO Profile tab!) --}}
+    {{-- Mobile Bottom 5-Tab Clear Liquid Glass Floating Dock (gaya Flustra mobile) --}}
     @php
         $dockActiveIndex = match ($activeMenu) {
             'calculator' => 0,
             'products' => 1,
             'sales' => 2,
             'cashflow' => 3,
+            'profile' => 4,
             default => -1,
         };
     @endphp
-    <div class="fixed bottom-4 rinciin-dock-safe inset-x-4 z-50 max-w-lg mx-auto lg:hidden transition-all duration-300 ease-out origin-bottom"
+    <div class="fixed bottom-4 rinciin-dock-safe inset-x-3 z-50 max-w-lg mx-auto lg:hidden transition-all duration-300 ease-out origin-bottom"
          x-data="{
              activeTab: {{ $dockActiveIndex }},
              hoverTab: null,
@@ -248,10 +249,10 @@
          }"
          x-init="initScrollListener()"
          :class="isShrunk ? 'scale-[0.92] translate-y-1.5 opacity-90' : 'scale-100 translate-y-0 opacity-100'">
-        <nav class="rinciin-glass-dock rounded-full px-1.5 py-1.5 flex items-center relative w-full h-16 transition-all duration-300" aria-label="Navigasi utama">
+        <nav class="rinciin-glass-dock rounded-full px-1 py-1.5 flex items-center relative w-full h-16 transition-all duration-300" aria-label="Navigasi utama">
             {{-- Sliding Active Liquid Glass Bubble Indicator --}}
             <div class="absolute inset-y-1.5 transition-all duration-500 rinciin-cubic-spring pointer-events-none z-0"
-                 :style="'width: 25%; left: ' + (activeTab >= 0 ? (activeTab * 25) : 0) + '%; opacity: ' + (activeTab >= 0 ? 1 : 0) + ';'">
+                 :style="'width: 20%; left: ' + (activeTab >= 0 ? (activeTab * 20) : 0) + '%; opacity: ' + (activeTab >= 0 ? 1 : 0) + ';'">
                 <div class="rinciin-liquid-bubble w-full h-full relative overflow-hidden">
                     <div class="rinciin-shimmer-beam"></div>
                 </div>
@@ -259,7 +260,7 @@
 
             {{-- Ghost Hover Pill Indicator --}}
             <div class="absolute inset-y-1.5 transition-all duration-300 ease-out pointer-events-none z-0"
-                 :style="'width: 25%; left: ' + (hoverTab !== null && hoverTab !== activeTab ? (hoverTab * 25) : 0) + '%; opacity: ' + (hoverTab !== null && hoverTab !== activeTab ? 1 : 0) + ';'">
+                 :style="'width: 20%; left: ' + (hoverTab !== null && hoverTab !== activeTab ? (hoverTab * 20) : 0) + '%; opacity: ' + (hoverTab !== null && hoverTab !== activeTab ? 1 : 0) + ';'">
                 <div class="rinciin-ghost-bubble w-full h-full"></div>
             </div>
 
@@ -268,10 +269,10 @@
                @click="activeTab = 0"
                @mouseenter="hoverTab = 0"
                @mouseleave="hoverTab = null"
-               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
                 <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'calculator' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'calculator' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                    <span class="text-[10px] font-medium tracking-tight leading-none">Hitung Cepat</span>
+                    <svg class="w-[18px] h-[18px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'calculator' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span class="text-[9px] sm:text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Hitung Cepat</span>
                 </div>
             </a>
 
@@ -280,10 +281,10 @@
                @click="activeTab = 1"
                @mouseenter="hoverTab = 1"
                @mouseleave="hoverTab = null"
-               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
                 <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'products' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'products' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    <span class="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">Tambah Menu</span>
+                    <svg class="w-[18px] h-[18px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'products' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    <span class="text-[9px] sm:text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Tambah Menu</span>
                 </div>
             </a>
 
@@ -292,10 +293,10 @@
                @click="activeTab = 2"
                @mouseenter="hoverTab = 2"
                @mouseleave="hoverTab = null"
-               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
                 <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'sales' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'sales' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                    <span class="text-[10px] font-medium tracking-tight leading-none">Penjualan</span>
+                    <svg class="w-[18px] h-[18px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'sales' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    <span class="text-[9px] sm:text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Penjualan</span>
                 </div>
             </a>
 
@@ -304,10 +305,22 @@
                @click="activeTab = 3"
                @mouseenter="hoverTab = 3"
                @mouseleave="hoverTab = null"
-               class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
+               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
                 <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'cashflow' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'cashflow' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                    <span class="text-[10px] font-medium tracking-tight leading-none">Arus Kas</span>
+                    <svg class="w-[18px] h-[18px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'cashflow' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                    <span class="text-[9px] sm:text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Arus Kas</span>
+                </div>
+            </a>
+
+            {{-- 5: Setting (Profil & Usaha) --}}
+            <a href="{{ route('app.profile.edit') }}"
+               @click="activeTab = 4"
+               @mouseenter="hoverTab = 4"
+               @mouseleave="hoverTab = null"
+               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
+                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'profile' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
+                    <svg class="w-[18px] h-[18px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'profile' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span class="text-[9px] sm:text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Setting</span>
                 </div>
             </a>
         </nav>

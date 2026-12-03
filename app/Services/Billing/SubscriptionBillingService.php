@@ -23,9 +23,12 @@ class SubscriptionBillingService
 
     public function createQrisInvoice(User $user): Subscription
     {
-        // Reuse invoice pending yang belum expired agar tidak spam invoice dobel
+        $activeCode = $this->registry->activeCode();
+
+        // Reuse invoice pending pada gateway aktif yang belum expired agar tidak spam invoice dobel
         $existing = $user->subscriptions()
             ->where('status', SubscriptionStatus::Pending)
+            ->where('gateway_provider', $activeCode)
             ->where('qris_expires_at', '>', now())
             ->latest('id')
             ->first();
@@ -44,13 +47,18 @@ class SubscriptionBillingService
             'amount_idr' => $amount,
             'duration_days' => 30,
             'payment_method' => 'qris',
-            'gateway_provider' => $this->registry->activeCode(),
+            'gateway_provider' => $activeCode,
             'status' => SubscriptionStatus::Pending,
             'qris_expires_at' => now()->addMinutes((int) config('services.qris.expiry_minutes', 15)),
         ]);
 
         $gateway = $this->registry->resolve();
-        $charge = $gateway->createQrisCharge($subscription);
+        try {
+            $charge = $gateway->createQrisCharge($subscription);
+        } catch (\Throwable $e) {
+            $subscription->delete();
+            throw $e;
+        }
 
         $subscription->update([
             'gateway_provider' => $gateway->code(),

@@ -454,19 +454,29 @@ class RinciinCoreFlowTest extends TestCase
             'is_default' => true,
         ]);
 
-        // Default kategori hanya Makanan dan Minuman (tanpa template Camilan)
+        // Tidak ada template kategori bawaan (wajib tambah kategori dulu dari awal)
+        $this->assertSame([], $profile->availableCategories());
+
         $this->actingAs($user)->get('/app/produk')
             ->assertOk()
             ->assertSee('Tambah Menu')
+            ->assertSee('Belum ada kategori menu')
             ->assertDontSee('Camilan');
 
-        // Tambah kategori custom -> langsung tersimpan dan muncul di sebelah Minuman
+        // Simpan menu tanpa kategori wajib ditolak
+        $this->actingAs($user)->post('/app/produk', [
+            'name' => 'Pudding Mangga',
+            'category' => '',
+            'offline_price_idr' => 15000,
+        ])->assertSessionHasErrors('category');
+
+        // Tambah kategori custom -> langsung tersimpan (tanpa Makanan/Minuman otomatis)
         $this->actingAs($user)->postJson('/app/produk/kategori', ['name' => 'Dessert'])
             ->assertOk()
             ->assertJson([
                 'ok' => true,
                 'category' => 'Dessert',
-                'categories' => ['Makanan', 'Minuman', 'Dessert'],
+                'categories' => ['Dessert'],
             ]);
 
         // Simpan menu memakai kategori custom
@@ -540,5 +550,175 @@ class RinciinCoreFlowTest extends TestCase
             'platform_code' => 'shopeefood',
             'campaign_ids' => [$premium->id, $flash->id],
         ])->assertRedirect();
+    }
+
+    public function test_three_column_hpp_units_sales_labels_setting_nav_and_no_bold_classes(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6281234567899',
+            'plan_status' => 'pro',
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Bakmi Jaya',
+            'is_default' => true,
+        ]);
+        $menu = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Bakmi Ayam',
+            'category' => 'Mie',
+            'offline_price_idr' => 18000,
+        ]);
+
+        // Halaman Tambah Menu punya link langsung Input HPP / Detail di bawah menu
+        $this->actingAs($user)->get('/app/produk')
+            ->assertOk()
+            ->assertSee('Input HPP')
+            ->assertSee('Detail');
+
+        // Halaman Rincian HPP pakai label baru, mulai langsung di ml tanpa placeholder Satuan, & bebas kelas bold
+        $hppPage = $this->actingAs($user)->get("/app/produk/{$menu->id}/hpp");
+        $hppPage->assertOk()
+            ->assertSee('1. Rincian Bahan per Porsi')
+            ->assertSee('2. Kemasan &amp; Bungkus', false)
+            ->assertSee('Rekap Modal HPP Semua Menu (Tanpa Platform)')
+            ->assertSee('Tempel dari Catatan')
+            ->assertDontSee('>Satuan</option>', false)
+            ->assertDontSee('font-bold')
+            ->assertDontSee('font-extrabold')
+            ->assertDontSee('font-semibold');
+
+        // Simpan HPP dengan takaran + satuan serta baris kosong starter
+        $this->actingAs($user)->put("/app/produk/{$menu->id}/hpp", [
+            'items' => [
+                ['group_type' => 'bahan_baku', 'item_name' => 'Minyak ayam', 'qty_amount' => '15', 'unit_name' => 'ml', 'cost_idr' => 600],
+                ['group_type' => 'bahan_baku', 'item_name' => 'Mie basah mentah', 'qty_amount' => '120', 'unit_name' => 'gr', 'cost_idr' => 2500],
+                ['group_type' => 'bahan_baku', 'item_name' => '', 'qty_amount' => '', 'unit_name' => '', 'cost_idr' => 0],
+                ['group_type' => 'kemasan', 'item_name' => 'Box ivory UK M', 'qty_amount' => '1', 'unit_name' => 'pcs', 'cost_idr' => 814],
+                ['group_type' => 'kemasan', 'item_name' => '', 'qty_amount' => '', 'unit_name' => '', 'cost_idr' => 0],
+            ],
+        ])->assertRedirect("/app/produk/{$menu->id}/hpp");
+
+        $this->assertSame(3914, $menu->fresh()->cached_hpp_idr);
+        $this->assertDatabaseHas('product_hpp_items', [
+            'product_id' => $menu->id,
+            'item_name' => 'Minyak ayam',
+            'unit_name' => 'ml',
+            'cost_idr' => 600,
+        ]);
+
+        // Halaman Penjualan: label baru, tanpa card terpisah Produk Direfund, ada tab Setting di bottom nav, dan bebas kelas bold
+        $salesPage = $this->actingAs($user)->get('/app/penjualan');
+        $salesPage->assertOk()
+            ->assertSee('Pendapatan Omzet Harian')
+            ->assertSee('Catatan Omzet Terjual')
+            ->assertSee('Potongan Operasional (Dari Arus Kas)')
+            ->assertSee('Menu Direfund')
+            ->assertSee('Setting')
+            ->assertDontSee('Produk Direfund (Card Terpisah)')
+            ->assertDontSee('Pendapatan Bersih Harian')
+            ->assertDontSee('Catatan Produk Terjual (Bersih)')
+            ->assertDontSee('font-bold')
+            ->assertDontSee('font-extrabold')
+            ->assertDontSee('font-semibold');
+    }
+
+    public function test_mayar_gateway_invoice_webhook_and_landing_login_button(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Login')
+            ->assertDontSee('Masuk via WhatsApp')
+            ->assertDontSee('Masuk Pakai WhatsApp');
+
+        config([
+            'services.qris.default_gateway' => 'mayar',
+            'services.qris.mayar.api_key' => 'test_mayar_jwt_key',
+            'services.qris.mayar.webhook_token' => 'test_mayar_webhook_secret',
+            'services.qris.mayar.base_url' => 'https://api.mayar.id/hl/v1',
+        ]);
+        \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.mayar.id/hl/v1/invoice/create' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'inv-mayar-uuid-001',
+                    'transactionId' => 'trx-mayar-uuid-001',
+                    'link' => 'https://vexahostcloud.myr.id/invoices/abc123',
+                ],
+            ], 200),
+            'https://api.mayar.id/hl/v1/invoice/inv-mayar-uuid-001' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'inv-mayar-uuid-001',
+                    'status' => 'paid',
+                    'paymentUrl' => 'https://vexahostcloud.myr.id/invoices/abc123',
+                ],
+            ], 200),
+        ]);
+
+        $user = User::query()->create([
+            'whatsapp_number' => '6281234509988',
+            'full_name_optional' => 'Warung Test Mayar',
+            'plan_status' => 'free',
+        ]);
+        BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung Mayar',
+            'is_default' => true,
+        ]);
+
+        // Buat tagihan Mayar
+        $this->actingAs($user)->post('/app/langganan/qris')->assertRedirect();
+
+        $sub = \App\Models\Subscription::query()->where('user_id', $user->id)->latest('id')->firstOrFail();
+        $this->assertSame('mayar', $sub->gateway_provider);
+        $this->assertSame('inv-mayar-uuid-001', $sub->gateway_reference);
+        $this->assertSame('https://vexahostcloud.myr.id/invoices/abc123', $sub->qris_payload);
+
+        // Unauthorized webhook wajib 401
+        $this->postJson('/webhooks/qris/mayar', ['event' => 'payment.received'])
+            ->assertStatus(401);
+
+        // Event testing dari dashboard Mayar pakai query ?token= wajib 200 OK
+        $this->postJson('/webhooks/qris/mayar?token=test_mayar_webhook_secret', [
+            'event' => 'testing',
+            'data' => ['id' => 'test-ping'],
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        // Webhook payment.received asli pakai header x-callback-token mengaktifkan Pro idempoten
+        $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
+            ->postJson('/webhooks/qris/mayar', [
+                'event' => 'payment.received',
+                'data' => [
+                    'id' => 'trx-mayar-uuid-001',
+                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'status' => true,
+                    'extraData' => ['invoice_code' => $sub->invoice_code],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertSame('paid', $sub->fresh()->status->value);
+        $this->assertTrue($user->fresh()->isProActive());
+
+        // Replay event yang sama terdeteksi duplikat idempoten
+        $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
+            ->postJson('/webhooks/qris/mayar', [
+                'event' => 'payment.received',
+                'data' => [
+                    'id' => 'trx-mayar-uuid-001',
+                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'status' => true,
+                    'extraData' => ['invoice_code' => $sub->invoice_code],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'duplicate' => true]);
     }
 }

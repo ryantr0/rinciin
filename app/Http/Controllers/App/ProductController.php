@@ -43,7 +43,7 @@ class ProductController extends Controller
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'name.required' => 'Nama menu wajib diisi.',
-            'category.required' => 'Kategori menu wajib dipilih.',
+            'category.required' => 'Buat dan pilih minimal 1 kategori menu terlebih dahulu.',
             'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
             'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
             'photo.image' => 'Foto menu harus berupa file gambar (JPG, PNG, atau WebP).',
@@ -151,6 +151,7 @@ class ProductController extends Controller
             'remove_photo' => ['nullable', 'boolean'],
         ], [
             'name.required' => 'Nama menu wajib diisi.',
+            'category.required' => 'Buat dan pilih minimal 1 kategori menu terlebih dahulu.',
             'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
             'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
         ]);
@@ -224,7 +225,9 @@ class ProductController extends Controller
     {
         $clean = (string) preg_replace('/\s+/', ' ', trim($raw));
         if ($clean === '') {
-            return 'Makanan';
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'category' => 'Buat dan pilih minimal 1 kategori menu terlebih dahulu.',
+            ]);
         }
 
         foreach ($profile->availableCategories() as $existing) {

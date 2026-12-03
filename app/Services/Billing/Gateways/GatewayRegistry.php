@@ -16,6 +16,9 @@ class GatewayRegistry
         $selected = $code ?: $this->activeCode();
 
         return match ($selected) {
+            'mayar' => config('services.qris.mayar.api_key')
+                ? app(MayarQrisGateway::class)
+                : app(ManualStaticQrisGateway::class),
             'midtrans' => config('services.qris.midtrans.server_key')
                 ? app(MidtransQrisGateway::class)
                 : app(ManualStaticQrisGateway::class),

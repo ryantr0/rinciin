@@ -227,15 +227,15 @@ MD,
                 'slug' => 'produk-dan-rincian-hpp',
                 'section' => 'menu',
                 'title' => 'Tambah Menu & Rincian HPP',
-                'summary' => 'Menyusun kategori menu makanan/minuman, modal bahan baku dan kemasan per porsi, serta membaca peringatan Alarm Boncos terhadap Harga Offline.',
+                'summary' => 'Membuat kategori menu sendiri dari awal, menyusun bahan per porsi dan kemasan lengkap dengan takaran & satuan, serta membaca Alarm Boncos.',
                 'read_minutes' => 4,
                 'sort_order' => 4,
                 'body_markdown' => <<<'MD'
-## 1. Tambah Menu, Kategori & Harga Offline
-Isi Nama Menu, pilih Kategori (template Makanan dan Minuman, atau tambah kategori sendiri sesuai jenis menu usaha Anda), dan Harga Offline di warung. Menu yang sedang habis atau tidak dijual sementara bisa dinonaktifkan pakai toggle tanpa dihapus.
+## 1. Tambah Kategori Dulu, Lalu Tambah Menu
+Sebelum menyimpan menu baru, buat minimal 1 kategori menu usaha Anda terlebih dahulu. Setelah itu isi Nama Menu, pilih Kategori, dan masukkan Harga Offline di warung. Menu yang sedang habis atau tidak dijual sementara bisa dinonaktifkan pakai toggle tanpa dihapus.
 
-## 2. Pecah Modal Bahan Baku & Kemasan (Gratis 2x Simpan)
-Buka tombol **Detail** pada daftar menu lalu pilih **Atur HPP** untuk memecah modal menjadi dua bagian jelas: **1. Bahan Baku** dan **2. Kemasan & Bungkus**. Rincian HPP tidak memakai pilihan platform supaya modal warung tetap murni.
+## 2. Rincian Bahan per Porsi & Kemasan (Gratis 2x Simpan)
+Buka tombol **Detail** pada daftar menu lalu pilih **Atur Rincian HPP** untuk mengisi **1. Rincian Bahan per Porsi** dan **2. Kemasan & Bungkus** lengkap dengan nama item, takaran serta satuan, dan biaya per porsi (atau tempel langsung dari catatan HP). Rincian HPP tidak memakai pilihan platform supaya modal warung tetap murni.
 
 ## 3. Deteksi Alarm Boncos Otomatis
 Apabila total modal HPP lebih besar dari Harga Offline warung, menu langsung diberi tanda merah **Boncos** agar Anda bisa segera menyesuaikan harga atau takaran.
@@ -245,18 +245,18 @@ MD,
                 'slug' => 'penjualan-dan-refund',
                 'section' => 'menu',
                 'title' => 'Penjualan & Daftar Refund',
-                'summary' => 'Memisahkan catatan produk terjual bersih dari order direfund per nomor order beserta dampaknya ke laba harian.',
+                'summary' => 'Mencatat omzet terjual harian, menu direfund per nomor order, serta pendapatan omzet harian setelah potongan operasional.',
                 'read_minutes' => 4,
                 'sort_order' => 5,
                 'body_markdown' => <<<'MD'
-## 1. Catat Porsi Terjual Harian
-Klik tombol **+ Tambah** di Menu Penjualan, pilih produk dari daftar, lalu atur jumlah porsi terjual. Sistem mengunci nilai harga offline dan HPP pada saat dicatat sehingga perubahan resep di masa depan tidak merusak catatan hari ini.
+## 1. Catat Porsi & Omzet Terjual Harian
+Klik tombol **+ Tambah** atau isi formulir di Menu Penjualan, pilih menu dari daftar, lalu atur jumlah porsi terjual. Sistem mengunci nilai harga offline dan HPP pada saat dicatat sehingga perubahan resep di masa depan tidak merusak catatan hari ini.
 
-## 2. Kartu Terpisah Produk Direfund
-Pesanan yang dibatalkan atau direfund dicatat pada bagian **Produk Direfund** dengan mengisi Nama Produk, Nama Customer, Nomor Order, dan Nominal Refund manual.
+## 2. Catat Menu Direfund & Potongan Operasional
+Pesanan yang dibatalkan atau direfund dicatat melalui bagian **Menu Direfund** bersama transaksi harian dengan mengisi Nama Menu, Nama Customer, Nomor Order, dan Nominal Refund manual.
 
-## 3. Laba Bersih Usaha Anti Dobel Potong
-Pendapatan Bersih di Menu 3 menghitung Omzet Masuk dikurangi Modal HPP Terpakai, Total Refund, dan Biaya Operasional non-bahan dari Arus Kas.
+## 3. Pendapatan Omzet Harian Anti Dobel Potong
+Pendapatan Omzet Harian menghitung Omzet Masuk dikurangi Modal HPP Terpakai, Total Refund, dan Biaya Operasional non-bahan dari Arus Kas.
 MD,
             ],
             [
@@ -280,13 +280,13 @@ MD,
             [
                 'slug' => 'multi-profil-dan-pengaturan',
                 'section' => 'akun',
-                'title' => 'Multi-Profil & Pengaturan Header',
-                'summary' => 'Cara menambah cabang usaha, mengganti profil aktif dari header atas, dan memperbarui data pemilik.',
+                'title' => 'Multi-Profil & Pengaturan Setting',
+                'summary' => 'Cara menambah cabang usaha, membuka menu Setting di navigasi bawah atau avatar atas, dan memperbarui data pemilik.',
                 'read_minutes' => 3,
                 'sort_order' => 7,
                 'body_markdown' => <<<'MD'
-## 1. Membuka Profil dari Header Atas
-Menu Profil tidak diletakkan di menu navigasi bawah supaya 4 menu utama tetap ringkas. Ketuk ikon avatar bulat di pojok kanan atas untuk membuka Profil & Pengaturan.
+## 1. Membuka Setting Profil Usaha
+Anda bisa membuka halaman Setting profil dan cabang usaha langsung lewat tombol **Setting** di navigasi bawah maupun lewat ikon avatar profil di pojok kanan atas header.
 
 ## 2. Kelola Beberapa Usaha dalam Satu Nomor WA
 Klik **+ Tambah Profil Usaha** untuk membuat cabang kedua atau usaha baru. Satu langganan aktif berlaku untuk seluruh profil usaha di akun WhatsApp Anda.

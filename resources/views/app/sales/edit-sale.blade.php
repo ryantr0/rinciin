@@ -13,7 +13,7 @@
 
         <div class="bg-white rounded-3xl border border-[#FED7AA] p-5 sm:p-6 space-y-4">
             <div class="space-y-1">
-                <h2 class="font-bold text-lg text-[#18181B]">{{ $sale->product_name_snapshot }}</h2>
+                <h2 class="font-normal text-lg text-[#18181B]">{{ $sale->product_name_snapshot }}</h2>
                 <div class="text-xs text-[#71717A]">Harga Offline @rupiah($sale->unit_offline_price_idr) · Modal HPP @rupiah($sale->unit_hpp_idr) / porsi</div>
             </div>
 
@@ -26,7 +26,7 @@
                     <div class="flex items-center justify-between h-12 rounded-xl border border-[#E4E4E7] bg-white px-2.5">
                         <button type="button" @click="qty = Math.max(1, qty - 1)" class="w-9 h-9 rounded-lg bg-[#F4F4F5] font-medium text-base text-[#18181B] cursor-pointer">-</button>
                         <div class="flex items-center gap-1.5">
-                            <input type="number" name="qty" x-model.number="qty" min="1" required class="w-20 text-center font-semibold text-base tabular-nums outline-none">
+                            <input type="number" name="qty" x-model.number="qty" min="1" required class="w-20 text-center font-normal text-base tabular-nums outline-none">
                             <span class="text-xs text-[#71717A]">porsi</span>
                         </div>
                         <button type="button" @click="qty = qty + 1" class="w-9 h-9 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] font-medium text-base text-[#C2410C] cursor-pointer">+</button>
@@ -35,10 +35,10 @@
 
                 <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-3.5 flex items-center justify-between">
                     <span class="text-xs font-medium text-[#C2410C]">Estimasi Omzet Baru</span>
-                    <span class="text-base font-semibold tabular-nums text-[#EA580C]">Rp <span x-text="fmt(estimasiOmzet)"></span></span>
+                    <span class="text-base font-normal tabular-nums text-[#EA580C]">Rp <span x-text="fmt(estimasiOmzet)"></span></span>
                 </div>
 
-                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
                     Simpan Perubahan
                 </button>
             </form>

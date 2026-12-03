@@ -10,7 +10,7 @@
                 @csrf
                 @method('PATCH')
                 <button type="submit"
-                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition {{ $product->is_active ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5]' : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#52525B] hover:border-[#EA580C]' }}">
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-normal cursor-pointer transition {{ $product->is_active ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5]' : 'bg-[#F4F4F5] border-[#E4E4E7] text-[#52525B] hover:border-[#EA580C]' }}">
                     <span class="w-2 h-2 rounded-full {{ $product->is_active ? 'bg-[#EA580C]' : 'bg-[#A1A1AA]' }}"></span>
                     <span>{{ $product->is_active ? 'Menu Aktif (Klik untuk Nonaktifkan)' : 'Menu Nonaktif (Klik untuk Aktifkan)' }}</span>
                 </button>
@@ -28,14 +28,14 @@
                         </span>
                     @endif
                     <div class="min-w-0 space-y-1.5">
-                        <h2 class="font-bold text-lg sm:text-xl text-[#18181B]">{{ $product->name }}</h2>
+                        <h2 class="font-normal text-lg sm:text-xl text-[#18181B]">{{ $product->name }}</h2>
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F4F4F5] text-[#52525B]">{{ $product->category }}</span>
                             <span class="text-xs px-2.5 py-0.5 rounded-full {{ $product->is_active ? 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]' : 'bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]' }}">
                                 {{ $product->is_active ? 'Aktif' : 'Nonaktif' }}
                             </span>
                             @if ($product->is_boncos)
-                                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] font-semibold">Boncos</span>
+                                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] font-normal">Boncos</span>
                             @elseif ($product->cached_hpp_idr > 0)
                                 <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Aman</span>
                             @endif
@@ -47,28 +47,28 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] p-4">
                     <div class="text-xs text-[#71717A]">Harga Offline</div>
-                    <div class="text-base sm:text-lg font-semibold tabular-nums text-[#18181B] mt-1">@rupiah($product->offline_price_idr)</div>
+                    <div class="text-base sm:text-lg font-normal tabular-nums text-[#18181B] mt-1">@rupiah($product->offline_price_idr)</div>
                 </div>
                 <div class="rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] p-4">
                     <div class="text-xs text-[#71717A]">Modal HPP</div>
-                    <div class="text-base sm:text-lg font-semibold tabular-nums text-[#18181B] mt-1">@rupiah($product->cached_hpp_idr)</div>
+                    <div class="text-base sm:text-lg font-normal tabular-nums text-[#18181B] mt-1">@rupiah($product->cached_hpp_idr)</div>
                 </div>
                 <div class="rounded-2xl p-4 border {{ $offlineProfit < 0 ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-[#FFF7ED] border-[#FED7AA]' }}">
                     <div class="text-xs {{ $offlineProfit < 0 ? 'text-[#DC2626]' : 'text-[#C2410C]' }}">
                         {{ $offlineProfit < 0 ? 'Alarm Boncos Offline' : 'Laba Offline' }}
                     </div>
-                    <div class="text-base sm:text-lg font-semibold tabular-nums mt-1 {{ $offlineProfit < 0 ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
+                    <div class="text-base sm:text-lg font-normal tabular-nums mt-1 {{ $offlineProfit < 0 ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
                         {{ $offlineProfit < 0 ? '-Rp '.number_format(abs($offlineProfit), 0, ',', '.') : '+Rp '.number_format($offlineProfit, 0, ',', '.') }}
                     </div>
                 </div>
             </div>
 
-            {{-- Rincian HPP (Bahan Baku & Kemasan) --}}
+            {{-- Rincian HPP (Bahan per Porsi & Kemasan) --}}
             <div class="rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-sm font-bold text-[#18181B]">Rincian HPP (Bahan Baku &amp; Kemasan)</h3>
+                    <h3 class="text-sm font-normal text-[#18181B]">Rincian HPP (Bahan per Porsi &amp; Kemasan)</h3>
                     <a href="{{ route('app.products.hpp.edit', $product) }}"
-                       class="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center transition">
+                       class="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal inline-flex items-center transition">
                         Atur Rincian HPP -&gt;
                     </a>
                 </div>
@@ -80,8 +80,11 @@
                                 <div class="flex items-center gap-2 min-w-0">
                                     <span class="px-2 py-0.5 rounded bg-[#F4F4F5] text-[#52525B] text-[11px] shrink-0">Bahan</span>
                                     <span class="text-[#18181B] truncate">{{ $hpp->item_name }}</span>
+                                    @if ($hpp->unitSummary())
+                                        <span class="text-xs text-[#71717A] shrink-0">{{ $hpp->unitSummary() }}</span>
+                                    @endif
                                 </div>
-                                <span class="font-medium tabular-nums text-[#18181B] shrink-0">@rupiah($hpp->cost_idr)</span>
+                                <span class="font-normal tabular-nums text-[#18181B] shrink-0">@rupiah($hpp->cost_idr)</span>
                             </div>
                         @endforeach
                         @foreach ($kemasanItems as $hpp)
@@ -89,24 +92,27 @@
                                 <div class="flex items-center gap-2 min-w-0">
                                     <span class="px-2 py-0.5 rounded bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] text-[11px] shrink-0">Kemasan</span>
                                     <span class="text-[#18181B] truncate">{{ $hpp->item_name }}</span>
+                                    @if ($hpp->unitSummary())
+                                        <span class="text-xs text-[#71717A] shrink-0">{{ $hpp->unitSummary() }}</span>
+                                    @endif
                                 </div>
-                                <span class="font-medium tabular-nums text-[#18181B] shrink-0">@rupiah($hpp->cost_idr)</span>
+                                <span class="font-normal tabular-nums text-[#18181B] shrink-0">@rupiah($hpp->cost_idr)</span>
                             </div>
                         @endforeach
                     </div>
                 @else
-                    <p class="text-xs text-[#71717A]">Belum ada rincian bahan baku &amp; kemasan. Klik <strong>Atur Rincian HPP</strong> untuk mengisi modal per porsi.</p>
+                    <p class="text-xs text-[#71717A]">Belum ada rincian bahan per porsi &amp; kemasan. Klik <span class="text-[#18181B]">Atur Rincian HPP</span> untuk mengisi modal per porsi.</p>
                 @endif
             </div>
 
             {{-- Aksi Ubah & Hapus --}}
             <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E4E4E7]">
                 <a href="{{ route('app.products.delete', $product) }}"
-                   class="h-11 px-5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-sm font-semibold text-[#DC2626] inline-flex items-center justify-center transition">
+                   class="h-11 px-5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-sm font-normal text-[#DC2626] inline-flex items-center justify-center transition">
                     Hapus Menu
                 </a>
                 <a href="{{ route('app.products.edit', $product) }}"
-                   class="h-11 px-6 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold inline-flex items-center justify-center transition">
+                   class="h-11 px-6 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal inline-flex items-center justify-center transition">
                     Ubah Data Menu
                 </a>
             </div>

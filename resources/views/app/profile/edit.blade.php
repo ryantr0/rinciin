@@ -4,8 +4,8 @@
         <div class="lg:col-span-7 bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-6">
             <div class="space-y-3">
                 <div class="flex items-center justify-between gap-2">
-                    <h2 class="font-extrabold text-base text-[#18181B]">Kelola & Tambah Profil Usaha</h2>
-                    <a href="{{ route('app.profile.businesses.create') }}" class="inline-flex items-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold">
+                    <h2 class="font-normal text-base text-[#18181B]">Kelola & Tambah Profil Usaha</h2>
+                    <a href="{{ route('app.profile.businesses.create') }}" class="inline-flex items-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal">
                         + Tambah Profil Usaha
                     </a>
                 </div>
@@ -14,8 +14,8 @@
                     @foreach ($profiles as $prof)
                         <div class="rounded-2xl border p-3.5 flex flex-col justify-between gap-2 {{ $prof->id === $activeProfile->id ? 'border-2 border-[#EA580C] bg-[#FFF7ED]' : 'border-[#E4E4E7] bg-[#FAFAFA]' }}">
                             <div>
-                                <div class="font-bold text-sm text-[#18181B]">{{ $prof->business_name_optional }}</div>
-                                <div class="text-xs font-semibold {{ $prof->id === $activeProfile->id ? 'text-[#C2410C]' : 'text-[#71717A]' }}">
+                                <div class="font-normal text-sm text-[#18181B]">{{ $prof->business_name_optional }}</div>
+                                <div class="text-xs font-normal {{ $prof->id === $activeProfile->id ? 'text-[#C2410C]' : 'text-[#71717A]' }}">
                                     {{ $prof->id === $activeProfile->id ? 'Sedang Aktif' : 'Cabang / Profil' }}
                                 </div>
                             </div>
@@ -23,12 +23,12 @@
                                 @if ($prof->id !== $activeProfile->id)
                                     <form method="POST" action="{{ route('app.profile.businesses.switch', $prof) }}">
                                         @csrf
-                                        <button type="submit" class="text-xs font-bold text-[#EA580C] hover:underline cursor-pointer">Pilih Usaha Ini</button>
+                                        <button type="submit" class="text-xs font-normal text-[#EA580C] hover:underline cursor-pointer">Pilih Usaha Ini</button>
                                     </form>
                                 @endif
-                                <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-semibold text-[#18181B] hover:underline">Ubah Nama</a>
+                                <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-normal text-[#18181B] hover:underline">Ubah Nama</a>
                                 @if ($profiles->count() > 1)
-                                    <a href="{{ route('app.profile.businesses.delete', $prof) }}" class="text-xs font-semibold text-[#DC2626] hover:underline">Hapus</a>
+                                    <a href="{{ route('app.profile.businesses.delete', $prof) }}" class="text-xs font-normal text-[#DC2626] hover:underline">Hapus</a>
                                 @endif
                             </div>
                         </div>
@@ -75,7 +75,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#18181B] mb-1.5">Nama Bisnis (Opsional)</label>
+                        <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nama Bisnis (Opsional)</label>
                         <input type="text" name="business_name_optional" required value="{{ old('business_name_optional', $activeProfile->business_name_optional) }}"
                                class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] text-sm font-normal outline-none">
                     </div>
@@ -102,8 +102,8 @@
         <div class="lg:col-span-5 space-y-5">
             <div class="bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
                 <div class="flex items-center justify-between">
-                    <h3 class="font-extrabold text-base text-[#18181B]">Produk Bisnis Lainnya</h3>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Ekosistem Kami</span>
+                    <h3 class="font-normal text-base text-[#18181B]">Produk Bisnis Lainnya</h3>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Ekosistem Kami</span>
                 </div>
                 <p class="text-xs text-[#71717A]">Lengkapi operasional usaha Anda dengan produk lain yang saling melengkapi:</p>
 
@@ -131,11 +131,11 @@
             </div>
 
             <div class="bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-base text-[#18181B]">Status Langganan & Keluar Akun</h3>
+                <h3 class="font-normal text-base text-[#18181B]">Status Langganan & Keluar Akun</h3>
 
                 <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex items-center justify-between gap-3">
                     <div>
-                        <div class="font-bold text-sm text-[#18181B]">
+                        <div class="font-normal text-sm text-[#18181B]">
                             {{ $user->isProActive() ? 'Rinciin Unlimited (Rp 12.000/bulan)' : 'Paket Uji Coba Gratis (2x Hitung)' }}
                         </div>
                         <div class="text-xs text-[#C2410C]">
@@ -143,14 +143,14 @@
                         </div>
                     </div>
                     <a href="{{ $user->isProActive() ? route('app.billing.history') : route('app.billing.paywall') }}"
-                       class="px-3 py-1.5 rounded-xl bg-[#EA580C] text-white text-xs font-bold shrink-0">
+                       class="px-3 py-1.5 rounded-xl bg-[#EA580C] text-white text-xs font-normal shrink-0">
                         {{ $user->isProActive() ? 'Riwayat' : 'Upgrade' }}
                     </a>
                 </div>
 
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="w-full h-12 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-bold text-sm cursor-pointer">
+                    <button type="submit" class="w-full h-12 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-sm cursor-pointer">
                         Keluar dari Akun (Logout)
                     </button>
                 </form>

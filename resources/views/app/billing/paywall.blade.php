@@ -18,18 +18,18 @@
         </div>
 
         <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-5 space-y-3">
-            <div class="text-sm font-bold text-[#18181B]">Yang Anda Dapatkan:</div>
+            <div class="text-sm font-normal text-[#18181B]">Yang Anda Dapatkan:</div>
             <ul class="space-y-2.5 text-sm text-[#52525B]">
                 <li class="flex items-center gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center text-xs font-bold">✓</span>
+                    <span class="w-5 h-5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center text-xs font-normal">✓</span>
                     <span>Hitung Cepat 4 Platform & Campaign unlimited</span>
                 </li>
                 <li class="flex items-center gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center text-xs font-bold">✓</span>
+                    <span class="w-5 h-5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center text-xs font-normal">✓</span>
                     <span>Rincian HPP bahan & kemasan lengkap per produk</span>
                 </li>
                 <li class="flex items-center gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center text-xs font-bold">✓</span>
+                    <span class="w-5 h-5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center text-xs font-normal">✓</span>
                     <span>Catat penjualan harian, refund & arus kas per satuan</span>
                 </li>
             </ul>
@@ -37,10 +37,10 @@
 
         <form method="POST" action="{{ route('app.billing.qris.create') }}" class="space-y-3">
             @csrf
-            <button type="submit" class="w-full h-13 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-base transition cursor-pointer">
+            <button type="submit" class="w-full h-13 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-base transition cursor-pointer">
                 Bayar @rupiah($priceIdr) via QRIS
             </button>
-            <a href="{{ route('app.products.index') }}" class="w-full h-12 rounded-2xl border border-[#E4E4E7] flex items-center justify-center text-sm font-semibold text-[#52525B] hover:border-[#EA580C]">
+            <a href="{{ route('app.products.index') }}" class="w-full h-12 rounded-2xl border border-[#E4E4E7] flex items-center justify-center text-sm font-normal text-[#52525B] hover:border-[#EA580C]">
                 Nanti Dulu
             </a>
         </form>

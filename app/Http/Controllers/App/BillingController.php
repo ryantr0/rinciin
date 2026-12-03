@@ -35,14 +35,24 @@ class BillingController extends Controller
 
     public function createQris(Request $request, SubscriptionBillingService $billing): RedirectResponse
     {
-        $subscription = $billing->createQrisInvoice($request->user());
+        try {
+            $subscription = $billing->createQrisInvoice($request->user());
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('app.billing.paywall')
+                ->with('error', 'Tagihan pembayaran belum berhasil dibuat: '.$e->getMessage());
+        }
 
         return redirect()->route('app.billing.qris.show', $subscription);
     }
 
-    public function showQris(Request $request, Subscription $subscription): View|RedirectResponse
+    public function showQris(Request $request, Subscription $subscription, SubscriptionBillingService $billing): View|RedirectResponse
     {
         abort_if($subscription->user_id !== $request->user()->id, 403);
+
+        if ($subscription->status === SubscriptionStatus::Pending && $subscription->gateway_provider === 'mayar') {
+            $subscription = $billing->checkGatewayAndSync($subscription);
+        }
 
         if ($subscription->status === SubscriptionStatus::Paid) {
             return redirect()->route('app.billing.success', $subscription);

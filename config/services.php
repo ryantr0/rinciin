@@ -44,6 +44,12 @@ return [
             'secret_key' => env('XENDIT_SECRET_KEY'),
             'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
         ],
+        'mayar' => [
+            'api_key' => env('MAYAR_API_KEY'),
+            'webhook_token' => env('MAYAR_WEBHOOK_TOKEN'),
+            'user_id' => env('MAYAR_USER_ID'),
+            'base_url' => rtrim((string) env('MAYAR_API_URL', 'https://api.mayar.id/hl/v1'), '/'),
+        ],
     ],
 
     'rinciin' => [

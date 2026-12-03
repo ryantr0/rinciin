@@ -15,7 +15,7 @@
                value="{{ $date->toDateString() }}"
                max="{{ today()->toDateString() }}"
                onchange="this.form.submit()"
-               class="px-2 py-1 text-xs sm:text-sm font-bold text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] rounded-xl cursor-pointer outline-none">
+               class="px-2 py-1 text-xs sm:text-sm font-normal text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] rounded-xl cursor-pointer outline-none">
     </form>
     @if (!$isToday)
         <a href="{{ route($routeName, ['date' => $nextDate]) }}"

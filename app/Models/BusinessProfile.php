@@ -40,7 +40,7 @@ class BusinessProfile extends Model
     }
 
     /**
-     * Daftar kategori menu: template bawaan (Makanan, Minuman) ditambah kategori custom usaha.
+     * Daftar kategori menu milik usaha (tanpa template Makanan/Minuman; wajib tambah kategori dulu).
      *
      * @return list<string>
      */
@@ -49,8 +49,8 @@ class BusinessProfile extends Model
         $custom = $this->menuCategories()->orderBy('id')->pluck('name')->all();
         $fromProducts = $this->products()->whereNotNull('category')->distinct()->pluck('category')->all();
 
-        $merged = ['Makanan', 'Minuman'];
-        $seen = ['makanan' => true, 'minuman' => true];
+        $merged = [];
+        $seen = [];
 
         foreach (array_merge($custom, $fromProducts) as $cat) {
             $clean = trim((string) $cat);

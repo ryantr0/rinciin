@@ -46,7 +46,7 @@
 
             <a href="{{ auth()->check() ? route('app.calculator.index') : route('login') }}"
                class="inline-flex items-center justify-center h-10 px-4 sm:px-5 rounded-full bg-white text-[#C2410C] font-medium text-xs sm:text-sm shadow-sm hover:bg-[#FFF7ED] transition whitespace-nowrap shrink-0">
-                {{ auth()->check() ? 'Buka Aplikasi' : 'Masuk via WhatsApp' }}
+                {{ auth()->check() ? 'Buka Aplikasi' : 'Login' }}
             </a>
         </header>
 
@@ -191,10 +191,10 @@
 
                                         <div class="relative z-10 -mt-12 bg-white/95 backdrop-blur rounded-xl border border-[#FED7AA] p-3 text-center space-y-2 shadow-sm">
                                             <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] text-[10px] font-medium">HASIL DI-BLUR</span>
-                                            <div class="text-xs font-medium text-[#18181B]">Masuk WhatsApp untuk lihat hasil penuh</div>
+                                            <div class="text-xs font-medium text-[#18181B]">Login untuk lihat hasil penuh</div>
                                             <a :href="loginUrl"
                                                class="w-full h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-medium flex items-center justify-center transition">
-                                                Masuk via WhatsApp
+                                                Login
                                             </a>
                                             <div class="text-[10px] text-[#71717A]">Tanpa daftar · Hasil otomatis terbuka</div>
                                         </div>
@@ -211,7 +211,7 @@
                         Cek harga jual ShopeeFood, GrabFood, GoFood, dan Maxim. Hitung modal HPP, penjualan harian, sampai arus kas warung dalam satu aplikasi.
                     </p>
                     <a href="{{ route('login') }}" class="inline-flex items-center justify-center px-6 h-11 rounded-full bg-white text-[#C2410C] font-medium text-sm shadow-sm hover:bg-[#FFF7ED] transition">
-                        Masuk Pakai WhatsApp
+                        Login
                     </a>
                     <div class="text-xs text-white/80">Tanpa form daftar · Data usaha dilengkapi di Profil</div>
                     <div class="pt-5 text-xs text-white/90 space-y-1 border-t border-white/20">
@@ -352,7 +352,7 @@
 
                 <div class="flex flex-wrap items-center gap-3">
                     <a href="{{ route('login') }}" class="inline-flex items-center justify-center h-11 px-6 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-medium transition">
-                        Masuk via WhatsApp
+                        Login
                     </a>
                     <span class="text-xs text-[#71717A]">Tanpa form daftar manual</span>
                 </div>
@@ -436,7 +436,7 @@
                     <p class="text-sm text-[#52525B]">Langsung masuk cukup pakai nomor WhatsApp Anda. Nama dan profil usaha dilengkapi belakangan di Profil Setting.</p>
                 </div>
                 <a href="{{ route('login') }}" class="shrink-0 h-11 px-7 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm inline-flex items-center justify-center transition">
-                    Masuk Pakai WhatsApp
+                    Login
                 </a>
             </div>
         </div>

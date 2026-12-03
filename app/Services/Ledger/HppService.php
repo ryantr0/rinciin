@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\DB;
 class HppService
 {
     /**
-     * Sinkronisasi seluruh item bahan baku dan kemasan milik produk, lalu hitung ulang cached_hpp_idr & is_boncos.
+     * Sinkronisasi seluruh item bahan per porsi dan kemasan milik menu, lalu hitung ulang cached_hpp_idr & is_boncos.
      *
-     * @param  array<int, array{group_type: string, item_name: string, cost_idr: int}>  $items
+     * @param  array<int, array{group_type: string, item_name: string, qty_amount?: float|int|string|null, unit_name?: string|null, cost_idr: int}>  $items
      */
     public function syncItems(Product $product, array $items): Product
     {
@@ -31,10 +31,20 @@ class HppService
                     continue;
                 }
 
+                $rawQty = $item['qty_amount'] ?? null;
+                $qty = ($rawQty !== null && $rawQty !== '' && (float) $rawQty > 0)
+                    ? round((float) $rawQty, 2)
+                    : null;
+
+                $unit = trim((string) ($item['unit_name'] ?? ''));
+                $unitValue = $unit !== '' ? mb_substr($unit, 0, 40) : null;
+
                 ProductHppItem::query()->create([
                     'product_id' => $product->id,
                     'group_type' => $group->value,
                     'item_name' => $name,
+                    'qty_amount' => $qty,
+                    'unit_name' => $unitValue,
                     'cost_idr' => $cost,
                     'sort_order' => $order++,
                 ]);

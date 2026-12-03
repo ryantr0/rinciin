@@ -18,7 +18,7 @@
          }">
 
         <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
-            <h2 class="font-bold text-lg text-[#18181B]">Ubah Catatan Arus Kas</h2>
+            <h2 class="font-normal text-lg text-[#18181B]">Ubah Catatan Arus Kas</h2>
 
             <form method="POST" action="{{ route('app.cashflow.update', $entry) }}" class="space-y-4">
                 @csrf
@@ -29,33 +29,33 @@
                 <input type="hidden" name="unit_name" :value="effectiveUnitName">
 
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1.5">Jenis Transaksi</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1.5">Jenis Transaksi</label>
                     <div class="grid grid-cols-2 gap-2.5">
                         <button type="button" @click="entryType = 'masuk'"
                                 :class="entryType === 'masuk' ? 'bg-[#F0FDF4] border-2 border-[#16A34A] text-[#15803D]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
-                                class="h-11 rounded-full font-bold text-sm transition cursor-pointer">
+                                class="h-11 rounded-full font-normal text-sm transition cursor-pointer">
                             (+) Uang Masuk
                         </button>
                         <button type="button" @click="entryType = 'keluar'"
                                 :class="entryType === 'keluar' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
-                                class="h-11 rounded-full font-bold text-sm transition cursor-pointer">
+                                class="h-11 rounded-full font-normal text-sm transition cursor-pointer">
                             (-) Uang Keluar
                         </button>
                     </div>
                 </div>
 
                 <div x-show="entryType === 'keluar'" x-collapse>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1.5">Keperluan Uang Keluar</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1.5">Keperluan Uang Keluar</label>
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" @click="expenseCategory = 'operational'"
                                 :class="expenseCategory === 'operational' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
-                                class="px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer">
+                                class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                             Operasional / Gas / Lainnya
                             <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas &amp; Laba</span>
                         </button>
                         <button type="button" @click="expenseCategory = 'cogs_purchase'"
                                 :class="expenseCategory === 'cogs_purchase' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
-                                class="px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer">
+                                class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                             Belanja Bahan Baku / Stok
                             <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas Riil saja</span>
                         </button>
@@ -63,7 +63,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1.5">Platform / Sumber</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1.5">Platform / Sumber</label>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         @foreach ($platformOptions as $opt)
                             <button type="button"
@@ -71,26 +71,26 @@
                                     :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
                                     class="h-11 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
                                 <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-5 h-5 object-contain shrink-0">
-                                <span class="text-xs font-bold truncate">{{ $opt['name'] }}</span>
+                                <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                             </button>
                         @endforeach
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1.5">Keterangan / Nama Item</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1.5">Keterangan / Nama Item</label>
                     <input type="text" name="description" required value="{{ old('description', $entry->description) }}"
                            class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#EA580C] outline-none">
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-bold text-[#18181B] mb-1.5">Kuantitas / Qty</label>
+                        <label class="block text-xs font-normal text-[#18181B] mb-1.5">Kuantitas / Qty</label>
                         <input type="number" name="qty" step="0.01" min="0.01" required value="{{ old('qty', $entry->qty) }}"
                                class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-medium tabular-nums focus:border-[#EA580C] outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-[#18181B] mb-1.5">Jenis Satuan</label>
+                        <label class="block text-xs font-normal text-[#18181B] mb-1.5">Jenis Satuan</label>
                         <select x-model="unitChoice" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal outline-none focus:border-[#EA580C]">
                             @foreach ($units as $unit)
                                 <option value="{{ $unit->name }}">{{ $unit->name }}</option>
@@ -107,11 +107,11 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1.5">Nominal (Rp)</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nominal (Rp)</label>
                     <x-rupiah-input name="amount_idr" :value="old('amount_idr', $entry->amount_idr)" placeholder="150.000" required />
                 </div>
 
-                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
                     Simpan Perubahan Arus Kas
                 </button>
             </form>

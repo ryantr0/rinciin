@@ -33,5 +33,8 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="QRIS_GATEWAY" value="manual_static"/>
+        <env name="MAYAR_API_KEY" value=""/>
+        <env name="MAYAR_WEBHOOK_TOKEN" value=""/>
     </php>
 </phpunit>

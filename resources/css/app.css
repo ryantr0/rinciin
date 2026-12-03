@@ -47,17 +47,31 @@
     line-height: 1.45;
   }
 
-  [data-rinciin-app] .font-semibold,
-  [data-rinciin-app] .font-bold,
-  [data-rinciin-app] .font-extrabold {
-    font-weight: 500;
-  }
-
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
     margin: 0;
   }
+}
+
+[data-rinciin-app] {
+  --font-weight-medium: 400;
+  --font-weight-semibold: 400;
+  --font-weight-bold: 400;
+  --font-weight-extrabold: 400;
+}
+
+[data-rinciin-app] .font-medium,
+[data-rinciin-app] .font-semibold,
+[data-rinciin-app] .font-bold,
+[data-rinciin-app] .font-extrabold,
+[data-rinciin-app] strong,
+[data-rinciin-app] b,
+[data-rinciin-app] h1,
+[data-rinciin-app] h2,
+[data-rinciin-app] h3,
+[data-rinciin-app] h4 {
+  font-weight: 400 !important;
 }
 
 .tabular-nums {

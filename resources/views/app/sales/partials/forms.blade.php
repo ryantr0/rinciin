@@ -83,40 +83,40 @@
     <div class="bg-white rounded-3xl border border-[#FECACA] p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
-                <span class="w-7 h-7 rounded-full bg-[#DC2626] text-white text-xs font-extrabold flex items-center justify-center">2</span>
-                <h3 class="font-extrabold text-base text-[#18181B]">Menu Direfund</h3>
+                <span class="w-7 h-7 rounded-full bg-[#DC2626] text-white text-xs font-normal flex items-center justify-center">2</span>
+                <h3 class="font-normal text-base text-[#18181B]">Menu Direfund</h3>
             </div>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">Input Manual</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">Input Manual</span>
         </div>
 
         <form method="POST" action="{{ route('app.refunds.store') }}" class="space-y-3.5">
             @csrf
             <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
             <div>
-                <label class="block text-xs font-bold text-[#18181B] mb-1">Nama Menu (beserta porsi)</label>
+                <label class="block text-xs font-normal text-[#18181B] mb-1">Nama Menu (beserta porsi)</label>
                 <input type="text" name="item_note" required value="{{ old('item_note') }}" placeholder="Contoh: Ayam Geprek Sambal Matah (1 porsi)"
-                       class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm font-semibold focus:border-[#DC2626] outline-none">
+                       class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1">Nama Customer</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1">Nama Customer</label>
                     <input type="text" name="customer_name" required value="{{ old('customer_name') }}" placeholder="Budi Santoso"
-                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-semibold focus:border-[#DC2626] outline-none">
+                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-[#18181B] mb-1">Nomor Order</label>
+                    <label class="block text-xs font-normal text-[#18181B] mb-1">Nomor Order</label>
                     <input type="text" name="order_number" required value="{{ old('order_number') }}" placeholder="#ORD-241202-08"
-                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-semibold focus:border-[#DC2626] outline-none">
+                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-[#18181B] mb-1">Nominal Refund (Input Harga Manual)</label>
+                <label class="block text-xs font-normal text-[#18181B] mb-1">Nominal Refund (Input Harga Manual)</label>
                 <x-rupiah-input name="manual_refund_idr" :value="old('manual_refund_idr', 0)" placeholder="20.000" accent="red" required />
             </div>
 
-            <button type="submit" class="w-full h-12 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-bold text-sm transition cursor-pointer">
+            <button type="submit" class="w-full h-12 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-sm transition cursor-pointer">
                 + Simpan Produk Direfund
             </button>
         </form>
