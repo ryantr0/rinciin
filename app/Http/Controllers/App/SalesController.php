@@ -26,7 +26,7 @@ class SalesController extends Controller
         return view('app.sales.index', [
             'date' => $date,
             'summary' => $ledger->summaryForDate($profile, $date),
-            'products' => $profile->products()->orderBy('name')->get(),
+            'products' => $profile->products()->active()->orderBy('name')->get(),
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
         ]);
@@ -42,7 +42,7 @@ class SalesController extends Controller
         return view('app.sales.create', [
             'date' => $date,
             'summary' => $ledger->summaryForDate($profile, $date),
-            'products' => $profile->products()->orderBy('name')->get(),
+            'products' => $profile->products()->active()->orderBy('name')->get(),
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
         ]);
@@ -66,7 +66,7 @@ class SalesController extends Controller
             'product_id' => ['required', 'integer'],
             'qty' => ['required', 'integer', 'min:1', 'max:100000'],
         ], [
-            'product_id.required' => 'Pilih produk yang terjual.',
+            'product_id.required' => 'Pilih menu yang terjual.',
             'qty.min' => 'Jumlah porsi minimal 1.',
         ]);
 
@@ -76,7 +76,11 @@ class SalesController extends Controller
             ->find($validated['product_id']);
 
         if (! $product) {
-            return back()->with('error', 'Produk tidak ditemukan di usaha aktif.');
+            return back()->with('error', 'Menu tidak ditemukan di usaha aktif.');
+        }
+
+        if (! $product->is_active) {
+            return back()->with('error', 'Menu sedang nonaktif. Aktifkan lagi di Tambah Menu jika ingin mencatat penjualan.');
         }
 
         $qty = (int) $validated['qty'];

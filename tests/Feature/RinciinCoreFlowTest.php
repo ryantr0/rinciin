@@ -440,4 +440,79 @@ class RinciinCoreFlowTest extends TestCase
             ->assertOk()
             ->assertSee($product->photoUrl(), false);
     }
+
+    public function test_custom_menu_category_toggle_active_and_split_calculator(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6281313131313',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(15),
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Kedai Menu Baru',
+            'is_default' => true,
+        ]);
+
+        // Default kategori hanya Makanan dan Minuman (tanpa template Camilan)
+        $this->actingAs($user)->get('/app/produk')
+            ->assertOk()
+            ->assertSee('Tambah Menu')
+            ->assertDontSee('Camilan');
+
+        // Tambah kategori custom -> langsung tersimpan dan muncul di sebelah Minuman
+        $this->actingAs($user)->postJson('/app/produk/kategori', ['name' => 'Dessert'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'category' => 'Dessert',
+                'categories' => ['Makanan', 'Minuman', 'Dessert'],
+            ]);
+
+        // Simpan menu memakai kategori custom
+        $this->actingAs($user)->post('/app/produk', [
+            'name' => 'Pudding Mangga',
+            'category' => 'Dessert',
+            'offline_price_idr' => 15000,
+        ])->assertRedirect('/app/produk');
+
+        $menu = Product::query()->where('business_profile_id', $profile->id)->firstOrFail();
+        $this->assertSame('Dessert', $menu->category);
+        $this->assertTrue($menu->is_active);
+
+        // Hitung Cepat memisahkan kolom Pilih Menu dan Harga Menu
+        $this->actingAs($user)->get('/app/hitung-cepat')
+            ->assertOk()
+            ->assertSee('Pilih Menu')
+            ->assertSee('Harga Menu')
+            ->assertSee('Pudding Mangga')
+            ->assertDontSee('Pudding Mangga (Offline Rp');
+
+        // Toggle Off menonaktifkan menu tanpa menghapusnya
+        $this->actingAs($user)->patchJson("/app/produk/{$menu->id}/toggle")
+            ->assertOk()
+            ->assertJson(['ok' => true, 'is_active' => false]);
+
+        $this->assertFalse($menu->fresh()->is_active);
+        $this->assertDatabaseHas('products', ['id' => $menu->id, 'deleted_at' => null]);
+
+        // Menu nonaktif disembunyikan dari dropdown Hitung Cepat dan ditolak jika di-submit langsung
+        $this->actingAs($user)->get('/app/hitung-cepat')
+            ->assertOk()
+            ->assertSee('Belum ada menu aktif tersimpan');
+
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $menu->id,
+            'platform_code' => 'shopeefood',
+        ])->assertSessionHas('error');
+
+        // Toggle On mengaktifkan menu kembali
+        $this->actingAs($user)->patchJson("/app/produk/{$menu->id}/toggle")
+            ->assertOk()
+            ->assertJson(['ok' => true, 'is_active' => true]);
+
+        $this->actingAs($user)->get('/app/hitung-cepat')
+            ->assertOk()
+            ->assertSee('Pudding Mangga');
+    }
 }

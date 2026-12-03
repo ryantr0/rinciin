@@ -34,6 +34,39 @@ class BusinessProfile extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function menuCategories(): HasMany
+    {
+        return $this->hasMany(MenuCategory::class);
+    }
+
+    /**
+     * Daftar kategori menu: template bawaan (Makanan, Minuman) ditambah kategori custom usaha.
+     *
+     * @return list<string>
+     */
+    public function availableCategories(): array
+    {
+        $custom = $this->menuCategories()->orderBy('id')->pluck('name')->all();
+        $fromProducts = $this->products()->whereNotNull('category')->distinct()->pluck('category')->all();
+
+        $merged = ['Makanan', 'Minuman'];
+        $seen = ['makanan' => true, 'minuman' => true];
+
+        foreach (array_merge($custom, $fromProducts) as $cat) {
+            $clean = trim((string) $cat);
+            if ($clean === '') {
+                continue;
+            }
+            $lower = mb_strtolower($clean);
+            if (! isset($seen[$lower])) {
+                $seen[$lower] = true;
+                $merged[] = $clean;
+            }
+        }
+
+        return $merged;
+    }
+
     public function priceCalculations(): HasMany
     {
         return $this->hasMany(PriceCalculation::class);

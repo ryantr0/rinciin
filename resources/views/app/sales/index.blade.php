@@ -156,7 +156,7 @@
                     <form method="POST" :action="`/app/penjualan/refund/${editingRefund.id}`" class="space-y-3">
                         @csrf @method('PUT')
                         <div>
-                            <label class="block text-xs font-bold mb-1">Nama Produk</label>
+                            <label class="block text-xs font-bold mb-1">Nama Menu</label>
                             <input type="text" name="item_note" x-model="editingRefund.item_note" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-semibold">
                         </div>
                         <div class="grid grid-cols-2 gap-3">

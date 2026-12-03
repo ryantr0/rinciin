@@ -1,8 +1,20 @@
-<x-layouts.app title="Hitung Cepat Harga Jual" activeMenu="calculator" headerTitle="Hitung Cepat Harga Jual" :headerBadge="$latestCalculation ? 'Produk: '.$latestCalculation->product_name_snapshot : null">
+@php
+    $initialSelectedProduct = old('product_id');
+    if (! $initialSelectedProduct && $latestCalculation && $products->contains('id', $latestCalculation->product_id)) {
+        $initialSelectedProduct = $latestCalculation->product_id;
+    }
+@endphp
+<x-layouts.app title="Hitung Cepat Harga Jual" activeMenu="calculator" headerTitle="Hitung Cepat Harga Jual" :headerBadge="$latestCalculation ? 'Menu: '.$latestCalculation->product_name_snapshot : null">
     <div x-data="{
-            selectedProduct: '{{ old('product_id', $latestCalculation?->product_id ?? $products->first()?->id) }}',
+            selectedProduct: '{{ $initialSelectedProduct ?? '' }}',
             selectedPlatform: '{{ old('platform_code', $latestCalculation?->platform?->code ?? $platforms->first()?->code) }}',
-            showFormOnMobile: {{ $latestCalculation ? 'false' : 'true' }}
+            productPrices: @js($products->pluck('offline_price_idr', 'id')),
+            showFormOnMobile: {{ $latestCalculation ? 'false' : 'true' }},
+            get selectedOfflinePrice() {
+                if (!this.selectedProduct || !(this.selectedProduct in this.productPrices)) return '';
+                const raw = this.productPrices[this.selectedProduct] ?? 0;
+                return 'Rp ' + Number(raw).toLocaleString('id-ID');
+            }
          }"
          class="space-y-5">
 
@@ -10,7 +22,7 @@
         @if ($latestCalculation)
             <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white grid grid-cols-1 sm:grid-cols-3 gap-3 items-center shadow-xs">
                 <div>
-                    <div class="text-[11px] uppercase opacity-80">Produk Dipilih</div>
+                    <div class="text-[11px] uppercase opacity-80">Menu Dipilih</div>
                     <div class="font-medium text-sm sm:text-base truncate">{{ $latestCalculation->product_name_snapshot }}</div>
                 </div>
                 <div>
@@ -37,22 +49,30 @@
 
                 @if ($products->isEmpty())
                     <x-empty-state
-                        title="Belum ada produk tersimpan"
-                        description="Tambahkan minimal 1 menu warung beserta Harga Offline sebelum menghitung harga jual di aplikasi."
-                        ctaLabel="+ Tambah Produk Pertama"
+                        title="Belum ada menu aktif tersimpan"
+                        description="Tambahkan atau aktifkan minimal 1 menu warung beserta Harga Offline sebelum menghitung harga jual di aplikasi."
+                        ctaLabel="+ Tambah Menu Pertama"
                         :ctaHref="route('app.products.index')" />
                 @else
                     <form method="POST" action="{{ route('app.calculator.calculate') }}" class="space-y-4">
                         @csrf
-                        <div>
-                            <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Pilih Produk</label>
-                            <select name="product_id" x-model="selectedProduct" class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white text-sm font-normal text-[#18181B] outline-none">
-                                @foreach ($products as $prod)
-                                    <option value="{{ $prod->id }}">
-                                        {{ $prod->name }} (Offline @rupiah($prod->offline_price_idr))
-                                    </option>
-                                @endforeach
-                            </select>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Pilih Menu</label>
+                                <select name="product_id" x-model="selectedProduct" required class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white text-sm font-normal text-[#18181B] outline-none">
+                                    <option value="">-- Pilih menu --</option>
+                                    @foreach ($products as $prod)
+                                        <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div x-show="Boolean(selectedProduct)" x-cloak x-transition>
+                                <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Harga Menu</label>
+                                <div class="h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] flex items-center text-sm font-medium tabular-nums text-[#18181B]">
+                                    <span class="truncate" x-text="selectedOfflinePrice"></span>
+                                </div>
+                            </div>
                         </div>
 
                         <div>
@@ -145,7 +165,7 @@
 
                         @if ($latestCalculation->hpp_snapshot_idr === 0)
                             <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 text-xs text-[#C2410C]">
-                                Modal HPP produk ini masih Rp 0. Lengkapi bahan dan kemasan di Menu Rincian HPP agar untung bersih akurat.
+                                Modal HPP menu ini masih Rp 0. Lengkapi bahan dan kemasan di Menu Rincian HPP agar untung bersih akurat.
                             </div>
                         @endif
 
@@ -180,7 +200,7 @@
                                 @endif
                             @endforeach
                             <div class="py-2.5 flex items-center justify-between text-[#71717A]">
-                                <span>Modal HPP Produk</span>
+                                <span>Modal HPP Menu</span>
                                 <span class="font-normal tabular-nums text-[#52525B]">-@rupiah($latestCalculation->hpp_snapshot_idr)</span>
                             </div>
                             <div class="pt-3 pb-1 flex items-center justify-between font-medium text-[15px]">
@@ -216,7 +236,7 @@
                 @else
                     <div class="hidden lg:block bg-white rounded-3xl border border-[#E4E4E7] p-8">
                         <x-empty-state
-                            title="Pilih produk & 1 platform di sebelah kiri"
+                            title="Pilih menu & 1 platform di sebelah kiri"
                             description="Tekan Buatkan Harga Jual untuk melihat rekomendasi harga jual aplikasi, potongan platform, uang bersih masuk kantong, dan untung bersih dalam Rupiah." />
                     </div>
                 @endif

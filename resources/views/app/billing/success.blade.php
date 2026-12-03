@@ -29,7 +29,7 @@
         <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 text-left space-y-2 text-xs">
             <div class="font-bold text-[#18181B]">Status Akun</div>
             <div class="flex justify-between"><span>Hitung Cepat</span><span class="font-bold text-[#C2410C]">Unlimited</span></div>
-            <div class="flex justify-between"><span>Tambah Produk & HPP</span><span class="font-bold text-[#C2410C]">Aktif</span></div>
+            <div class="flex justify-between"><span>Tambah Menu &amp; HPP</span><span class="font-bold text-[#C2410C]">Aktif</span></div>
             <div class="flex justify-between"><span>Penjualan & Arus Kas Detail</span><span class="font-bold text-[#C2410C]">Aktif</span></div>
         </div>
 
@@ -38,7 +38,7 @@
                 Mulai Hitung Harga Jual
             </a>
             <a href="{{ route('app.products.index') }}" class="w-full h-12 rounded-2xl border border-[#E4E4E7] text-sm font-semibold text-[#52525B] flex items-center justify-center">
-                Tambah Produk Pertama
+                Tambah Menu Pertama
             </a>
         </div>
     </div>

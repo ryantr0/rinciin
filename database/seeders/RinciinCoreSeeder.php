@@ -213,8 +213,8 @@ MD,
                 'read_minutes' => 4,
                 'sort_order' => 3,
                 'body_markdown' => <<<'MD'
-## 1. Pilih Produk & 1 Platform Fokus
-Pastikan produk sudah tersimpan di menu Tambah Produk. Pada Menu 1 Hitung Cepat, pilih produk lalu pilih tepat satu platform: ShopeeFood, GrabFood, GoFood, atau Maxim Food.
+## 1. Pilih Menu & 1 Platform Fokus
+Pastikan menu sudah tersimpan dan berstatus aktif di Tambah Menu. Pada Menu 1 Hitung Cepat, pilih menu lalu cek harga warung di kolom sebelahnya, kemudian pilih tepat satu platform: ShopeeFood, GrabFood, GoFood, atau Maxim Food.
 
 ## 2. Centang Promo Sesuai Kebutuhan
 Baris **Potongan Platform (Wajib)** selalu aktif agar perhitungan tidak menyesatkan. Anda bisa menambahkan centang pada Voucher Eksklusif Standar, Voucher Eksklusif Premium+, atau Flash Sale Menu sesuai promo yang diikuti warung.
@@ -226,19 +226,19 @@ MD,
             [
                 'slug' => 'produk-dan-rincian-hpp',
                 'section' => 'menu',
-                'title' => 'Produk & Rincian HPP',
-                'summary' => 'Menyusun modal bahan baku dan kemasan per porsi serta membaca peringatan Alarm Boncos terhadap Harga Offline.',
+                'title' => 'Tambah Menu & Rincian HPP',
+                'summary' => 'Menyusun kategori menu makanan/minuman, modal bahan baku dan kemasan per porsi, serta membaca peringatan Alarm Boncos terhadap Harga Offline.',
                 'read_minutes' => 4,
                 'sort_order' => 4,
                 'body_markdown' => <<<'MD'
-## 1. Tambah Produk & Harga Offline
-Isi Nama Produk, Kategori (Makanan, Minuman, atau Camilan), dan Harga Offline di warung. Katalog produk dasar dapat dikelola kapan saja.
+## 1. Tambah Menu, Kategori & Harga Offline
+Isi Nama Menu, pilih Kategori (template Makanan dan Minuman, atau tambah kategori sendiri sesuai jenis menu usaha Anda), dan Harga Offline di warung. Menu yang sedang habis atau tidak dijual sementara bisa dinonaktifkan pakai toggle tanpa dihapus.
 
 ## 2. Pecah Modal Bahan Baku & Kemasan (Gratis 2x Simpan)
-Di sub-menu Rincian HPP, pecah modal menjadi dua bagian jelas: **1. Bahan Baku** dan **2. Kemasan & Bungkus**. Rincian HPP tidak memakai pilihan platform supaya modal warung tetap murni.
+Buka tombol **Detail** pada daftar menu lalu pilih **Atur HPP** untuk memecah modal menjadi dua bagian jelas: **1. Bahan Baku** dan **2. Kemasan & Bungkus**. Rincian HPP tidak memakai pilihan platform supaya modal warung tetap murni.
 
 ## 3. Deteksi Alarm Boncos Otomatis
-Apabila total modal HPP lebih besar dari Harga Offline warung, produk langsung diberi tanda merah **Boncos** agar Anda bisa segera menyesuaikan harga atau takaran.
+Apabila total modal HPP lebih besar dari Harga Offline warung, menu langsung diberi tanda merah **Boncos** agar Anda bisa segera menyesuaikan harga atau takaran.
 MD,
             ],
             [

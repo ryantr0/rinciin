@@ -64,7 +64,7 @@
                 <a href="{{ route('app.products.index') }}"
                    class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-medium transition {{ $activeMenu === 'products' ? 'bg-white text-[#EA580C] shadow-sm' : 'text-white/90 hover:bg-white/15 hover:text-white' }}">
                     <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    <span>Tambah Produk</span>
+                    <span>Tambah Menu</span>
                 </a>
 
                 <a href="{{ route('app.sales.index') }}"
@@ -275,7 +275,7 @@
                 </div>
             </a>
 
-            {{-- 2: Produk --}}
+            {{-- 2: Tambah Menu --}}
             <a href="{{ route('app.products.index') }}"
                @click="activeTab = 1"
                @mouseenter="hoverTab = 1"
@@ -283,7 +283,7 @@
                class="flex-1 inline-flex flex-col items-center justify-center h-full relative z-10 group px-1">
                 <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'products' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
                     <svg class="w-[19px] h-[19px] mb-0.5 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'products' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    <span class="text-[10px] font-medium tracking-tight leading-none">Produk</span>
+                    <span class="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">Tambah Menu</span>
                 </div>
             </a>
 

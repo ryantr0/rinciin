@@ -4,9 +4,11 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
+use App\Models\MenuCategory;
 use App\Models\Product;
 use App\Services\Ledger\DailyLedgerService;
 use App\Services\Ledger\HppService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,11 +20,12 @@ class ProductController extends Controller
     {
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
-        $products = $profile->products()->orderByDesc('id')->get();
+        $products = $profile->products()->with('hppItems')->orderByDesc('id')->get();
         $todaySummary = $ledger->summaryForDate($profile, now());
 
         return view('app.products.index', [
             'products' => $products,
+            'categories' => $profile->availableCategories(),
             'boncosCount' => $products->where('is_boncos', true)->count(),
             'todayNetProfit' => $todaySummary['pendapatan_bersih_usaha'],
         ]);
@@ -35,16 +38,19 @@ class ProductController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', 'in:Makanan,Minuman,Camilan'],
+            'category' => ['required', 'string', 'min:1', 'max:60'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
-            'name.required' => 'Nama produk wajib diisi.',
+            'name.required' => 'Nama menu wajib diisi.',
+            'category.required' => 'Kategori menu wajib dipilih.',
             'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
             'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
-            'photo.image' => 'Foto produk harus berupa file gambar (JPG, PNG, atau WebP).',
-            'photo.max' => 'Ukuran foto produk maksimal 2 MB.',
+            'photo.image' => 'Foto menu harus berupa file gambar (JPG, PNG, atau WebP).',
+            'photo.max' => 'Ukuran foto menu maksimal 2 MB.',
         ]);
+
+        $category = $this->resolveCategory($profile, $validated['category']);
 
         $photoPath = $request->hasFile('photo')
             ? $request->file('photo')->store('products', 'public')
@@ -53,15 +59,41 @@ class ProductController extends Controller
         Product::query()->create([
             'business_profile_id' => $profile->id,
             'name' => trim($validated['name']),
-            'category' => $validated['category'],
+            'category' => $category,
             'photo_path' => $photoPath,
             'offline_price_idr' => (int) $validated['offline_price_idr'],
             'cached_hpp_idr' => 0,
             'is_boncos' => false,
+            'is_active' => true,
             'is_sample' => false,
         ]);
 
-        return redirect()->route('app.products.index')->with('success', 'Produk berhasil disimpan ke katalog.');
+        return redirect()->route('app.products.index')->with('success', 'Menu berhasil disimpan ke katalog.');
+    }
+
+    public function storeCategory(Request $request): JsonResponse|RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:1', 'max:60'],
+        ], [
+            'name.required' => 'Nama kategori baru wajib diisi.',
+            'name.max' => 'Nama kategori maksimal 60 karakter.',
+        ]);
+
+        $category = $this->resolveCategory($profile, $validated['name']);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'category' => $category,
+                'categories' => $profile->availableCategories(),
+            ]);
+        }
+
+        return redirect()->route('app.products.index')->with('success', "Kategori \"{$category}\" ditambahkan.");
     }
 
     public function update(Request $request, Product $product, HppService $hppService): RedirectResponse
@@ -72,11 +104,17 @@ class ProductController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', 'in:Makanan,Minuman,Camilan'],
+            'category' => ['required', 'string', 'min:1', 'max:60'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_photo' => ['nullable', 'boolean'],
+        ], [
+            'name.required' => 'Nama menu wajib diisi.',
+            'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
+            'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
         ]);
+
+        $category = $this->resolveCategory($profile, $validated['category']);
 
         $photoPath = $product->photo_path;
         if ($request->boolean('remove_photo') && $photoPath) {
@@ -92,14 +130,39 @@ class ProductController extends Controller
 
         $product->update([
             'name' => trim($validated['name']),
-            'category' => $validated['category'],
+            'category' => $category,
             'photo_path' => $photoPath,
             'offline_price_idr' => (int) $validated['offline_price_idr'],
         ]);
 
         $hppService->refreshBoncosFlag($product);
 
-        return redirect()->route('app.products.index')->with('success', 'Perubahan produk berhasil disimpan.');
+        return redirect()->route('app.products.index')->with('success', 'Perubahan menu berhasil disimpan.');
+    }
+
+    public function toggleActive(Request $request, Product $product): JsonResponse|RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($product->business_profile_id !== $profile->id, 403);
+
+        $product->update([
+            'is_active' => ! $product->is_active,
+        ]);
+
+        $message = $product->is_active
+            ? "Menu \"{$product->name}\" diaktifkan kembali."
+            : "Menu \"{$product->name}\" dinonaktifkan tanpa dihapus.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'is_active' => $product->is_active,
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->route('app.products.index')->with('info', $message);
     }
 
     public function destroy(Request $request, Product $product): RedirectResponse
@@ -110,6 +173,30 @@ class ProductController extends Controller
 
         $product->delete();
 
-        return redirect()->route('app.products.index')->with('success', 'Produk berhasil dihapus dari daftar aktif.');
+        return redirect()->route('app.products.index')->with('success', 'Menu berhasil dihapus dari daftar.');
+    }
+
+    /**
+     * Cocokkan nama kategori secara case-insensitive atau simpan kategori baru untuk usaha aktif.
+     */
+    private function resolveCategory(BusinessProfile $profile, string $raw): string
+    {
+        $clean = (string) preg_replace('/\s+/', ' ', trim($raw));
+        if ($clean === '') {
+            return 'Makanan';
+        }
+
+        foreach ($profile->availableCategories() as $existing) {
+            if (mb_strtolower($existing) === mb_strtolower($clean)) {
+                return $existing;
+            }
+        }
+
+        MenuCategory::query()->firstOrCreate([
+            'business_profile_id' => $profile->id,
+            'name' => $clean,
+        ]);
+
+        return $clean;
     }
 }

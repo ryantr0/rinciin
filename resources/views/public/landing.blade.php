@@ -208,7 +208,7 @@
                     <div class="text-xs text-white/80">Tanpa form daftar · Data usaha dilengkapi di Profil</div>
                     <div class="pt-5 text-xs text-white/90 space-y-1 border-t border-white/20">
                         <div class="font-medium">4 Menu Utama:</div>
-                        <div>Hitung Cepat · Tambah Produk &amp; HPP · Penjualan &amp; Refund · Arus Kas Detail</div>
+                        <div>Hitung Cepat · Tambah Menu &amp; HPP · Penjualan &amp; Refund · Arus Kas Detail</div>
                     </div>
                 </div>
             </div>
@@ -367,7 +367,7 @@
                             <div class="col-span-4 sm:col-span-3 p-1.5 sm:p-2.5 space-y-1.5 sm:space-y-2 text-[10px] sm:text-xs">
                                 <div class="font-medium text-[#18181B]">Rinciin</div>
                                 <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-[#EA580C] text-white font-medium truncate">Hitung Cepat</div>
-                                <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[#52525B] truncate">Tambah Produk</div>
+                                <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[#52525B] truncate">Tambah Menu</div>
                                 <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[#52525B] truncate">Penjualan</div>
                                 <div class="px-2 py-1 sm:px-2.5 sm:py-1.5 text-[#52525B] truncate">Arus Kas</div>
                             </div>

@@ -11,6 +11,10 @@ class Product extends Model
 {
     use SoftDeletes;
 
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     protected $fillable = [
         'business_profile_id',
         'name',
@@ -19,6 +23,7 @@ class Product extends Model
         'offline_price_idr',
         'cached_hpp_idr',
         'is_boncos',
+        'is_active',
         'is_sample',
     ];
 
@@ -28,8 +33,14 @@ class Product extends Model
             'offline_price_idr' => 'integer',
             'cached_hpp_idr' => 'integer',
             'is_boncos' => 'boolean',
+            'is_active' => 'boolean',
             'is_sample' => 'boolean',
         ];
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
     }
 
     public function businessProfile(): BelongsTo

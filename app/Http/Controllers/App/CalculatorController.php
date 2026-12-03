@@ -26,7 +26,7 @@ class CalculatorController extends Controller
         $profile = $request->attributes->get('activeProfile');
         $user = $request->user();
 
-        $products = $profile->products()->orderByDesc('id')->get();
+        $products = $profile->products()->active()->orderByDesc('id')->get();
         $platforms = Platform::query()->where('is_active', true)->orderBy('sort_order')->get();
         $campaigns = Campaign::query()->where('is_active', true)->orderBy('sort_order')->get();
 
@@ -41,8 +41,9 @@ class CalculatorController extends Controller
             $demoOffline = (int) ($demo['offline_idr'] ?? 20000);
             $demoHpp = (int) ($demo['hpp_idr'] ?? 14000);
 
-            $demoProduct = $products->first(fn (Product $p) => $p->name === $demoName)
-                ?? $products->first(fn (Product $p) => $p->is_sample && $p->offline_price_idr === $demoOffline && $p->cached_hpp_idr === $demoHpp);
+            $allProfileProducts = $profile->products()->orderByDesc('id')->get();
+            $demoProduct = $allProfileProducts->first(fn (Product $p) => $p->name === $demoName)
+                ?? $allProfileProducts->first(fn (Product $p) => $p->is_sample && $p->offline_price_idr === $demoOffline && $p->cached_hpp_idr === $demoHpp);
 
             if (! $demoProduct && $demoName !== '') {
                 $demoProduct = Product::query()->create([
@@ -52,9 +53,13 @@ class CalculatorController extends Controller
                     'offline_price_idr' => max(500, $demoOffline),
                     'cached_hpp_idr' => max(0, $demoHpp),
                     'is_boncos' => $demoHpp > $demoOffline,
+                    'is_active' => true,
                     'is_sample' => true,
                 ]);
-                $products = $profile->products()->orderByDesc('id')->get();
+                $products = $profile->products()->active()->orderByDesc('id')->get();
+            } elseif ($demoProduct && ! $demoProduct->is_active) {
+                $demoProduct->update(['is_active' => true]);
+                $products = $profile->products()->active()->orderByDesc('id')->get();
             }
 
             $demoProduct = $demoProduct ?? $products->first();
@@ -110,7 +115,7 @@ class CalculatorController extends Controller
             'campaign_ids' => ['array'],
             'campaign_ids.*' => ['integer', 'exists:campaigns,id'],
         ], [
-            'product_id.required' => 'Pilih produk terlebih dahulu.',
+            'product_id.required' => 'Pilih menu terlebih dahulu.',
             'platform_code.required' => 'Pilih 1 platform pengantaran.',
         ]);
 
@@ -120,7 +125,11 @@ class CalculatorController extends Controller
             ->find($validated['product_id']);
 
         if (! $product) {
-            return back()->with('error', 'Produk tidak ditemukan di profil usaha aktif.');
+            return back()->with('error', 'Menu tidak ditemukan di profil usaha aktif.');
+        }
+
+        if (! $product->is_active) {
+            return back()->with('error', 'Menu sedang nonaktif. Aktifkan kembali di halaman Tambah Menu.');
         }
 
         if (! $entitlement->canCalculateQuickPrice($user)) {

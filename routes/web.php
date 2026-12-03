@@ -51,9 +51,11 @@ Route::prefix('app')
         Route::get('/hitung-cepat', [CalculatorController::class, 'index'])->name('calculator.index');
         Route::post('/hitung-cepat', [CalculatorController::class, 'calculate'])->name('calculator.calculate');
 
-        // Menu 2: Tambah Produk + Sub Rincian HPP (2x gratis per fitur, semua menu terbuka)
+        // Menu 2: Tambah Menu + Kategori + Toggle Aktif + Sub Rincian HPP (2x gratis per fitur)
         Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
         Route::post('/produk', [ProductController::class, 'store'])->name('products.store');
+        Route::post('/produk/kategori', [ProductController::class, 'storeCategory'])->name('products.categories.store');
+        Route::patch('/produk/{product}/toggle', [ProductController::class, 'toggleActive'])->name('products.toggle');
         Route::put('/produk/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::delete('/produk/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
         Route::get('/produk/{product}/hpp', [ProductHppController::class, 'edit'])->name('products.hpp.edit');

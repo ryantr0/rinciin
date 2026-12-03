@@ -21,24 +21,24 @@
          }
      }">
 
-    {{-- 1. Tambah Produk Terjual --}}
+    {{-- 1. Tambah Menu Terjual --}}
     <div class="bg-white rounded-2xl border border-[#FED7AA] p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <span class="w-6 h-6 rounded-full bg-[#EA580C] text-white text-xs font-medium flex items-center justify-center">1</span>
-                <h3 class="font-medium text-[15px] text-[#18181B]">Tambah Produk Terjual</h3>
+                <h3 class="font-medium text-[15px] text-[#18181B]">Tambah Menu Terjual</h3>
             </div>
             <span class="text-xs text-[#71717A]" x-show="selectedUnitPrice > 0">Rp <span x-text="fmt(selectedUnitPrice)"></span>/porsi</span>
         </div>
 
         @if ($products->isEmpty())
-            <x-empty-state title="Produk belum ada" description="Tambahkan menu di Tab Tambah Produk dulu." ctaLabel="+ Tambah Produk" :ctaHref="route('app.products.index')" />
+            <x-empty-state title="Menu belum ada" description="Tambahkan atau aktifkan menu di Tab Tambah Menu dulu." ctaLabel="+ Tambah Menu" :ctaHref="route('app.products.index')" />
         @else
             <form method="POST" action="{{ route('app.sales.store') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
                 <div>
-                    <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Pilih Produk</label>
+                    <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Pilih Menu</label>
                     <select name="product_id" x-model="saleProductId" class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white font-normal text-sm outline-none">
                         @foreach ($products as $prod)
                             <option value="{{ $prod->id }}">{{ $prod->name }}</option>
@@ -68,7 +68,7 @@
                 </div>
 
                 <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer">
-                    + Simpan Produk Terjual
+                    + Simpan Menu Terjual
                 </button>
                 @if (!($isPro ?? true))
                     <div class="text-center text-xs font-medium text-[#71717A]">
@@ -79,12 +79,12 @@
         @endif
     </div>
 
-    {{-- 2. Produk Direfund (Input Manual) --}}
+    {{-- 2. Menu Direfund (Input Manual) --}}
     <div class="bg-white rounded-3xl border border-[#FECACA] p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <span class="w-7 h-7 rounded-full bg-[#DC2626] text-white text-xs font-extrabold flex items-center justify-center">2</span>
-                <h3 class="font-extrabold text-base text-[#18181B]">Produk Direfund</h3>
+                <h3 class="font-extrabold text-base text-[#18181B]">Menu Direfund</h3>
             </div>
             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">Input Manual</span>
         </div>
@@ -93,7 +93,7 @@
             @csrf
             <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
             <div>
-                <label class="block text-xs font-bold text-[#18181B] mb-1">Nama Produk (beserta porsi)</label>
+                <label class="block text-xs font-bold text-[#18181B] mb-1">Nama Menu (beserta porsi)</label>
                 <input type="text" name="item_note" required value="{{ old('item_note') }}" placeholder="Contoh: Ayam Geprek Sambal Matah (1 porsi)"
                        class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm font-semibold focus:border-[#DC2626] outline-none">
             </div>
