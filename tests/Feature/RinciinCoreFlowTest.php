@@ -636,6 +636,7 @@ class RinciinCoreFlowTest extends TestCase
             'services.qris.default_gateway' => 'mayar',
             'services.qris.mayar.api_key' => 'test_mayar_jwt_key',
             'services.qris.mayar.webhook_token' => 'test_mayar_webhook_secret',
+            'services.qris.mayar.merchant_slug' => '',
             'services.qris.mayar.base_url' => 'https://api.mayar.id/hl/v1',
         ]);
         \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
@@ -765,5 +766,90 @@ class RinciinCoreFlowTest extends TestCase
             ])
             ->assertOk()
             ->assertJson(['ok' => true, 'duplicate' => true]);
+    }
+
+    public function test_mayar_merchant_slug_override_rewrites_old_subdomain_on_create_and_pending_reuse(): void
+    {
+        config([
+            'services.qris.default_gateway' => 'mayar',
+            'services.qris.mayar.api_key' => 'test_mayar_jwt_key',
+            'services.qris.mayar.merchant_slug' => 'rinciin',
+            'services.qris.mayar.base_url' => 'https://api.mayar.id/hl/v1',
+        ]);
+        \App\Models\AppSetting::setValue('active_qris_gateway', 'mayar');
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.mayar.id/hl/v1/invoice/create' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'inv-slug-001',
+                    'paymentUrl' => 'https://vexahostcloud.myr.id/invoices/3thqxjaoem',
+                    'link' => '3thqxjaoem',
+                ],
+            ], 200),
+            'https://api.mayar.id/hl/v1/invoice/inv-slug-001' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'inv-slug-001',
+                    'status' => 'unpaid',
+                    'transactions' => [],
+                ],
+            ], 200),
+            'https://api.mayar.id/hl/v1/invoice/inv-stale-002' => \Illuminate\Support\Facades\Http::response([
+                'statusCode' => 200,
+                'messages' => 'success',
+                'data' => [
+                    'id' => 'inv-stale-002',
+                    'status' => 'unpaid',
+                    'transactions' => [],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::query()->create([
+            'whatsapp_number' => '6281234507777',
+            'full_name_optional' => 'Warung Slug Baru',
+            'plan_status' => 'free',
+        ]);
+        BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung Slug',
+            'is_default' => true,
+        ]);
+
+        // Tagihan baru wajib langsung memakai rinciin.myr.id meski Mayar mengembalikan host lama
+        $this->actingAs($user)->post('/app/langganan/qris')->assertRedirect();
+        $created = \App\Models\Subscription::query()->where('user_id', $user->id)->latest('id')->firstOrFail();
+        $this->assertSame('https://rinciin.myr.id/invoices/3thqxjaoem', $created->qris_payload);
+
+        // Tagihan pending lama di DB dengan URL host lama ikut otomatis diperbaiki saat halaman tagihan dibuka
+        $stale = \App\Models\Subscription::query()->create([
+            'user_id' => $user->id,
+            'invoice_code' => '#QR-261204-STALE',
+            'plan_code' => 'pro_monthly',
+            'amount_idr' => 1000,
+            'duration_days' => 30,
+            'payment_method' => 'qris',
+            'gateway_provider' => 'mayar',
+            'gateway_reference' => 'inv-stale-002',
+            'qris_payload' => 'https://vexahostcloud.myr.id/invoices/stalexyz',
+            'status' => \App\Enums\SubscriptionStatus::Pending,
+            'qris_expires_at' => now()->addMinutes(10),
+        ]);
+
+        $this->actingAs($user)
+            ->get("/app/langganan/qris/{$stale->id}")
+            ->assertOk()
+            ->assertSee('https://rinciin.myr.id/invoices/stalexyz', false)
+            ->assertDontSee('vexahostcloud.myr.id', false);
+
+        $this->assertSame('https://rinciin.myr.id/invoices/stalexyz', $stale->fresh()->qris_payload);
+
+        // Reuse via POST /app/langganan/qris juga tetap mempertahankan rinciin.myr.id dan membersihkan host lama
+        $stale->update(['qris_payload' => 'https://vexahostcloud.myr.id/invoices/stalexyz']);
+        $this->actingAs($user)->post('/app/langganan/qris')->assertRedirect("/app/langganan/qris/{$stale->id}");
+        $this->assertSame('https://rinciin.myr.id/invoices/stalexyz', $stale->fresh()->qris_payload);
     }
 }

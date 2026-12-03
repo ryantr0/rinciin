@@ -48,6 +48,7 @@ return [
             'api_key' => env('MAYAR_API_KEY'),
             'webhook_token' => env('MAYAR_WEBHOOK_TOKEN'),
             'user_id' => env('MAYAR_USER_ID'),
+            'merchant_slug' => env('MAYAR_MERCHANT_SLUG', ''),
             'base_url' => rtrim((string) env('MAYAR_API_URL', 'https://api.mayar.id/hl/v1'), '/'),
         ],
     ],

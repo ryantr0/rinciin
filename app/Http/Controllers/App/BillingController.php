@@ -51,6 +51,7 @@ class BillingController extends Controller
         abort_if($subscription->user_id !== $request->user()->id, 403);
 
         if ($subscription->status === SubscriptionStatus::Pending && $subscription->gateway_provider === 'mayar') {
+            $subscription = $billing->syncPendingCheckoutUrl($subscription);
             $subscription = $billing->checkGatewayAndSync($subscription);
         }
 

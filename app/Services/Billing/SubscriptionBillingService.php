@@ -34,7 +34,7 @@ class SubscriptionBillingService
             ->first();
 
         if ($existing) {
-            return $existing;
+            return $this->syncPendingCheckoutUrl($existing);
         }
 
         $amount = $this->entitlement->subscriptionPriceIdr();
@@ -68,6 +68,35 @@ class SubscriptionBillingService
         ]);
 
         return $subscription->fresh();
+    }
+
+    public function syncPendingCheckoutUrl(Subscription $subscription): Subscription
+    {
+        if (
+            $subscription->status !== SubscriptionStatus::Pending
+            || $subscription->gateway_provider !== 'mayar'
+            || trim((string) $subscription->qris_payload) === ''
+        ) {
+            return $subscription;
+        }
+
+        $gateway = $this->registry->resolve('mayar');
+        if (! $gateway instanceof \App\Services\Billing\Gateways\MayarQrisGateway) {
+            return $subscription;
+        }
+
+        $normalized = $gateway->normalizeCheckoutUrl(
+            (string) $subscription->qris_payload,
+            (string) $subscription->gateway_reference
+        );
+
+        if ($normalized !== '' && $normalized !== $subscription->qris_payload) {
+            $subscription->update(['qris_payload' => $normalized]);
+
+            return $subscription->fresh();
+        }
+
+        return $subscription;
     }
 
     public function checkGatewayAndSync(Subscription $subscription): Subscription

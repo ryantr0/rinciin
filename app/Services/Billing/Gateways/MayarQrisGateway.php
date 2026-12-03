@@ -292,26 +292,56 @@ class MayarQrisGateway implements PaymentGatewayInterface
         ];
     }
 
-    private function normalizeCheckoutUrl(string $rawLink, string $invoiceId): string
+    public function normalizeCheckoutUrl(string $rawLink, string $invoiceId): string
     {
         $clean = trim($rawLink);
         if ($clean === '') {
             return 'https://web.mayar.id/invoices/'.$invoiceId;
         }
 
+        $configuredSlug = $this->configuredMerchantSlug();
+
         if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            if ($configuredSlug !== '') {
+                $parts = parse_url($clean);
+                $host = strtolower((string) ($parts['host'] ?? ''));
+                if ($host !== '' && str_ends_with($host, '.myr.id')) {
+                    $scheme = (string) ($parts['scheme'] ?? 'https');
+                    $path = (string) ($parts['path'] ?? '');
+                    $query = isset($parts['query']) && $parts['query'] !== '' ? '?'.$parts['query'] : '';
+
+                    return "{$scheme}://{$configuredSlug}.myr.id{$path}{$query}";
+                }
+            }
+
             return $clean;
         }
 
         if (str_contains($clean, '.')) {
-            return 'https://'.$clean;
+            return $this->normalizeCheckoutUrl('https://'.$clean, $invoiceId);
         }
 
-        $merchantSub = $this->extractMerchantSlugFromApiKey();
+        $merchantSub = $configuredSlug !== '' ? $configuredSlug : $this->extractMerchantSlugFromApiKey();
 
         return $merchantSub !== ''
             ? "https://{$merchantSub}.myr.id/invoices/{$clean}"
             : "https://web.mayar.id/invoices/{$invoiceId}";
+    }
+
+    private function configuredMerchantSlug(): string
+    {
+        $raw = trim((string) config('services.qris.mayar.merchant_slug', ''));
+        if ($raw === '') {
+            return '';
+        }
+
+        $host = parse_url($raw, PHP_URL_HOST) ?: $raw;
+        $host = strtolower(trim($host, '/ '));
+        if (str_ends_with($host, '.myr.id')) {
+            $host = substr($host, 0, -strlen('.myr.id'));
+        }
+
+        return preg_match('/^[a-z0-9-]+$/', $host) ? $host : '';
     }
 
     private function extractMerchantSlugFromApiKey(): string
