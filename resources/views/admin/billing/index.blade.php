@@ -1,5 +1,5 @@
 <x-layouts.admin title="Keuangan, Paket & Tagihan QRIS" activeTab="billing">
-    <div x-data="{ approveModal: null, settingsModal: false, detailModal: null }" class="space-y-6">
+    <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-xl sm:text-2xl font-extrabold text-[#18181B]">Keuangan, Paket & Tagihan QRIS</h1>
             <div class="flex items-center gap-2">
@@ -42,9 +42,9 @@
                     <div class="font-extrabold text-base text-[#C2410C]">{{ strtoupper($activeGateway) }}</div>
                 </div>
             </div>
-            <button type="button" @click="settingsModal = true" class="h-10 px-4 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-xs font-bold text-[#C2410C] cursor-pointer">
+            <a href="{{ route('admin.billing.settings.edit') }}" class="inline-flex items-center h-10 px-4 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">
                 Edit Harga, Kuota & Gateway
-            </button>
+            </a>
         </div>
 
         {{-- Daftar Tagihan & Rekonsiliasi --}}
@@ -79,22 +79,20 @@
 
                         <div class="flex items-center gap-2">
                             @if ($sub->status->value === 'pending')
-                                <button type="button"
-                                        @click="approveModal = { id: {{ $sub->id }}, code: @js($sub->invoice_code), name: @js($sub->user?->displayName()) }"
-                                        class="h-10 px-4 rounded-xl bg-[#EA580C] text-white text-xs font-bold cursor-pointer">
+                                <a href="{{ route('admin.billing.approve.form', $sub) }}"
+                                   class="inline-flex items-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold">
                                     Konfirmasi Lunas
-                                </button>
+                                </a>
                             @elseif ($sub->status->value === 'expired')
                                 <form method="POST" action="{{ route('admin.billing.resend', $sub) }}">
                                     @csrf
                                     <button type="submit" class="h-9 px-3.5 rounded-xl bg-white border border-[#E4E4E7] text-xs font-bold cursor-pointer">Buat QR Baru</button>
                                 </form>
                             @else
-                                <button type="button"
-                                        @click="detailModal = { code: @js($sub->invoice_code), name: @js($sub->user?->displayName()), amount: @js(number_format($sub->amount_idr, 0, ',', '.')), paid_at: @js($sub->paid_at?->translatedFormat('d M Y H:i')), note: @js($sub->verification_note ?? '-') }"
-                                        class="h-9 px-3.5 rounded-xl bg-white border border-[#E4E4E7] text-xs font-bold cursor-pointer">
+                                <a href="{{ route('admin.billing.show', $sub) }}"
+                                   class="inline-flex items-center h-9 px-3.5 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs font-bold">
                                     Struk / Detail
-                                </button>
+                                </a>
                             @endif
                         </div>
                     </div>
@@ -106,68 +104,5 @@
             <div>{{ $subscriptions->links() }}</div>
         </div>
 
-        {{-- GAP-13 Modal Konfirmasi Lunas QRIS --}}
-        <div x-show="approveModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="approveModal = null" class="w-full max-w-md bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Konfirmasi Pembayaran QRIS Lunas</h3>
-                <p class="text-xs text-[#71717A]">Tagihan <strong x-text="approveModal?.code"></strong> milik <strong x-text="approveModal?.name"></strong>.</p>
-                <template x-if="approveModal">
-                    <form method="POST" :action="`/admin/keuangan/tagihan/${approveModal.id}/konfirmasi`" class="space-y-4">
-                        @csrf
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Nomor Referensi Mutasi / Catatan Verifikasi</label>
-                            <input type="text" name="reason_note" required placeholder="Contoh: Mutasi QRIS masuk Rp 12.000 terverifikasi" class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm">
-                        </div>
-                        <div class="flex justify-end gap-2">
-                            <button type="button" @click="approveModal = null" class="h-10 px-4 rounded-xl border border-[#E4E4E7] text-xs font-semibold">Batal</button>
-                            <button type="submit" class="h-10 px-5 rounded-xl bg-[#EA580C] text-white text-xs font-bold cursor-pointer">Aktifkan Pro Sekarang</button>
-                        </div>
-                    </form>
-                </template>
-            </div>
-        </div>
-
-        {{-- GAP-13 Modal Edit Pengaturan Paket --}}
-        <div x-show="settingsModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="settingsModal = false" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Pengaturan Paket & Gateway</h3>
-                <form method="POST" action="{{ route('admin.billing.settings.update') }}" class="space-y-3">
-                    @csrf @method('PUT')
-                    <div>
-                        <label class="block text-xs font-bold mb-1">Harga Paket Bulanan (Rp)</label>
-                        <input type="number" name="subscription_price_idr" value="{{ $priceIdr }}" min="1000" required class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold mb-1">Kuota Hitung Gratis Awal</label>
-                        <input type="number" name="free_calc_quota" value="{{ $freeQuota }}" min="0" max="20" required class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold mb-1">Provider QRIS Aktif</label>
-                        <select name="active_qris_gateway" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                            <option value="manual_static" {{ $activeGateway === 'manual_static' ? 'selected' : '' }}>QRIS Statis / Cek Mutasi Manual</option>
-                            <option value="midtrans" {{ $activeGateway === 'midtrans' ? 'selected' : '' }}>Midtrans QRIS API</option>
-                            <option value="xendit" {{ $activeGateway === 'xendit' ? 'selected' : '' }}>Xendit QRIS API</option>
-                        </select>
-                    </div>
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="settingsModal = false" class="h-10 px-4 rounded-xl border border-[#E4E4E7] text-xs font-semibold">Batal</button>
-                        <button type="submit" class="h-10 px-5 rounded-xl bg-[#EA580C] text-white text-xs font-bold">Simpan Pengaturan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {{-- GAP-13 Modal Struk Detail --}}
-        <div x-show="detailModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="detailModal = null" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-3 text-sm">
-                <h3 class="font-extrabold text-lg">Struk Pembayaran QRIS</h3>
-                <div class="flex justify-between"><span class="text-[#71717A]">Order ID</span><strong x-text="detailModal?.code"></strong></div>
-                <div class="flex justify-between"><span class="text-[#71717A]">Merchant</span><strong x-text="detailModal?.name"></strong></div>
-                <div class="flex justify-between"><span class="text-[#71717A]">Nominal</span><strong>Rp <span x-text="detailModal?.amount"></span></strong></div>
-                <div class="flex justify-between"><span class="text-[#71717A]">Waktu Lunas</span><strong x-text="detailModal?.paid_at"></strong></div>
-                <div class="p-3 rounded-xl bg-[#FAFAFA] text-xs text-[#52525B]" x-text="detailModal?.note"></div>
-                <button type="button" @click="detailModal = null" class="w-full h-10 rounded-xl bg-[#18181B] text-white text-xs font-bold">Tutup</button>
-            </div>
-        </div>
     </div>
 </x-layouts.admin>

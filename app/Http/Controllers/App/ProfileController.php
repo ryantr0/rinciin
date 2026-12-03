@@ -76,6 +76,34 @@ class ProfileController extends Controller
         return redirect()->route('app.profile.edit')->with('success', 'Perubahan profil & usaha berhasil disimpan.');
     }
 
+    public function createBusiness(): View
+    {
+        return view('app.profile.business-create');
+    }
+
+    public function editBusiness(Request $request, BusinessProfile $business): View
+    {
+        abort_if($business->user_id !== $request->user()->id, 403);
+
+        return view('app.profile.business-edit', [
+            'business' => $business,
+        ]);
+    }
+
+    public function confirmDestroyBusiness(Request $request, BusinessProfile $business): View|RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($business->user_id !== $user->id, 403);
+
+        if ($user->businessProfiles()->count() <= 1) {
+            return redirect()->route('app.profile.edit')->with('error', 'Minimal harus ada 1 profil usaha aktif.');
+        }
+
+        return view('app.profile.business-delete', [
+            'business' => $business,
+        ]);
+    }
+
     public function storeBusiness(Request $request): RedirectResponse
     {
         $user = $request->user();

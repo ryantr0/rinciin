@@ -32,10 +32,7 @@
          }"
          class="space-y-5">
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <a href="{{ route('app.products.index') }}" class="px-4 py-2 rounded-full bg-white border border-[#E4E4E7] text-xs font-semibold text-[#52525B] hover:border-[#EA580C]">
-                <- Kembali ke Tambah Menu
-            </a>
+        <div class="flex flex-wrap items-center justify-end gap-3">
             <div class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#18181B]">
                 @if ($product->photoUrl())
                     <img src="{{ $product->photoUrl() }}" alt="{{ $product->name }}" class="w-8 h-8 rounded-lg object-cover border border-[#E4E4E7]">

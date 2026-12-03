@@ -3,13 +3,67 @@
     if (! $initialSelectedProduct && $latestCalculation && $products->contains('id', $latestCalculation->product_id)) {
         $initialSelectedProduct = $latestCalculation->product_id;
     }
+
+    $standarId = $campaigns->firstWhere('code', 'voucher_standar')?->id;
+    $premiumId = $campaigns->firstWhere('code', 'voucher_premium')?->id;
+    $exclusiveIds = array_values(array_filter([(int) $standarId, (int) $premiumId]));
+
+    if (is_array(old('campaign_ids'))) {
+        $initialOptionalCampaignIds = collect(old('campaign_ids'))
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    } elseif ($latestCalculation) {
+        $initialOptionalCampaignIds = $latestCalculation->calculationCampaigns
+            ->filter(fn ($row) => $row->campaign && ! $row->campaign->is_mandatory)
+            ->pluck('campaign_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    } else {
+        $initialOptionalCampaignIds = $standarId ? [(int) $standarId] : [];
+    }
 @endphp
 <x-layouts.app title="Hitung Cepat Harga Jual" activeMenu="calculator" headerTitle="Hitung Cepat Harga Jual" :headerBadge="$latestCalculation ? 'Menu: '.$latestCalculation->product_name_snapshot : null">
     <div x-data="{
             selectedProduct: '{{ $initialSelectedProduct ?? '' }}',
             selectedPlatform: '{{ old('platform_code', $latestCalculation?->platform?->code ?? $platforms->first()?->code) }}',
             productPrices: @js($products->pluck('offline_price_idr', 'id')),
+            selectedCampaignIds: @js($initialOptionalCampaignIds),
+            exclusiveIds: @js($exclusiveIds),
             showFormOnMobile: {{ $latestCalculation ? 'false' : 'true' }},
+            init() {
+                this.$watch('selectedPlatform', (plat) => {
+                    if (plat === 'shopeefood') {
+                        this.enforceSingleShopeeVoucher();
+                    }
+                });
+                if (this.selectedPlatform === 'shopeefood') {
+                    this.enforceSingleShopeeVoucher();
+                }
+            },
+            enforceSingleShopeeVoucher() {
+                const pickedExclusive = this.selectedCampaignIds.filter(id => this.exclusiveIds.includes(id));
+                if (pickedExclusive.length > 1) {
+                    const keep = pickedExclusive[0];
+                    this.selectedCampaignIds = this.selectedCampaignIds.filter(id => !this.exclusiveIds.includes(id) || id === keep);
+                }
+            },
+            isCampaignSelected(id) {
+                return this.selectedCampaignIds.includes(id);
+            },
+            toggleCampaign(id, code) {
+                if (this.isCampaignSelected(id)) {
+                    this.selectedCampaignIds = this.selectedCampaignIds.filter(cid => cid !== id);
+                    return;
+                }
+                let next = [...this.selectedCampaignIds];
+                if (this.selectedPlatform === 'shopeefood' && (code === 'voucher_standar' || code === 'voucher_premium')) {
+                    next = next.filter(cid => !this.exclusiveIds.includes(cid));
+                }
+                next.push(id);
+                this.selectedCampaignIds = next;
+            },
             get selectedOfflinePrice() {
                 if (!this.selectedProduct || !(this.selectedProduct in this.productPrices)) return '';
                 const raw = this.productPrices[this.selectedProduct] ?? 0;
@@ -101,7 +155,13 @@
                         </div>
 
                         <div>
-                            <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Campaign / Voucher / Promo</label>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <label class="text-[13px] font-medium text-[#18181B]">Campaign / Voucher / Promo</label>
+                                <span x-show="selectedPlatform === 'shopeefood'" x-cloak class="text-[11px] text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] px-2 py-0.5 rounded-full">Voucher Eksklusif pilih 1</span>
+                            </div>
+                            <template x-for="cid in selectedCampaignIds" :key="'camp-hidden-' + cid">
+                                <input type="hidden" name="campaign_ids[]" :value="cid">
+                            </template>
                             <div class="space-y-1.5">
                                 @foreach ($campaigns as $camp)
                                     <label class="flex items-center justify-between px-3 min-h-[44px] rounded-xl border cursor-pointer {{ $camp->is_mandatory ? 'bg-[#F4F4F5] border-[#E4E4E7]' : 'bg-white border-[#E4E4E7] hover:border-[#EA580C]' }}">
@@ -111,9 +171,8 @@
                                                 <input type="checkbox" checked disabled class="w-4 h-4 rounded text-[#EA580C]">
                                             @else
                                                 <input type="checkbox"
-                                                       name="campaign_ids[]"
-                                                       value="{{ $camp->id }}"
-                                                       {{ in_array($camp->code, ['voucher_standar'], true) && !$latestCalculation ? 'checked' : ($latestCalculation?->calculationCampaigns->contains('campaign_id', $camp->id) ? 'checked' : '') }}
+                                                       :checked="isCampaignSelected({{ $camp->id }})"
+                                                       @change="toggleCampaign({{ $camp->id }}, '{{ $camp->code }}')"
                                                        class="w-4 h-4 rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C]">
                                             @endif
                                             <span class="text-[13px] font-normal text-[#18181B]">{{ $camp->label }}</span>

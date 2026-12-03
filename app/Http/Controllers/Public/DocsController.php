@@ -105,4 +105,33 @@ class DocsController extends Controller
 
         return response()->json(['items' => $results]);
     }
+
+    public function searchPage(Request $request): View
+    {
+        $q = trim((string) $request->query('q', ''));
+
+        $allArticles = DocsArticle::query()
+            ->where('is_published', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $results = $q === ''
+            ? $allArticles
+            : DocsArticle::query()
+                ->where('is_published', true)
+                ->where(function ($query) use ($q) {
+                    $like = '%'.$q.'%';
+                    $query->where('title', 'like', $like)
+                        ->orWhere('summary', 'like', $like)
+                        ->orWhere('body_markdown', 'like', $like);
+                })
+                ->orderBy('sort_order')
+                ->get();
+
+        return view('docs.search', [
+            'query' => $q,
+            'results' => $results,
+            'grouped' => $allArticles->groupBy('section'),
+        ]);
+    }
 }

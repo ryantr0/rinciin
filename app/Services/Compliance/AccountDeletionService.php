@@ -38,7 +38,7 @@ class AccountDeletionService
             }
 
             $user->update([
-                'whatsapp_number' => 'deleted_'.$user->id.'_'.time(),
+                'whatsapp_number' => substr('del_'.$user->id.'_'.base_convert((string) time(), 10, 36), 0, 20),
                 'full_name_optional' => null,
                 'email_optional' => null,
                 'plan_status' => PlanStatus::Expired,

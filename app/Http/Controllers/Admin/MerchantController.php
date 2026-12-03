@@ -46,22 +46,10 @@ class MerchantController extends Controller
 
         $merchants = $query->orderByDesc('id')->paginate(20)->withQueryString();
 
-        $selectedId = (int) $request->query('inspect', 0);
-        $inspectedUser = $selectedId > 0
-            ? User::query()->with(['businessProfiles.products', 'businessProfiles.priceCalculations.platform'])->find($selectedId)
-            : $merchants->first();
-
-        $inspectedLedger = null;
-        if ($inspectedUser && $inspectedUser->businessProfiles->isNotEmpty()) {
-            $inspectedLedger = $ledger->summaryForDate($inspectedUser->businessProfiles->first(), now());
-        }
-
         return view('admin.merchants.index', [
             'merchants' => $merchants,
             'filter' => $filter,
             'searchQuery' => $q,
-            'inspectedUser' => $inspectedUser,
-            'inspectedLedger' => $inspectedLedger,
             'counts' => [
                 'semua' => User::query()->whereNull('anonymized_at')->count(),
                 'pro' => User::query()->whereNull('anonymized_at')->where('plan_status', PlanStatus::Pro)->count(),
@@ -69,6 +57,57 @@ class MerchantController extends Controller
                 'boncos' => User::query()->whereNull('anonymized_at')->whereHas('businessProfiles.products', fn ($s) => $s->where('is_boncos', true))->count(),
                 'outlets' => BusinessProfile::query()->count(),
             ],
+        ]);
+    }
+
+    public function show(User $user, DailyLedgerService $ledger): View
+    {
+        $user->load(['businessProfiles.products', 'businessProfiles.priceCalculations.platform']);
+
+        $ledgerSummary = null;
+        if ($user->businessProfiles->isNotEmpty()) {
+            $ledgerSummary = $ledger->summaryForDate($user->businessProfiles->first(), now());
+        }
+
+        return view('admin.merchants.show', [
+            'merchant' => $user,
+            'ledgerSummary' => $ledgerSummary,
+        ]);
+    }
+
+    public function confirmAction(User $user, string $action): View
+    {
+        $meta = match ($action) {
+            'extend' => [
+                'type' => 'extend',
+                'method' => 'POST',
+                'url' => route('admin.merchants.extend', $user),
+                'title' => 'Perpanjang Pro Manual (+30 Hari)',
+                'buttonLabel' => 'Perpanjang +30 Hari',
+                'danger' => false,
+            ],
+            'reset-quota' => [
+                'type' => 'reset',
+                'method' => 'POST',
+                'url' => route('admin.merchants.reset-quota', $user),
+                'title' => 'Reset Kuota Gratis Semua Menu (0/2)',
+                'buttonLabel' => 'Reset Kuota 0/2 Semua Menu',
+                'danger' => false,
+            ],
+            'hapus-pdp' => [
+                'type' => 'pdp',
+                'method' => 'DELETE',
+                'url' => route('admin.merchants.pdp-delete', $user),
+                'title' => 'Hapus Akun & Data (Permintaan UU PDP)',
+                'buttonLabel' => 'Hapus Permanen UU PDP',
+                'danger' => true,
+            ],
+            default => abort(404),
+        };
+
+        return view('admin.merchants.action', [
+            'merchant' => $user,
+            'meta' => $meta,
         ]);
     }
 
@@ -160,7 +199,9 @@ class MerchantController extends Controller
             'created_at' => now(),
         ]);
 
-        return back()->with('success', "Paket Pro {$user->displayName()} diperpanjang 30 hari hingga {$newExpiry->translatedFormat('d M Y')}.");
+        return redirect()
+            ->route('admin.merchants.show', $user)
+            ->with('success', "Paket Pro {$user->displayName()} diperpanjang 30 hari hingga {$newExpiry->translatedFormat('d M Y')}.");
     }
 
     public function resetQuota(
@@ -188,7 +229,9 @@ class MerchantController extends Controller
             'created_at' => now(),
         ]);
 
-        return back()->with('success', "Kuota gratis 2x di semua menu {$user->displayName()} di-reset ke 0.");
+        return redirect()
+            ->route('admin.merchants.show', $user)
+            ->with('success', "Kuota gratis 2x di semua menu {$user->displayName()} di-reset ke 0.");
     }
 
     public function destroyPdp(Request $request, User $user, AccountDeletionService $deletionService): RedirectResponse

@@ -1,10 +1,7 @@
-<x-layouts.admin title="CMS Konten Publik & Demo Blur" activeTab="system">
+<x-layouts.admin title="CMS Konten Publik & Demo Blur" activeTab="system" :backUrl="route('admin.system.index')">
     <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <a href="{{ route('admin.system.index') }}" class="text-xs font-bold text-[#EA580C]"><- Kembali ke WA OTP & Audit</a>
-                <h1 class="text-xl sm:text-2xl font-extrabold text-[#18181B] mt-1">Editor CMS Konten Publik</h1>
-            </div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-[#18181B]">Editor CMS Konten Publik</h1>
         </div>
 
         {{-- Demo Kalkulator Blur Config --}}

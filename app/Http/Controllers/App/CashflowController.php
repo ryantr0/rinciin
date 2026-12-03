@@ -53,6 +53,42 @@ class CashflowController extends Controller
         ]);
     }
 
+    public function editOpeningBalance(Request $request, DailyLedgerService $ledger): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+
+        return view('app.cashflow.opening', [
+            'date' => $date,
+            'summary' => $ledger->summaryForDate($profile, $date),
+        ]);
+    }
+
+    public function editEntry(Request $request, CashflowEntry $entry): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($entry->business_profile_id !== $profile->id, 403);
+
+        return view('app.cashflow.edit', [
+            'entry' => $entry,
+            'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
+            'platformOptions' => CashflowEntry::platformOptions(),
+        ]);
+    }
+
+    public function confirmDestroyEntry(Request $request, CashflowEntry $entry): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($entry->business_profile_id !== $profile->id, 403);
+
+        return view('app.cashflow.delete', [
+            'entry' => $entry,
+        ]);
+    }
+
     public function updateOpeningBalance(Request $request, EntitlementService $entitlement): RedirectResponse
     {
         /** @var BusinessProfile $profile */
@@ -178,7 +214,9 @@ class CashflowController extends Controller
             'amount_idr' => (int) $validated['amount_idr'],
         ]);
 
-        return back()->with('success', 'Catatan arus kas berhasil diperbarui.');
+        return redirect()
+            ->route('app.cashflow.index', ['date' => $entry->cash_date->toDateString()])
+            ->with('success', 'Catatan arus kas berhasil diperbarui.');
     }
 
     public function destroyEntry(Request $request, CashflowEntry $entry): RedirectResponse
@@ -187,9 +225,12 @@ class CashflowController extends Controller
         $profile = $request->attributes->get('activeProfile');
         abort_if($entry->business_profile_id !== $profile->id, 403);
 
+        $cashDate = $entry->cash_date->toDateString();
         $entry->delete();
 
-        return back()->with('success', 'Catatan arus kas dihapus.');
+        return redirect()
+            ->route('app.cashflow.index', ['date' => $cashDate])
+            ->with('success', 'Catatan arus kas dihapus.');
     }
 
     public function exportPdf(Request $request, CashflowExportService $exporter)

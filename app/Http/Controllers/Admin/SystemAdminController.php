@@ -36,6 +36,14 @@ class SystemAdminController extends Controller
         ]);
     }
 
+    public function testWaForm(): View
+    {
+        return view('admin.system.test-wa', [
+            'senderLabel' => (string) config('services.vexahost_wa.sender_label'),
+            'waConfigured' => config('services.vexahost_wa.api_key') !== null && config('services.vexahost_wa.api_key') !== '',
+        ]);
+    }
+
     public function toggleWaLock(Request $request): RedirectResponse
     {
         $current = (bool) AppSetting::getValue('new_wa_registration_locked', false);
@@ -72,10 +80,10 @@ class SystemAdminController extends Controller
         $result = $gateway->sendText($phone62, '[UJI ADMIN] Halo dari Rinciin! Gateway notifikasi WhatsApp berfungsi normal.');
 
         if ($result['ok']) {
-            return back()->with('success', "Uji kirim pesan WA ke +{$phone62} berhasil ({$result['latency_ms']} ms).");
+            return redirect()->route('admin.system.index')->with('success', "Uji kirim pesan WA ke +{$phone62} berhasil ({$result['latency_ms']} ms).");
         }
 
-        return back()->with('error', "Gagal kirim pesan WA: {$result['error']}");
+        return back()->withInput()->with('error', "Gagal kirim pesan WA: {$result['error']}");
     }
 
     public function processDeletion(

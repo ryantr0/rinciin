@@ -96,6 +96,47 @@ class ProductController extends Controller
         return redirect()->route('app.products.index')->with('success', "Kategori \"{$category}\" ditambahkan.");
     }
 
+    public function show(Request $request, Product $product): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($product->business_profile_id !== $profile->id, 403);
+
+        $product->load('hppItems');
+
+        return view('app.products.show', [
+            'product' => $product,
+        ]);
+    }
+
+    public function edit(Request $request, Product $product): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($product->business_profile_id !== $profile->id, 403);
+
+        $categories = $profile->availableCategories();
+        if (! in_array($product->category, $categories, true)) {
+            $categories[] = $product->category;
+        }
+
+        return view('app.products.edit', [
+            'product' => $product,
+            'categories' => $categories,
+        ]);
+    }
+
+    public function confirmDelete(Request $request, Product $product): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($product->business_profile_id !== $profile->id, 403);
+
+        return view('app.products.delete', [
+            'product' => $product,
+        ]);
+    }
+
     public function update(Request $request, Product $product, HppService $hppService): RedirectResponse
     {
         /** @var BusinessProfile $profile */
@@ -137,7 +178,7 @@ class ProductController extends Controller
 
         $hppService->refreshBoncosFlag($product);
 
-        return redirect()->route('app.products.index')->with('success', 'Perubahan menu berhasil disimpan.');
+        return redirect()->route('app.products.show', $product)->with('success', 'Perubahan menu berhasil disimpan.');
     }
 
     public function toggleActive(Request $request, Product $product): JsonResponse|RedirectResponse
@@ -162,7 +203,7 @@ class ProductController extends Controller
             ]);
         }
 
-        return redirect()->route('app.products.index')->with('info', $message);
+        return back()->with('info', $message);
     }
 
     public function destroy(Request $request, Product $product): RedirectResponse

@@ -58,6 +58,7 @@
                  platformCode: @js($demoConfig['platform'] ?? 'shopeefood'),
                  campaignIds: @js($campaigns->whereIn('code', ['platform_mandatory', 'voucher_standar'])->pluck('id')->values()),
                  mandatoryIds: @js($campaigns->where('is_mandatory', true)->pluck('id')->values()),
+                 exclusiveIds: @js($campaigns->whereIn('code', ['voucher_standar', 'voucher_premium'])->pluck('id')->values()),
              })">
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center lg:items-end">
@@ -137,11 +138,18 @@
                                             @foreach ($campaigns as $camp)
                                                 <label class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border text-[11px] font-normal cursor-pointer {{ $camp->is_mandatory ? 'bg-[#F4F4F5] border-[#E4E4E7]' : 'bg-white border-[#E4E4E7]' }}">
                                                     <span class="flex items-center gap-2 min-w-0">
-                                                        <input type="checkbox"
-                                                               value="{{ $camp->id }}"
-                                                               {{ $camp->is_mandatory ? 'checked disabled' : '' }}
-                                                               x-model="campaignIds"
-                                                               class="rounded border-[#E4E4E7] text-[#EA580C] focus:ring-[#EA580C] shrink-0">
+                                                        @if ($camp->is_mandatory)
+                                                            <input type="checkbox"
+                                                                   value="{{ $camp->id }}"
+                                                                   checked
+                                                                   disabled
+                                                                   class="rounded border-[#E4E4E7] text-[#EA580C] focus:ring-[#EA580C] shrink-0">
+                                                        @else
+                                                            <input type="checkbox"
+                                                                   :checked="campaignIds.includes({{ $camp->id }})"
+                                                                   @change="toggleDemoCampaign({{ $camp->id }}, '{{ $camp->code }}')"
+                                                                   class="rounded border-[#E4E4E7] text-[#EA580C] focus:ring-[#EA580C] shrink-0">
+                                                        @endif
                                                         <span class="truncate">{{ $camp->label }}</span>
                                                     </span>
                                                     @if ($camp->is_mandatory)
@@ -518,12 +526,37 @@
             demoProducts: initial.demoProducts || [],
             selectedDemoId: initial.selectedDemoId,
             platformCode: initial.platformCode,
-            campaignIds: initial.campaignIds,
-            mandatoryIds: initial.mandatoryIds,
+            campaignIds: (initial.campaignIds || []).map(Number),
+            mandatoryIds: (initial.mandatoryIds || []).map(Number),
+            exclusiveIds: (initial.exclusiveIds || []).map(Number),
             hasCalculated: false,
             loading: false,
             preview: null,
             loginUrl: '{{ route('login') }}',
+            init() {
+                this.$watch('platformCode', (plat) => {
+                    if (plat === 'shopeefood') {
+                        const picked = this.campaignIds.filter(id => this.exclusiveIds.includes(id));
+                        if (picked.length > 1) {
+                            const keep = picked[0];
+                            this.campaignIds = this.campaignIds.filter(id => !this.exclusiveIds.includes(id) || id === keep);
+                        }
+                    }
+                });
+            },
+            toggleDemoCampaign(id, code) {
+                id = Number(id);
+                if (this.campaignIds.includes(id)) {
+                    this.campaignIds = this.campaignIds.filter(cid => cid !== id);
+                    return;
+                }
+                let next = [...this.campaignIds];
+                if (this.platformCode === 'shopeefood' && (code === 'voucher_standar' || code === 'voucher_premium')) {
+                    next = next.filter(cid => !this.exclusiveIds.includes(cid));
+                }
+                next.push(id);
+                this.campaignIds = next;
+            },
             get currentProduct() {
                 return this.demoProducts.find(p => p.id === this.selectedDemoId) || this.demoProducts[0] || {
                     name: 'Ayam Geprek Sambal Matah',

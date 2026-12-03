@@ -26,14 +26,14 @@
                     Panduan lengkap pemakaian 4 menu Rinciin untuk pedagang F&B: Hitung Cepat 4 platform, Rincian HPP tanpa persen, Penjualan & Refund harian, sampai Arus Kas per satuan.
                 </p>
 
-                <button type="button" @click="openModal()"
-                        class="w-full max-w-xl h-12 px-4 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#EA580C] flex items-center justify-between text-sm text-[#71717A] transition">
+                <a href="{{ route('docs.search.page') }}"
+                   class="w-full max-w-xl h-12 px-4 rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#EA580C] flex items-center justify-between text-sm text-[#71717A] transition">
                     <span class="flex items-center gap-2.5 truncate">
                         <svg class="w-4 h-4 text-[#EA580C] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
                         Cari panduan (mis: Hitung Cepat, Alarm Boncos, Refund, Arus Kas)...
                     </span>
                     <kbd class="hidden sm:inline px-2 py-0.5 text-xs font-mono bg-white border border-[#E4E4E7] rounded">Ctrl + K</kbd>
-                </button>
+                </a>
 
                 <div class="flex flex-wrap gap-2 pt-1">
                     <a href="{{ route('docs.show', 'hitung-cepat-4-platform') }}" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Hitung Cepat</a>

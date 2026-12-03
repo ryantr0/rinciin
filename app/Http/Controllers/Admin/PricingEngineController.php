@@ -52,6 +52,13 @@ class PricingEngineController extends Controller
         ]);
     }
 
+    public function editPlatform(Platform $platform): View
+    {
+        return view('admin.pricing.platform-edit', [
+            'platform' => $platform,
+        ]);
+    }
+
     public function updatePlatform(Request $request, Platform $platform): RedirectResponse
     {
         $validated = $request->validate([
@@ -85,7 +92,14 @@ class PricingEngineController extends Controller
             'created_at' => now(),
         ]);
 
-        return back()->with('success', "Tarif {$platform->name} berhasil disimpan ke live.");
+        return redirect()->route('admin.pricing.index')->with('success', "Tarif {$platform->name} berhasil disimpan ke live.");
+    }
+
+    public function editCampaign(Campaign $campaign): View
+    {
+        return view('admin.pricing.campaign-edit', [
+            'campaign' => $campaign,
+        ]);
     }
 
     public function updateCampaign(Request $request, Campaign $campaign): RedirectResponse
@@ -104,7 +118,7 @@ class PricingEngineController extends Controller
             'is_active' => $campaign->is_mandatory ? true : $request->boolean('is_active', true),
         ]);
 
-        return back()->with('success', "Campaign {$campaign->label} diperbarui.");
+        return redirect()->route('admin.pricing.index')->with('success', "Campaign {$campaign->label} diperbarui.");
     }
 
     public function simulate(Request $request, PricingEngineService $pricing): JsonResponse

@@ -1,7 +1,5 @@
 <x-layouts.admin title="Mesin Harga Platform & Satuan Kas" activeTab="pricing">
     <div x-data="{
-            editPlatform: null,
-            editCampaign: null,
             simHpp: 14000,
             simOffline: 20000,
             simPlatform: '{{ $platforms->first()?->code ?? 'shopeefood' }}',
@@ -57,11 +55,10 @@
                                 <div class="flex items-center gap-2">
                                     <span class="text-[11px] text-[#71717A]">Dicek {{ $pl->last_audited_at?->translatedFormat('d M') ?? '-' }}</span>
                                     <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C]">{{ $pl->is_active ? 'Aktif' : 'Nonaktif' }}</span>
-                                    <button type="button"
-                                            @click="editPlatform = { id: {{ $pl->id }}, name: @js($pl->name), commission_rate: {{ $pl->commission_rate }}, fixed_fee_idr: {{ $pl->fixed_fee_idr }}, vat_on_commission_rate: {{ $pl->vat_on_commission_rate }}, rounding_step_idr: {{ $pl->rounding_step_idr }}, audit_note: @js($pl->audit_note ?? ''), is_active: {{ $pl->is_active ? 'true' : 'false' }} }"
-                                            class="h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs font-bold cursor-pointer">
+                                    <a href="{{ route('admin.pricing.platform.edit', $pl) }}"
+                                       class="inline-flex items-center h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs font-bold">
                                         Ubah Tarif
-                                    </button>
+                                    </a>
                                 </div>
                             </div>
                         @endforeach
@@ -78,11 +75,10 @@
                                     <div class="font-bold text-xs sm:text-sm">{{ $camp->label }}</div>
                                     <div class="text-[11px] text-[#71717A]">Subsidi @rupiah($camp->subsidy_idr)</div>
                                 </div>
-                                <button type="button"
-                                        @click="editCampaign = { id: {{ $camp->id }}, label: @js($camp->label), subsidy_idr: {{ $camp->subsidy_idr }}, promo_rate: {{ $camp->promo_rate }}, is_active: {{ $camp->is_active ? 'true' : 'false' }}, is_mandatory: {{ $camp->is_mandatory ? 'true' : 'false' }} }"
-                                        class="px-3 py-1 rounded-full text-xs font-bold {{ $camp->is_mandatory ? 'bg-[#EA580C] text-white' : 'bg-white border border-[#E4E4E7]' }} cursor-pointer">
-                                    {{ $camp->is_mandatory ? 'Wajib' : ($camp->is_active ? 'Aktif · Ubah' : 'Nonaktif') }}
-                                </button>
+                                <a href="{{ route('admin.pricing.campaign.edit', $camp) }}"
+                                   class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold {{ $camp->is_mandatory ? 'bg-[#EA580C] text-white' : 'bg-white border border-[#E4E4E7] hover:border-[#EA580C]' }}">
+                                    {{ $camp->is_mandatory ? 'Wajib · Ubah' : ($camp->is_active ? 'Aktif · Ubah' : 'Nonaktif · Ubah') }}
+                                </a>
                             </div>
                         @endforeach
                     </div>
@@ -156,88 +152,6 @@
                             <span>Untung: <span x-text="simResult.net_profit_idr < 0 ? '-Rp ' : '+Rp '"></span><span x-text="fmt(simResult.net_profit_idr)"></span></span>
                         </div>
                     </div>
-                </template>
-            </div>
-        </div>
-
-        {{-- GAP-13 Modal Edit Platform --}}
-        <div x-show="editPlatform" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="editPlatform = null" class="w-full max-w-md bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Ubah Tarif <span x-text="editPlatform?.name"></span></h3>
-                <template x-if="editPlatform">
-                    <form method="POST" :action="`/admin/mesin-harga/platform/${editPlatform.id}`" class="space-y-3">
-                        @csrf @method('PUT')
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Faktor Komisi (desimal)</label>
-                                <input type="number" step="0.0001" name="commission_rate" x-model="editPlatform.commission_rate" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Fee Tetap (Rp)</label>
-                                <input type="number" name="fixed_fee_idr" x-model="editPlatform.fixed_fee_idr" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold mb-1">PPN Atas Komisi (0 = off)</label>
-                                <input type="number" step="0.01" name="vat_on_commission_rate" x-model="editPlatform.vat_on_commission_rate" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Pembulatan Harga (Rp)</label>
-                                <select name="rounding_step_idr" x-model="editPlatform.rounding_step_idr" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                                    <option value="100">Rp 100</option>
-                                    <option value="500">Rp 500</option>
-                                    <option value="1000">Rp 1.000</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Catatan Audit Settlement</label>
-                            <input type="text" name="audit_note" x-model="editPlatform.audit_note" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm">
-                        </div>
-                        <label class="flex items-center gap-2 text-xs font-semibold">
-                            <input type="checkbox" name="is_active" value="1" x-model="editPlatform.is_active" class="rounded text-[#EA580C]">
-                            <span>Aktif di kalkulator merchant</span>
-                        </label>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" @click="editPlatform = null" class="h-10 px-4 rounded-xl border border-[#E4E4E7] text-xs font-semibold">Batal</button>
-                            <button type="submit" class="h-10 px-5 rounded-xl bg-[#EA580C] text-white text-xs font-bold">Terapkan Tarif ke Live</button>
-                        </div>
-                    </form>
-                </template>
-            </div>
-        </div>
-
-        {{-- GAP-13 Modal Edit Campaign --}}
-        <div x-show="editCampaign" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="editCampaign = null" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Ubah Campaign Global</h3>
-                <template x-if="editCampaign">
-                    <form method="POST" :action="`/admin/mesin-harga/campaign/${editCampaign.id}`" class="space-y-3">
-                        @csrf @method('PUT')
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Label Tampilan</label>
-                            <input type="text" name="label" x-model="editCampaign.label" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-bold">
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Subsidi Nominal (Rp)</label>
-                                <input type="number" name="subsidy_idr" x-model="editCampaign.subsidy_idr" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Promo Rate (desimal)</label>
-                                <input type="number" step="0.001" name="promo_rate" x-model="editCampaign.promo_rate" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] font-bold">
-                            </div>
-                        </div>
-                        <label class="flex items-center gap-2 text-xs font-semibold" x-show="!editCampaign.is_mandatory">
-                            <input type="checkbox" name="is_active" value="1" x-model="editCampaign.is_active" class="rounded text-[#EA580C]">
-                            <span>Aktif di kalkulator</span>
-                        </label>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" @click="editCampaign = null" class="h-10 px-4 rounded-xl border border-[#E4E4E7] text-xs font-semibold">Batal</button>
-                            <button type="submit" class="h-10 px-5 rounded-xl bg-[#EA580C] text-white text-xs font-bold">Simpan Campaign</button>
-                        </div>
-                    </form>
                 </template>
             </div>
         </div>

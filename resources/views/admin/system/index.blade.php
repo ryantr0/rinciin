@@ -1,5 +1,5 @@
 <x-layouts.admin title="Akses WhatsApp, CMS & Catatan Audit" activeTab="system">
-    <div x-data="{ testOtpModal: false }" class="space-y-6">
+    <div class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-xl sm:text-2xl font-extrabold text-[#18181B]">Akses WhatsApp, CMS &amp; Catatan Audit</h1>
             <div class="flex items-center gap-2">
@@ -48,9 +48,9 @@
                         <div class="text-[#71717A]">Belum ada akun masuk.</div>
                     @endforelse
                 </div>
-                <button type="button" @click="testOtpModal = true" class="w-full h-11 rounded-xl border border-[#E4E4E7] hover:border-[#EA580C] font-bold text-xs cursor-pointer">
+                <a href="{{ route('admin.system.test-wa.form') }}" class="w-full h-11 rounded-xl border border-[#E4E4E7] hover:border-[#EA580C] font-bold text-xs inline-flex items-center justify-center">
                     Uji Kirim Pesan Notifikasi WhatsApp
-                </button>
+                </a>
             </div>
 
             {{-- Public Content CMS Hub --}}
@@ -143,22 +143,5 @@
             </div>
         </div>
 
-        {{-- GAP-13 Modal Uji Kirim OTP --}}
-        <div x-show="testOtpModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="testOtpModal = false" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Uji Kirim Notifikasi WhatsApp</h3>
-                <form method="POST" action="{{ route('admin.system.test-otp') }}" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-xs font-bold mb-1">Nomor WhatsApp Tujuan</label>
-                        <input type="tel" name="test_whatsapp" required placeholder="0812-8845-2190" class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-bold">
-                    </div>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" @click="testOtpModal = false" class="h-10 px-4 rounded-xl border border-[#E4E4E7] text-xs font-semibold">Batal</button>
-                        <button type="submit" class="h-10 px-5 rounded-xl bg-[#EA580C] text-white text-xs font-bold">Kirim Sekarang</button>
-                    </div>
-                </form>
-            </div>
-        </div>
     </div>
 </x-layouts.admin>

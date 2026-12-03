@@ -24,6 +24,7 @@ Route::get('/sitemap.xml', [LandingController::class, 'sitemap'])->name('system.
 // Docs Hub, Legal & Pusat Bantuan UU PDP
 Route::get('/docs', [DocsController::class, 'index'])->name('docs.index');
 Route::get('/docs/cari', [DocsController::class, 'search'])->name('docs.search');
+Route::get('/docs/pencarian', [DocsController::class, 'searchPage'])->name('docs.search.page');
 Route::get('/docs/{slug}', [DocsController::class, 'show'])->name('docs.show');
 Route::get('/docs/{slug}/unduh', [DocsController::class, 'downloadMarkdown'])->name('docs.download');
 
@@ -51,33 +52,43 @@ Route::prefix('app')
         Route::get('/hitung-cepat', [CalculatorController::class, 'index'])->name('calculator.index');
         Route::post('/hitung-cepat', [CalculatorController::class, 'calculate'])->name('calculator.calculate');
 
-        // Menu 2: Tambah Menu + Kategori + Toggle Aktif + Sub Rincian HPP (2x gratis per fitur)
+        // Menu 2: Tambah Menu + Detail/Ubah/Hapus + Kategori + Toggle Aktif + Sub Rincian HPP (2x gratis per fitur)
         Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
         Route::post('/produk', [ProductController::class, 'store'])->name('products.store');
         Route::post('/produk/kategori', [ProductController::class, 'storeCategory'])->name('products.categories.store');
-        Route::patch('/produk/{product}/toggle', [ProductController::class, 'toggleActive'])->name('products.toggle');
-        Route::put('/produk/{product}', [ProductController::class, 'update'])->name('products.update');
-        Route::delete('/produk/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
-        Route::get('/produk/{product}/hpp', [ProductHppController::class, 'edit'])->name('products.hpp.edit');
-        Route::put('/produk/{product}/hpp', [ProductHppController::class, 'update'])->name('products.hpp.update');
+        Route::get('/produk/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');
+        Route::get('/produk/{product}/ubah', [ProductController::class, 'edit'])->whereNumber('product')->name('products.edit');
+        Route::get('/produk/{product}/hapus', [ProductController::class, 'confirmDelete'])->whereNumber('product')->name('products.delete');
+        Route::patch('/produk/{product}/toggle', [ProductController::class, 'toggleActive'])->whereNumber('product')->name('products.toggle');
+        Route::put('/produk/{product}', [ProductController::class, 'update'])->whereNumber('product')->name('products.update');
+        Route::delete('/produk/{product}', [ProductController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
+        Route::get('/produk/{product}/hpp', [ProductHppController::class, 'edit'])->whereNumber('product')->name('products.hpp.edit');
+        Route::put('/produk/{product}/hpp', [ProductHppController::class, 'update'])->whereNumber('product')->name('products.hpp.update');
 
         // Menu 3: Penjualan & Pendapatan Harian + Catat Terjual & Refund (2x gratis)
         Route::get('/penjualan', [SalesController::class, 'index'])->name('sales.index');
         Route::get('/penjualan/catat', [SalesController::class, 'create'])->name('sales.create');
         Route::post('/penjualan/terjual', [SalesController::class, 'storeSale'])->name('sales.store');
-        Route::put('/penjualan/terjual/{sale}', [SalesController::class, 'updateSale'])->name('sales.update');
-        Route::delete('/penjualan/terjual/{sale}', [SalesController::class, 'destroySale'])->name('sales.destroy');
+        Route::get('/penjualan/terjual/{sale}/ubah', [SalesController::class, 'editSale'])->whereNumber('sale')->name('sales.edit');
+        Route::get('/penjualan/terjual/{sale}/hapus', [SalesController::class, 'confirmDestroySale'])->whereNumber('sale')->name('sales.delete');
+        Route::put('/penjualan/terjual/{sale}', [SalesController::class, 'updateSale'])->whereNumber('sale')->name('sales.update');
+        Route::delete('/penjualan/terjual/{sale}', [SalesController::class, 'destroySale'])->whereNumber('sale')->name('sales.destroy');
         Route::post('/penjualan/refund', [SalesController::class, 'storeRefund'])->name('refunds.store');
-        Route::put('/penjualan/refund/{refund}', [SalesController::class, 'updateRefund'])->name('refunds.update');
-        Route::delete('/penjualan/refund/{refund}', [SalesController::class, 'destroyRefund'])->name('refunds.destroy');
+        Route::get('/penjualan/refund/{refund}/ubah', [SalesController::class, 'editRefund'])->whereNumber('refund')->name('refunds.edit');
+        Route::get('/penjualan/refund/{refund}/hapus', [SalesController::class, 'confirmDestroyRefund'])->whereNumber('refund')->name('refunds.delete');
+        Route::put('/penjualan/refund/{refund}', [SalesController::class, 'updateRefund'])->whereNumber('refund')->name('refunds.update');
+        Route::delete('/penjualan/refund/{refund}', [SalesController::class, 'destroyRefund'])->whereNumber('refund')->name('refunds.destroy');
 
         // Menu 4: Arus Kas Detail & Export PDF/CSV (2x gratis)
         Route::get('/arus-kas', [CashflowController::class, 'index'])->name('cashflow.index');
         Route::get('/arus-kas/input', [CashflowController::class, 'create'])->name('cashflow.create');
+        Route::get('/arus-kas/saldo-awal', [CashflowController::class, 'editOpeningBalance'])->name('cashflow.opening.edit');
         Route::post('/arus-kas/saldo-awal', [CashflowController::class, 'updateOpeningBalance'])->name('cashflow.opening.update');
         Route::post('/arus-kas/entri', [CashflowController::class, 'storeEntry'])->name('cashflow.store');
-        Route::put('/arus-kas/entri/{entry}', [CashflowController::class, 'updateEntry'])->name('cashflow.update');
-        Route::delete('/arus-kas/entri/{entry}', [CashflowController::class, 'destroyEntry'])->name('cashflow.destroy');
+        Route::get('/arus-kas/entri/{entry}/ubah', [CashflowController::class, 'editEntry'])->whereNumber('entry')->name('cashflow.entry.edit');
+        Route::get('/arus-kas/entri/{entry}/hapus', [CashflowController::class, 'confirmDestroyEntry'])->whereNumber('entry')->name('cashflow.entry.delete');
+        Route::put('/arus-kas/entri/{entry}', [CashflowController::class, 'updateEntry'])->whereNumber('entry')->name('cashflow.update');
+        Route::delete('/arus-kas/entri/{entry}', [CashflowController::class, 'destroyEntry'])->whereNumber('entry')->name('cashflow.destroy');
         Route::get('/arus-kas/rekap/pdf', [CashflowController::class, 'exportPdf'])->name('cashflow.export.pdf');
         Route::get('/arus-kas/rekap/csv', [CashflowController::class, 'exportCsv'])->name('cashflow.export.csv');
 
@@ -93,10 +104,13 @@ Route::prefix('app')
         // Profil Header & Multi-Profil Usaha
         Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+        Route::get('/profil/usaha/tambah', [ProfileController::class, 'createBusiness'])->name('profile.businesses.create');
         Route::post('/profil/usaha', [ProfileController::class, 'storeBusiness'])->name('profile.businesses.store');
-        Route::post('/profil/usaha/{business}/pilih', [ProfileController::class, 'switchBusiness'])->name('profile.businesses.switch');
-        Route::put('/profil/usaha/{business}', [ProfileController::class, 'updateBusiness'])->name('profile.businesses.update');
-        Route::delete('/profil/usaha/{business}', [ProfileController::class, 'destroyBusiness'])->name('profile.businesses.destroy');
+        Route::get('/profil/usaha/{business}/ubah', [ProfileController::class, 'editBusiness'])->whereNumber('business')->name('profile.businesses.edit');
+        Route::get('/profil/usaha/{business}/hapus', [ProfileController::class, 'confirmDestroyBusiness'])->whereNumber('business')->name('profile.businesses.delete');
+        Route::post('/profil/usaha/{business}/pilih', [ProfileController::class, 'switchBusiness'])->whereNumber('business')->name('profile.businesses.switch');
+        Route::put('/profil/usaha/{business}', [ProfileController::class, 'updateBusiness'])->whereNumber('business')->name('profile.businesses.update');
+        Route::delete('/profil/usaha/{business}', [ProfileController::class, 'destroyBusiness'])->whereNumber('business')->name('profile.businesses.destroy');
         Route::post('/impersonasi/keluar', [ProfileController::class, 'exitImpersonation'])->name('impersonate.exit');
     });
 

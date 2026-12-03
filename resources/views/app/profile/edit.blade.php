@@ -1,13 +1,13 @@
 <x-layouts.app title="Profil & Pengaturan Akun" activeMenu="profile" headerTitle="Profil & Pengaturan Akun" :backUrl="route('app.calculator.index')" headerBadge="Dibuka dari Header · Non-Sidebar">
-    <div x-data="{ addBusinessModal: false, renameBusiness: null }" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {{-- Left Column: Multi-Profil Switcher + Form Data Akun --}}
         <div class="lg:col-span-7 bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-6">
             <div class="space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="font-extrabold text-base text-[#18181B]">Kelola & Tambah Profil Usaha</h2>
-                    <button type="button" @click="addBusinessModal = true" class="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold cursor-pointer">
+                    <a href="{{ route('app.profile.businesses.create') }}" class="inline-flex items-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold">
                         + Tambah Profil Usaha
-                    </button>
+                    </a>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -26,12 +26,9 @@
                                         <button type="submit" class="text-xs font-bold text-[#EA580C] hover:underline cursor-pointer">Pilih Usaha Ini</button>
                                     </form>
                                 @endif
-                                <button type="button" @click="renameBusiness = { id: {{ $prof->id }}, name: @js($prof->business_name_optional) }" class="text-xs font-semibold text-[#18181B] hover:underline cursor-pointer">Ubah Nama</button>
+                                <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-semibold text-[#18181B] hover:underline">Ubah Nama</a>
                                 @if ($profiles->count() > 1)
-                                    <form method="POST" action="{{ route('app.profile.businesses.destroy', $prof) }}" onsubmit="return confirm('Hapus cabang usaha ini?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="text-xs font-semibold text-[#18181B] hover:underline cursor-pointer">Hapus</button>
-                                    </form>
+                                    <a href="{{ route('app.profile.businesses.delete', $prof) }}" class="text-xs font-semibold text-[#DC2626] hover:underline">Hapus</a>
                                 @endif
                             </div>
                         </div>
@@ -157,42 +154,6 @@
                         Keluar dari Akun (Logout)
                     </button>
                 </form>
-            </div>
-        </div>
-
-        {{-- GAP-09 Modal Tambah Profil Usaha --}}
-        <div x-show="addBusinessModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="addBusinessModal = false" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Tambah Profil Usaha Baru</h3>
-                <p class="text-xs text-[#71717A]">Langganan Pro Anda langsung berlaku untuk semua profil usaha baru.</p>
-                <form method="POST" action="{{ route('app.profile.businesses.store') }}" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="block text-xs font-bold mb-1">Nama Cabang / Usaha</label>
-                        <input type="text" name="business_name_optional" required placeholder="Contoh: Kopi Sebelah" class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] font-bold focus:border-[#EA580C] outline-none">
-                    </div>
-                    <div class="flex justify-end gap-2">
-                        <button type="button" @click="addBusinessModal = false" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold">Batal</button>
-                        <button type="submit" class="h-11 px-5 rounded-xl bg-[#EA580C] text-white text-sm font-bold">Buat & Aktifkan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {{-- GAP-09 Modal Ubah Nama Cabang --}}
-        <div x-show="renameBusiness" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="renameBusiness = null" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Ubah Nama Usaha</h3>
-                <template x-if="renameBusiness">
-                    <form method="POST" :action="`/app/profil/usaha/${renameBusiness.id}`" class="space-y-4">
-                        @csrf @method('PUT')
-                        <input type="text" name="business_name_optional" x-model="renameBusiness.name" required class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] font-bold focus:border-[#EA580C] outline-none">
-                        <div class="flex justify-end gap-2">
-                            <button type="button" @click="renameBusiness = null" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold">Batal</button>
-                            <button type="submit" class="h-11 px-5 rounded-xl bg-[#EA580C] text-white text-sm font-bold">Simpan</button>
-                        </div>
-                    </form>
-                </template>
             </div>
         </div>
     </div>

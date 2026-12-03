@@ -15,9 +15,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-[#FAFAFA] text-[#18181B] antialiased min-h-screen flex flex-col"
-      x-data="docsSearchModal()"
-      @keydown.window.ctrl.k.prevent="openModal()"
-      @keydown.window.meta.k.prevent="openModal()">
+      @keydown.window.ctrl.k.prevent="window.location.href = '{{ route('docs.search.page') }}'"
+      @keydown.window.meta.k.prevent="window.location.href = '{{ route('docs.search.page') }}'">
 
     {{-- Sticky Top Navbar --}}
     <header class="sticky top-0 z-40 bg-[#FFFFFF]/95 backdrop-blur border-b border-[#E4E4E7]">
@@ -31,14 +30,14 @@
                 </a>
                 <span class="px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase rounded-md bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">DOCS</span>
 
-                <button type="button" @click="openModal()"
-                        class="hidden md:flex items-center justify-between w-72 lg:w-80 h-10 px-3 rounded-xl bg-[#F8F9FA] border border-[#E4E4E7] text-sm text-[#71717A] hover:border-[#EA580C] transition">
+                <a href="{{ route('docs.search.page') }}"
+                   class="hidden md:flex items-center justify-between w-72 lg:w-80 h-10 px-3 rounded-xl bg-[#F8F9FA] border border-[#E4E4E7] text-sm text-[#71717A] hover:border-[#EA580C] transition">
                     <span class="flex items-center gap-2 truncate">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
                         Cari panduan atau pasal...
                     </span>
                     <kbd class="px-1.5 py-0.5 text-[11px] font-mono bg-white border border-[#E4E4E7] rounded text-[#52525B]">Ctrl K</kbd>
-                </button>
+                </a>
             </div>
 
             <nav class="hidden lg:flex items-center gap-6 text-sm font-medium">
@@ -49,9 +48,9 @@
             </nav>
 
             <div class="flex items-center gap-2">
-                <button type="button" @click="openModal()" class="md:hidden w-10 h-10 rounded-xl border border-[#E4E4E7] bg-white flex items-center justify-center text-[#52525B]" aria-label="Cari dokumentasi">
+                <a href="{{ route('docs.search.page') }}" class="md:hidden w-10 h-10 rounded-xl border border-[#E4E4E7] bg-white flex items-center justify-center text-[#52525B]" aria-label="Cari dokumentasi">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z"/></svg>
-                </button>
+                </a>
                 <a href="{{ auth()->check() ? route('app.calculator.index') : route('login') }}"
                    class="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition whitespace-nowrap">
                     {{ auth()->check() ? 'Buka Aplikasi' : 'Masuk via WhatsApp' }}
@@ -118,7 +117,5 @@
             <span class="px-2.5 py-1 rounded-lg border border-[#E4E4E7] text-[#52525B] bg-[#FAFAFA]">IDR (Rp) · Tanpa Persen</span>
         </div>
     </footer>
-
-    <x-docs-search-modal />
 </body>
 </html>

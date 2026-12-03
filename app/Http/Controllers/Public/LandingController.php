@@ -83,6 +83,14 @@ class LandingController extends Controller
         ]);
 
         $platform = Platform::query()->where('code', $validated['platform_code'])->firstOrFail();
+
+        if ($pricing->hasConflictingShopeeVouchers($platform, $validated['campaign_ids'] ?? [])) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Untuk ShopeeFood, pilih salah satu antara Subsidi Voucher Eksklusif Standar atau Subsidi Voucher Eksklusif Premium+.',
+            ], 422);
+        }
+
         $selectedCampaigns = Campaign::query()
             ->where('is_active', true)
             ->whereIn('id', $validated['campaign_ids'] ?? [])

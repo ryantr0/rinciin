@@ -146,6 +146,15 @@ class CalculatorController extends Controller
 
         $platform = Platform::query()->where('code', $validated['platform_code'])->where('is_active', true)->firstOrFail();
 
+        if ($pricing->hasConflictingShopeeVouchers($platform, $validated['campaign_ids'] ?? [])) {
+            $msg = 'Untuk ShopeeFood, pilih salah satu antara Subsidi Voucher Eksklusif Standar atau Subsidi Voucher Eksklusif Premium+.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $msg], 422);
+            }
+
+            return back()->withInput()->with('error', $msg);
+        }
+
         $calculation = $pricing->calculateAndPersist(
             $profile,
             $product,

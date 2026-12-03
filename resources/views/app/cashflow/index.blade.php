@@ -1,5 +1,5 @@
 <x-layouts.app title="Arus Kas Harian" activeMenu="cashflow" headerTitle="Arus Kas Harian & Input Detail" :headerBadge="'Menu 4 · '.$date->translatedFormat('d M Y')">
-    <div x-data="{ openingModal: false, editingEntry: null }" class="space-y-5">
+    <div class="space-y-5">
         {{-- Date Picker + Mobile CTA (GAP-06) --}}
         <div class="flex flex-wrap items-center justify-between gap-3">
             <x-date-pill :date="$date" routeName="app.cashflow.index" />
@@ -20,10 +20,10 @@
                             <div class="text-xl sm:text-2xl font-medium tabular-nums mt-0.5">@rupiah($summary['saldo_kas_akhir'])</div>
                         </div>
                         {{-- GAP-08: Clickable Opening Balance Chip --}}
-                        <button type="button" @click="openingModal = true"
-                                class="px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-medium backdrop-blur transition cursor-pointer">
+                        <a href="{{ route('app.cashflow.opening.edit', ['date' => $date->toDateString()]) }}"
+                           class="inline-flex items-center px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-medium backdrop-blur transition">
                             Saldo Awal: @rupiah($summary['opening_balance_idr']) ✎
-                        </button>
+                        </a>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-white/25 text-xs font-medium tabular-nums">
                         <div class="px-2.5 py-2 rounded-xl bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
@@ -70,11 +70,8 @@
                                     </div>
                                     <div class="text-[#15803D] mt-0.5">{{ $inc->formattedQty() }} {{ $inc->unit_name }} · Input Arus Kas</div>
                                     <div class="flex gap-3 mt-1.5">
-                                        <button type="button" @click="editingEntry = { id: {{ $inc->id }}, entry_type: 'masuk', expense_category: 'other_income', platform_code: @js($inc->platform_code ?? 'offline'), description: @js($inc->description), qty: {{ $inc->qty }}, unit_name: @js($inc->unit_name), amount_idr: {{ $inc->amount_idr }} }" class="text-[11px] font-semibold text-[#18181B] underline cursor-pointer">Ubah</button>
-                                        <form method="POST" action="{{ route('app.cashflow.destroy', $inc) }}" onsubmit="return confirm('Hapus catatan kas ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="text-[11px] font-semibold text-[#18181B] underline cursor-pointer">Hapus</button>
-                                        </form>
+                                        <a href="{{ route('app.cashflow.entry.edit', $inc) }}" class="text-[11px] font-semibold text-[#18181B] underline">Ubah</a>
+                                        <a href="{{ route('app.cashflow.entry.delete', $inc) }}" class="text-[11px] font-semibold text-[#DC2626] underline">Hapus</a>
                                     </div>
                                 </div>
                                 <span class="font-extrabold text-[#16A34A] tabular-nums shrink-0">+@rupiah($inc->amount_idr)</span>
@@ -117,11 +114,8 @@
                                     </div>
                                     <div class="text-[#991B1B] mt-0.5">{{ $exp->formattedQty() }} {{ $exp->unit_name }} · {{ $exp->expense_category->label() }}</div>
                                     <div class="flex gap-3 mt-1.5">
-                                        <button type="button" @click="editingEntry = { id: {{ $exp->id }}, entry_type: 'keluar', expense_category: @js($exp->expense_category->value), platform_code: @js($exp->platform_code ?? 'offline'), description: @js($exp->description), qty: {{ $exp->qty }}, unit_name: @js($exp->unit_name), amount_idr: {{ $exp->amount_idr }} }" class="text-[11px] font-semibold text-[#18181B] underline cursor-pointer">Ubah</button>
-                                        <form method="POST" action="{{ route('app.cashflow.destroy', $exp) }}" onsubmit="return confirm('Hapus catatan kas ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="text-[11px] font-semibold text-[#18181B] underline cursor-pointer">Hapus</button>
-                                        </form>
+                                        <a href="{{ route('app.cashflow.entry.edit', $exp) }}" class="text-[11px] font-semibold text-[#18181B] underline">Ubah</a>
+                                        <a href="{{ route('app.cashflow.entry.delete', $exp) }}" class="text-[11px] font-semibold text-[#DC2626] underline">Hapus</a>
                                     </div>
                                 </div>
                                 <span class="font-extrabold text-[#DC2626] tabular-nums shrink-0">-@rupiah($exp->amount_idr)</span>
@@ -169,69 +163,6 @@
             {{-- Right Desktop Form --}}
             <div class="hidden lg:block lg:col-span-6">
                 @include('app.cashflow.partials.entry-form', ['date' => $date, 'summary' => $summary, 'units' => $units, 'platformOptions' => $platformOptions])
-            </div>
-        </div>
-
-        {{-- GAP-08 Modal Set Saldo Kas Awal --}}
-        <div x-show="openingModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="openingModal = false" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Atur Saldo Kas Awal</h3>
-                <p class="text-xs text-[#71717A]">
-                    {{ $summary['is_opening_manual_override'] ? 'Tanggal ini memakai angka saldo awal yang Anda set manual.' : 'Saat ini otomatis meneruskan Saldo Kas Akhir hari kemarin.' }}
-                </p>
-                <form method="POST" action="{{ route('app.cashflow.opening.update') }}" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="cash_date" value="{{ $date->toDateString() }}">
-                    <x-rupiah-input name="opening_balance_idr" :value="$summary['opening_balance_idr']" required />
-                    <div class="flex justify-end gap-2">
-                        <button type="button" @click="openingModal = false" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold">Batal</button>
-                        <button type="submit" class="h-11 px-5 rounded-xl bg-[#EA580C] text-white text-sm font-bold">Simpan Saldo</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        {{-- GAP-07 Modal Edit Entri Kas --}}
-        <div x-show="editingEntry" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="editingEntry = null" class="w-full max-w-md bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Ubah Catatan Arus Kas</h3>
-                <template x-if="editingEntry">
-                    <form method="POST" :action="`/app/arus-kas/entri/${editingEntry.id}`" class="space-y-3">
-                        @csrf @method('PUT')
-                        <input type="hidden" name="entry_type" x-model="editingEntry.entry_type">
-                        <input type="hidden" name="expense_category" x-model="editingEntry.expense_category">
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Platform / Sumber</label>
-                            <select name="platform_code" x-model="editingEntry.platform_code" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] bg-white text-sm font-semibold">
-                                @foreach ($platformOptions as $opt)
-                                    <option value="{{ $opt['code'] }}">{{ $opt['name'] }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Keterangan / Nama Item</label>
-                            <input type="text" name="description" x-model="editingEntry.description" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-semibold">
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Qty</label>
-                                <input type="number" name="qty" step="0.01" x-model="editingEntry.qty" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-bold tabular-nums">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Satuan</label>
-                                <input type="text" name="unit_name" x-model="editingEntry.unit_name" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-bold">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Nominal (Rp)</label>
-                            <input type="number" name="amount_idr" x-model="editingEntry.amount_idr" min="100" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-bold tabular-nums">
-                        </div>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" @click="editingEntry = null" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold">Batal</button>
-                            <button type="submit" class="h-11 px-5 rounded-xl bg-[#EA580C] text-white text-sm font-bold">Simpan Perubahan</button>
-                        </div>
-                    </form>
-                </template>
             </div>
         </div>
     </div>

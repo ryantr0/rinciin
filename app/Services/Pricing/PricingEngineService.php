@@ -15,6 +15,24 @@ use InvalidArgumentException;
 class PricingEngineService
 {
     /**
+     * Untuk ShopeeFood, Subsidi Voucher Eksklusif Standar dan Premium+ hanya boleh dipilih salah satu.
+     *
+     * @param  array<int, int|string>  $campaignIds
+     */
+    public function hasConflictingShopeeVouchers(Platform $platform, array $campaignIds): bool
+    {
+        if ($platform->code !== 'shopeefood' || $campaignIds === []) {
+            return false;
+        }
+
+        return Campaign::query()
+            ->where('is_active', true)
+            ->whereIn('id', $campaignIds)
+            ->whereIn('code', ['voucher_standar', 'voucher_premium'])
+            ->count() > 1;
+    }
+
+    /**
      * Hitung simulasi harga jual menggunakan rumus V1 yang selaras mockup A03/D01/M06.
      *
      * @param  Collection<int, Campaign>  $selectedCampaigns

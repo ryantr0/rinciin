@@ -514,5 +514,31 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($user)->get('/app/hitung-cepat')
             ->assertOk()
             ->assertSee('Pudding Mangga');
+
+        // ShopeeFood hanya boleh pilih salah satu Voucher Eksklusif (Standar ATAU Premium+)
+        $standar = Campaign::query()->where('code', 'voucher_standar')->firstOrFail();
+        $premium = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
+        $flash = Campaign::query()->where('code', 'flash_sale')->firstOrFail();
+
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $menu->id,
+            'platform_code' => 'shopeefood',
+            'campaign_ids' => [$standar->id, $premium->id],
+        ])->assertSessionHas('error');
+
+        $this->postJson('/demo/hitung', [
+            'product_name' => 'Pudding Mangga',
+            'hpp_idr' => 7000,
+            'offline_idr' => 15000,
+            'platform_code' => 'shopeefood',
+            'campaign_ids' => [$standar->id, $premium->id],
+        ])->assertStatus(422);
+
+        // Salah satu Voucher Eksklusif + Flash Sale tetap valid di ShopeeFood
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $menu->id,
+            'platform_code' => 'shopeefood',
+            'campaign_ids' => [$premium->id, $flash->id],
+        ])->assertRedirect();
     }
 }

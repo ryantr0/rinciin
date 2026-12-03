@@ -18,39 +18,12 @@
             categorySaving: false,
             activeStates: @js($activeStates),
             togglingId: null,
-            detailProduct: null,
-            editingProduct: null,
-            deletingProduct: null,
             categoryCount(cat) {
                 if (cat === 'Semua') return this.productCategories.length;
                 return this.productCategories.filter(c => c === cat).length;
             },
             isMenuActive(id) {
                 return Boolean(this.activeStates[id]);
-            },
-            openDetail(prod) {
-                this.detailProduct = {
-                    ...prod,
-                    is_active: this.isMenuActive(prod.id),
-                };
-            },
-            openEdit(prod) {
-                this.editingProduct = { ...prod };
-            },
-            openDelete(prod) {
-                this.deletingProduct = { id: prod.id, name: prod.name };
-            },
-            editFromDetail() {
-                if (!this.detailProduct) return;
-                const item = { ...this.detailProduct };
-                this.detailProduct = null;
-                this.openEdit(item);
-            },
-            deleteFromDetail() {
-                if (!this.detailProduct) return;
-                const item = { ...this.detailProduct };
-                this.detailProduct = null;
-                this.openDelete(item);
             },
             async saveNewCategory() {
                 const trimmed = (this.newCategoryName || '').trim();
@@ -101,9 +74,6 @@
                     const data = await res.json();
                     if (res.ok && typeof data.is_active === 'boolean') {
                         this.activeStates[id] = data.is_active;
-                        if (this.detailProduct && this.detailProduct.id === id) {
-                            this.detailProduct.is_active = data.is_active;
-                        }
                     } else {
                         this.activeStates[id] = prev;
                     }
@@ -259,23 +229,6 @@
 
                         <div class="border-t border-[#E4E4E7]">
                             @foreach ($products as $prod)
-                                @php
-                                    $menuPayload = [
-                                        'id' => $prod->id,
-                                        'name' => $prod->name,
-                                        'category' => $prod->category,
-                                        'offline_price_idr' => $prod->offline_price_idr,
-                                        'cached_hpp_idr' => $prod->cached_hpp_idr,
-                                        'is_boncos' => (bool) $prod->is_boncos,
-                                        'photo_url' => $prod->photoUrl(),
-                                        'hpp_url' => route('app.products.hpp.edit', $prod),
-                                        'hpp_items' => $prod->hppItems->map(fn ($item) => [
-                                            'group_type' => $item->group_type->value,
-                                            'item_name' => $item->item_name,
-                                            'cost_idr' => $item->cost_idr,
-                                        ])->values()->all(),
-                                    ];
-                                @endphp
                                 <div x-show="filterCategory === 'Semua' || filterCategory === @js($prod->category)"
                                      class="py-3.5 border-b border-[#E4E4E7] last:border-b-0 flex items-center justify-between gap-3 transition-opacity"
                                      :class="!isMenuActive({{ $prod->id }}) ? 'opacity-60' : ''">
@@ -302,14 +255,13 @@
                                                 Harga Offline: <span class="font-medium text-[#18181B]">@rupiah($prod->offline_price_idr)</span>
                                                 · Modal HPP: <span class="font-medium text-[#18181B]">@rupiah($prod->cached_hpp_idr)</span>
                                             </div>
-                                            {{-- Detail di bawah produk tanpa background -> isi HPP, Ubah, dan Hapus --}}
+                                            {{-- Detail di bawah produk tanpa background -> buka halaman Detail Menu --}}
                                             <div>
-                                                <button type="button"
-                                                        @click="openDetail(@js($menuPayload))"
-                                                        class="inline-flex items-center gap-1 pt-0.5 text-xs font-medium cursor-pointer hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
+                                                <a href="{{ route('app.products.show', $prod) }}"
+                                                   class="inline-flex items-center gap-1 pt-0.5 text-xs font-medium hover:underline {{ $prod->is_boncos ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
                                                     <span>{{ $prod->is_boncos ? 'Boncos · Detail' : 'Detail' }}</span>
                                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                                                </button>
+                                                </a>
                                             </div>
                                         </div>
                                     </div>
@@ -345,165 +297,6 @@
                         <a href="{{ route('app.products.hpp.edit', $boncos) }}" class="shrink-0 text-xs font-bold text-[#DC2626] underline">Cek HPP -&gt;</a>
                     </div>
                 @endforeach
-            </div>
-        </div>
-
-        {{-- Modal Detail Menu (isi: Rincian HPP, Ubah, dan Hapus) --}}
-        <div x-show="detailProduct" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="detailProduct = null" class="w-full max-w-lg bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-5 max-h-[88dvh] overflow-y-auto">
-                <template x-if="detailProduct">
-                    <div class="space-y-5">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <template x-if="detailProduct.photo_url">
-                                    <img :src="detailProduct.photo_url" :alt="detailProduct.name" class="w-12 h-12 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
-                                </template>
-                                <template x-if="!detailProduct.photo_url">
-                                    <span class="w-12 h-12 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center text-[#EA580C] shrink-0">
-                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                    </span>
-                                </template>
-                                <div class="min-w-0">
-                                    <h3 class="font-medium text-base text-[#18181B] truncate" x-text="detailProduct.name"></h3>
-                                    <div class="flex items-center gap-1.5 mt-1 flex-wrap">
-                                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#F4F4F5] text-[#52525B]" x-text="detailProduct.category"></span>
-                                        <span class="text-[11px] px-2 py-0.5 rounded-full"
-                                              :class="detailProduct.is_active ? 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]' : 'bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]'"
-                                              x-text="detailProduct.is_active ? 'Aktif' : 'Nonaktif'"></span>
-                                    </div>
-                                </div>
-                            </div>
-                            <button type="button" @click="detailProduct = null" class="w-8 h-8 rounded-full border border-[#E4E4E7] text-[#71717A] hover:text-[#18181B] flex items-center justify-center shrink-0 cursor-pointer" aria-label="Tutup">×</button>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2.5">
-                            <div class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] p-3">
-                                <div class="text-[11px] text-[#71717A]">Harga Offline</div>
-                                <div class="text-sm font-medium tabular-nums text-[#18181B] mt-0.5" x-text="'Rp ' + fmt(detailProduct.offline_price_idr)"></div>
-                            </div>
-                            <div class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] p-3">
-                                <div class="text-[11px] text-[#71717A]">Modal HPP</div>
-                                <div class="text-sm font-medium tabular-nums text-[#18181B] mt-0.5" x-text="'Rp ' + fmt(detailProduct.cached_hpp_idr)"></div>
-                            </div>
-                            <div class="rounded-xl p-3 border"
-                                 :class="(detailProduct.offline_price_idr - detailProduct.cached_hpp_idr) < 0 ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-[#FFF7ED] border-[#FED7AA]'">
-                                <div class="text-[11px]" :class="(detailProduct.offline_price_idr - detailProduct.cached_hpp_idr) < 0 ? 'text-[#DC2626]' : 'text-[#C2410C]'">Laba Offline</div>
-                                <div class="text-sm font-medium tabular-nums mt-0.5"
-                                     :class="(detailProduct.offline_price_idr - detailProduct.cached_hpp_idr) < 0 ? 'text-[#DC2626]' : 'text-[#EA580C]'"
-                                     x-text="((detailProduct.offline_price_idr - detailProduct.cached_hpp_idr) < 0 ? '-Rp ' : '+Rp ') + fmt(detailProduct.offline_price_idr - detailProduct.cached_hpp_idr)"></div>
-                            </div>
-                        </div>
-
-                        {{-- Isi Detail 1: Rincian HPP --}}
-                        <div class="rounded-2xl border border-[#E4E4E7] p-4 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-sm font-medium text-[#18181B]">Rincian HPP (Bahan &amp; Kemasan)</span>
-                                <a :href="detailProduct.hpp_url"
-                                   class="px-3 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-medium transition">
-                                    Atur HPP -&gt;
-                                </a>
-                            </div>
-
-                            <template x-if="detailProduct.hpp_items && detailProduct.hpp_items.length > 0">
-                                <div class="divide-y divide-[#E4E4E7] text-xs">
-                                    <template x-for="(hpp, idx) in detailProduct.hpp_items" :key="idx">
-                                        <div class="py-2 flex items-center justify-between gap-2">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <span class="px-2 py-0.5 rounded bg-[#F4F4F5] text-[#52525B] text-[10px] shrink-0"
-                                                      x-text="hpp.group_type === 'bahan_baku' ? 'Bahan' : 'Kemasan'"></span>
-                                                <span class="text-[#18181B] truncate" x-text="hpp.item_name"></span>
-                                            </div>
-                                            <span class="font-medium tabular-nums text-[#18181B] shrink-0" x-text="'Rp ' + fmt(hpp.cost_idr)"></span>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-
-                            <template x-if="!detailProduct.hpp_items || detailProduct.hpp_items.length === 0">
-                                <p class="text-xs text-[#71717A]">Belum ada rincian bahan baku &amp; kemasan. Klik <strong>Atur HPP</strong> untuk mengisi modal per porsi.</p>
-                            </template>
-                        </div>
-
-                        {{-- Isi Detail 2: Aksi Ubah & Hapus --}}
-                        <div class="flex items-center justify-between gap-2.5 pt-1 border-t border-[#E4E4E7]">
-                            <button type="button"
-                                    @click="deleteFromDetail()"
-                                    class="h-10 px-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-medium text-[#DC2626] cursor-pointer">
-                                Hapus Menu
-                            </button>
-                            <button type="button"
-                                    @click="editFromDetail()"
-                                    class="h-10 px-5 rounded-xl border border-[#E4E4E7] hover:border-[#EA580C] bg-white text-xs font-medium text-[#18181B] cursor-pointer">
-                                Ubah Menu
-                            </button>
-                        </div>
-                    </div>
-                </template>
-            </div>
-        </div>
-
-        {{-- Modal Edit Menu --}}
-        <div x-show="editingProduct" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="editingProduct = null" class="w-full max-w-md bg-white rounded-2xl border border-[#E4E4E7] p-5 space-y-4">
-                <h3 class="font-medium text-base text-[#18181B]">Ubah Data Menu</h3>
-                <template x-if="editingProduct">
-                    <form method="POST" :action="`/app/produk/${editingProduct.id}`" enctype="multipart/form-data" class="space-y-4">
-                        @csrf
-                        @method('PUT')
-                        <div class="space-y-2">
-                            <label class="block text-xs font-medium text-[#52525B]">Foto Menu (Opsional)</label>
-                            <div class="flex items-center gap-3">
-                                <template x-if="editingProduct.photo_url">
-                                    <img :src="editingProduct.photo_url" :alt="editingProduct.name" class="w-12 h-12 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
-                                </template>
-                                <input type="file" name="photo" accept="image/png,image/jpeg,image/webp"
-                                       class="block w-full text-xs text-[#52525B] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#FED7AA] file:text-xs file:font-medium file:bg-[#FFF7ED] file:text-[#C2410C] cursor-pointer">
-                            </div>
-                            <template x-if="editingProduct.photo_url">
-                                <label class="inline-flex items-center gap-1.5 text-xs text-[#71717A] cursor-pointer">
-                                    <input type="checkbox" name="remove_photo" value="1" class="rounded border-[#E4E4E7] text-[#EA580C]">
-                                    <span>Hapus foto menu</span>
-                                </label>
-                            </template>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-[#52525B] mb-1">Nama Menu</label>
-                            <input type="text" name="name" x-model="editingProduct.name" required class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal outline-none focus:border-[#EA580C]">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-[#52525B] mb-1">Kategori</label>
-                            <select name="category" x-model="editingProduct.category" class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal outline-none">
-                                <template x-for="catOpt in categories" :key="catOpt">
-                                    <option :value="catOpt" x-text="catOpt"></option>
-                                </template>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-[#52525B] mb-1">Harga Offline (Rp)</label>
-                            <input type="number" name="offline_price_idr" x-model="editingProduct.offline_price_idr" min="500" required class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-medium tabular-nums outline-none focus:border-[#EA580C]">
-                        </div>
-                        <div class="flex items-center justify-end gap-2 pt-2">
-                            <button type="button" @click="editingProduct = null" class="h-10 px-4 rounded-xl border border-[#E4E4E7] text-xs font-medium text-[#52525B] cursor-pointer">Batal</button>
-                            <button type="submit" class="h-10 px-4 rounded-xl bg-[#EA580C] text-white text-xs font-medium cursor-pointer">Simpan Perubahan</button>
-                        </div>
-                    </form>
-                </template>
-            </div>
-        </div>
-
-        {{-- Modal Konfirmasi Hapus Menu (dibuka dari dalam Detail) --}}
-        <div x-show="deletingProduct" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="deletingProduct = null" class="w-full max-w-sm bg-white rounded-3xl border border-[#FECACA] p-6 space-y-4">
-                <h3 class="font-medium text-lg text-[#DC2626]">Hapus Menu?</h3>
-                <p class="text-sm text-[#52525B]">Menu <strong x-text="deletingProduct?.name"></strong> akan dihapus dari daftar. Catatan penjualan lama tetap tersimpan rapi.</p>
-                <template x-if="deletingProduct">
-                    <form method="POST" :action="`/app/produk/${deletingProduct.id}`" class="flex justify-end gap-2">
-                        @csrf
-                        @method('DELETE')
-                        <button type="button" @click="deletingProduct = null" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-medium text-[#52525B] cursor-pointer">Batal</button>
-                        <button type="submit" class="h-11 px-5 rounded-xl bg-[#DC2626] text-white text-sm font-medium cursor-pointer">Ya, Hapus</button>
-                    </form>
-                </template>
             </div>
         </div>
     </div>

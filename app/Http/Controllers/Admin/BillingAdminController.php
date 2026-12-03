@@ -57,6 +57,33 @@ class BillingAdminController extends Controller
         ]);
     }
 
+    public function editSettings(GatewayRegistry $registry): View
+    {
+        return view('admin.billing.settings', [
+            'priceIdr' => (int) AppSetting::getValue('subscription_price_idr', 12000),
+            'freeQuota' => (int) AppSetting::getValue('free_calc_quota', 2),
+            'activeGateway' => $registry->activeCode(),
+        ]);
+    }
+
+    public function show(Subscription $subscription): View
+    {
+        $subscription->load(['user.businessProfiles', 'verifiedByAdmin']);
+
+        return view('admin.billing.show', [
+            'subscription' => $subscription,
+        ]);
+    }
+
+    public function confirmForm(Subscription $subscription): View
+    {
+        $subscription->load('user');
+
+        return view('admin.billing.approve', [
+            'subscription' => $subscription,
+        ]);
+    }
+
     public function updateSettings(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -70,7 +97,7 @@ class BillingAdminController extends Controller
         AppSetting::setValue('free_calc_quota', (int) $validated['free_calc_quota'], $adminId);
         AppSetting::setValue('active_qris_gateway', $validated['active_qris_gateway'], $adminId);
 
-        return back()->with('success', 'Pengaturan paket, kuota gratis & gateway QRIS diperbarui.');
+        return redirect()->route('admin.billing.index')->with('success', 'Pengaturan paket, kuota gratis & gateway QRIS diperbarui.');
     }
 
     public function approveManual(
@@ -91,7 +118,7 @@ class BillingAdminController extends Controller
             $request->ip()
         );
 
-        return back()->with('success', "Tagihan {$subscription->invoice_code} berhasil dikonfirmasi LUNAS.");
+        return redirect()->route('admin.billing.show', $subscription)->with('success', "Tagihan {$subscription->invoice_code} berhasil dikonfirmasi LUNAS.");
     }
 
     public function resendQr(Subscription $subscription, SubscriptionBillingService $billing): RedirectResponse

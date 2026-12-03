@@ -106,6 +106,28 @@ class SalesController extends Controller
         return back()->with('success', "Berhasil catat {$qty} porsi {$product->name}.");
     }
 
+    public function editSale(Request $request, DailySale $sale): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($sale->business_profile_id !== $profile->id, 403);
+
+        return view('app.sales.edit-sale', [
+            'sale' => $sale,
+        ]);
+    }
+
+    public function confirmDestroySale(Request $request, DailySale $sale): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($sale->business_profile_id !== $profile->id, 403);
+
+        return view('app.sales.delete-sale', [
+            'sale' => $sale,
+        ]);
+    }
+
     public function updateSale(Request $request, DailySale $sale): RedirectResponse
     {
         /** @var BusinessProfile $profile */
@@ -126,7 +148,9 @@ class SalesController extends Controller
             'total_profit_idr' => $totalProfit,
         ]);
 
-        return back()->with('success', 'Jumlah porsi terjual berhasil diperbarui.');
+        return redirect()
+            ->route('app.sales.index', ['date' => $sale->sale_date->toDateString()])
+            ->with('success', 'Jumlah porsi terjual berhasil diperbarui.');
     }
 
     public function destroySale(Request $request, DailySale $sale): RedirectResponse
@@ -135,9 +159,12 @@ class SalesController extends Controller
         $profile = $request->attributes->get('activeProfile');
         abort_if($sale->business_profile_id !== $profile->id, 403);
 
+        $saleDate = $sale->sale_date->toDateString();
         $sale->delete();
 
-        return back()->with('success', 'Catatan penjualan dihapus.');
+        return redirect()
+            ->route('app.sales.index', ['date' => $saleDate])
+            ->with('success', 'Catatan penjualan dihapus.');
     }
 
     public function storeRefund(Request $request, EntitlementService $entitlement): RedirectResponse
@@ -190,6 +217,28 @@ class SalesController extends Controller
         return back()->with('success', 'Catatan produk direfund berhasil disimpan.');
     }
 
+    public function editRefund(Request $request, DailyRefund $refund): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($refund->business_profile_id !== $profile->id, 403);
+
+        return view('app.sales.edit-refund', [
+            'refund' => $refund,
+        ]);
+    }
+
+    public function confirmDestroyRefund(Request $request, DailyRefund $refund): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($refund->business_profile_id !== $profile->id, 403);
+
+        return view('app.sales.delete-refund', [
+            'refund' => $refund,
+        ]);
+    }
+
     public function updateRefund(Request $request, DailyRefund $refund): RedirectResponse
     {
         /** @var BusinessProfile $profile */
@@ -210,7 +259,9 @@ class SalesController extends Controller
             'manual_refund_idr' => (int) $validated['manual_refund_idr'],
         ]);
 
-        return back()->with('success', 'Catatan refund berhasil diperbarui.');
+        return redirect()
+            ->route('app.sales.index', ['date' => $refund->sale_date->toDateString()])
+            ->with('success', 'Catatan refund berhasil diperbarui.');
     }
 
     public function destroyRefund(Request $request, DailyRefund $refund): RedirectResponse
@@ -219,9 +270,12 @@ class SalesController extends Controller
         $profile = $request->attributes->get('activeProfile');
         abort_if($refund->business_profile_id !== $profile->id, 403);
 
+        $refundDate = $refund->sale_date->toDateString();
         $refund->delete();
 
-        return back()->with('success', 'Catatan refund dihapus.');
+        return redirect()
+            ->route('app.sales.index', ['date' => $refundDate])
+            ->with('success', 'Catatan refund dihapus.');
     }
 
     private function parseDate(?string $raw): Carbon

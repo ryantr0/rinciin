@@ -1,5 +1,5 @@
 <x-layouts.app title="Penjualan & Pendapatan Harian" activeMenu="sales" headerTitle="Penjualan & Pendapatan Harian" :headerBadge="'Tanggal: '.$date->translatedFormat('d M Y')">
-    <div x-data="{ editingSale: null, editingRefund: null }" class="space-y-5">
+    <div class="space-y-5">
         {{-- Header Date Picker Bar (GAP-06) --}}
         <div class="flex flex-wrap items-center justify-between gap-3">
             <x-date-pill :date="$date" routeName="app.sales.index" />
@@ -51,11 +51,8 @@
                                             {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
                                         </div>
                                         <div class="flex items-center gap-3 mt-1">
-                                            <button type="button" @click="editingSale = { id: {{ $sale->id }}, name: @js($sale->product_name_snapshot), qty: {{ $sale->qty }} }" class="text-[11px] font-medium text-[#18181B] hover:underline cursor-pointer">Ubah</button>
-                                            <form method="POST" action="{{ route('app.sales.destroy', $sale) }}" onsubmit="return confirm('Hapus catatan penjualan ini?')">
-                                                @csrf @method('DELETE')
-                                                <button type="submit" class="text-[11px] font-medium text-[#18181B] hover:underline cursor-pointer">Hapus</button>
-                                            </form>
+                                            <a href="{{ route('app.sales.edit', $sale) }}" class="text-[11px] font-medium text-[#18181B] hover:underline">Ubah</a>
+                                            <a href="{{ route('app.sales.delete', $sale) }}" class="text-[11px] font-medium text-[#18181B] hover:underline">Hapus</a>
                                         </div>
                                     </div>
                                 </div>
@@ -82,14 +79,9 @@
                             <div class="min-w-0 space-y-0.5">
                                 <div class="font-bold text-sm text-[#DC2626]">{{ $refund->item_note }}</div>
                                 <div class="text-xs text-[#991B1B]">Customer: {{ $refund->customer_name }} · No. Order: {{ $refund->order_number }}</div>
-                                <div class="flex items-center gap-2 pt-1">
-                                    <button type="button"
-                                            @click="editingRefund = { id: {{ $refund->id }}, item_note: @js($refund->item_note), customer_name: @js($refund->customer_name), order_number: @js($refund->order_number), manual_refund_idr: {{ $refund->manual_refund_idr }} }"
-                                            class="text-[11px] font-semibold text-[#18181B] underline cursor-pointer">Ubah</button>
-                                    <form method="POST" action="{{ route('app.refunds.destroy', $refund) }}" onsubmit="return confirm('Hapus catatan refund ini?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="text-[11px] font-semibold text-[#18181B] underline cursor-pointer">Hapus</button>
-                                    </form>
+                                <div class="flex items-center gap-3 pt-1">
+                                    <a href="{{ route('app.refunds.edit', $refund) }}" class="text-[11px] font-semibold text-[#18181B] underline">Ubah</a>
+                                    <a href="{{ route('app.refunds.delete', $refund) }}" class="text-[11px] font-semibold text-[#18181B] underline">Hapus</a>
                                 </div>
                             </div>
                             <span class="font-extrabold text-sm tabular-nums text-[#DC2626] shrink-0">-@rupiah($refund->manual_refund_idr)</span>
@@ -124,61 +116,6 @@
             {{-- Right Desktop Forms --}}
             <div class="hidden lg:block lg:col-span-6">
                 @include('app.sales.partials.forms', ['products' => $products, 'date' => $date])
-            </div>
-        </div>
-
-        {{-- GAP-07 Modal Edit Penjualan --}}
-        <div x-show="editingSale" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="editingSale = null" class="w-full max-w-sm bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg">Ubah Jumlah Terjual</h3>
-                <template x-if="editingSale">
-                    <form method="POST" :action="`/app/penjualan/terjual/${editingSale.id}`" class="space-y-4">
-                        @csrf @method('PUT')
-                        <div class="text-sm font-bold text-[#52525B]" x-text="editingSale.name"></div>
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Jumlah Porsi</label>
-                            <input type="number" name="qty" x-model="editingSale.qty" min="1" required class="w-full h-12 px-4 rounded-xl border border-[#E4E4E7] font-bold tabular-nums">
-                        </div>
-                        <div class="flex justify-end gap-2">
-                            <button type="button" @click="editingSale = null" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold">Batal</button>
-                            <button type="submit" class="h-11 px-5 rounded-xl bg-[#EA580C] text-white text-sm font-bold">Simpan</button>
-                        </div>
-                    </form>
-                </template>
-            </div>
-        </div>
-
-        {{-- GAP-07 Modal Edit Refund --}}
-        <div x-show="editingRefund" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/40 backdrop-blur-xs">
-            <div @click.outside="editingRefund = null" class="w-full max-w-md bg-white rounded-3xl border border-[#FECACA] p-6 space-y-4">
-                <h3 class="font-extrabold text-lg text-[#DC2626]">Ubah Catatan Refund</h3>
-                <template x-if="editingRefund">
-                    <form method="POST" :action="`/app/penjualan/refund/${editingRefund.id}`" class="space-y-3">
-                        @csrf @method('PUT')
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Nama Menu</label>
-                            <input type="text" name="item_note" x-model="editingRefund.item_note" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-semibold">
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Nama Customer</label>
-                                <input type="text" name="customer_name" x-model="editingRefund.customer_name" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-semibold">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold mb-1">Nomor Order</label>
-                                <input type="text" name="order_number" x-model="editingRefund.order_number" required class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] text-sm font-semibold">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold mb-1">Nominal Refund (Rp)</label>
-                            <input type="number" name="manual_refund_idr" x-model="editingRefund.manual_refund_idr" min="100" required class="w-full h-11 px-3 rounded-xl border border-[#FECACA] text-sm font-bold text-[#DC2626] tabular-nums">
-                        </div>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" @click="editingRefund = null" class="h-11 px-4 rounded-xl border border-[#E4E4E7] text-sm font-semibold">Batal</button>
-                            <button type="submit" class="h-11 px-5 rounded-xl bg-[#DC2626] text-white text-sm font-bold">Simpan Perubahan</button>
-                        </div>
-                    </form>
-                </template>
             </div>
         </div>
     </div>

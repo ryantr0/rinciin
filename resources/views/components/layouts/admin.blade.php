@@ -2,6 +2,7 @@
     'title' => 'Admin Rinciin',
     'activeTab' => 'dashboard',
     'pendingQrisCount' => 0,
+    'backUrl' => null,
 ])
 @php
     $admin = auth('admin')->user();
@@ -116,13 +117,19 @@
                             :title="ciut ? 'Tampilkan sidebar' : 'Sembunyikan sidebar'">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
                     </button>
-                    <a href="{{ route('admin.dashboard') }}" class="lg:hidden flex items-center gap-2">
-                        <span class="w-9 h-9 rounded-xl bg-white border border-[#E4E4E7] p-1 flex items-center justify-center">
-                            <img src="/images/rinciin/rinciin-icon-192.png" alt="Rinciin" class="w-full h-full object-contain">
-                        </span>
-                        <span class="font-bold text-base">Admin Rinciin</span>
-                    </a>
-                    <span class="hidden lg:inline font-bold text-base tracking-tight text-[#18181B]">{{ $title }}</span>
+                    @if ($backUrl)
+                        <a href="{{ $backUrl }}" class="w-9 h-9 rounded-full border border-[#E4E4E7] bg-white flex items-center justify-center text-[#18181B] hover:border-[#EA580C] transition shrink-0" aria-label="Kembali">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        </a>
+                    @else
+                        <a href="{{ route('admin.dashboard') }}" class="lg:hidden flex items-center gap-2">
+                            <span class="w-9 h-9 rounded-xl bg-white border border-[#E4E4E7] p-1 flex items-center justify-center">
+                                <img src="/images/rinciin/rinciin-icon-192.png" alt="Rinciin" class="w-full h-full object-contain">
+                            </span>
+                            <span class="font-bold text-base">Admin Rinciin</span>
+                        </a>
+                    @endif
+                    <span class="{{ $backUrl ? 'inline' : 'hidden lg:inline' }} font-bold text-base tracking-tight text-[#18181B]">{{ $title }}</span>
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Live</span>
