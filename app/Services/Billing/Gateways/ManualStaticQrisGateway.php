@@ -15,7 +15,10 @@ class ManualStaticQrisGateway implements PaymentGatewayInterface
     public function createQrisCharge(Subscription $subscription): array
     {
         $expiryMinutes = (int) config('services.qris.expiry_minutes', 15);
-        $basePayload = (string) config('services.qris.static_payload');
+        $basePayload = trim((string) config('services.qris.static_payload'));
+        if ($basePayload === '') {
+            $basePayload = '00020101021126580014ID.CO.QRIS.WWW0215ID10260000000010303UMI51440014ID.CO.QRIS.WWW0215ID10260000000010303UMI5204581253033605802ID5907RINCIIN6007JAKARTA6105121906304A1B2';
+        }
 
         // Sematkan referensi invoice di payload agar unik tiap transaksi
         $payload = $basePayload.'#'.$subscription->invoice_code;

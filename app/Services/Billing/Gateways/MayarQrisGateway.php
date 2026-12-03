@@ -126,6 +126,7 @@ class MayarQrisGateway implements PaymentGatewayInterface
                 'failed' => false,
                 'expired' => $subscription->isQrisExpired(),
                 'gateway_reference' => $subscription->gateway_reference,
+                'api_reached' => false,
             ];
         }
 
@@ -150,6 +151,7 @@ class MayarQrisGateway implements PaymentGatewayInterface
             'failed' => in_array($status, ['failed', 'cancelled', 'void'], true),
             'expired' => $isExpired || $subscription->isQrisExpired(),
             'gateway_reference' => (string) ($data['id'] ?? $subscription->gateway_reference),
+            'api_reached' => true,
         ];
     }
 
@@ -215,14 +217,9 @@ class MayarQrisGateway implements PaymentGatewayInterface
 
     public function parseWebhookPayload(Request $request): array
     {
-        $event = strtolower((string) ($request->input('event') ?? $request->input('event.received') ?? ''));
+        $event = strtolower(trim((string) ($request->input('event') ?? $request->input('event.received') ?? '')));
         $data = (array) $request->input('data', $request->all());
         $extraData = (array) ($data['extraData'] ?? []);
-
-        $rawStatus = $data['status'] ?? null;
-        $statusStr = is_bool($rawStatus)
-            ? ($rawStatus ? 'paid' : 'unpaid')
-            : strtolower((string) $rawStatus);
 
         if ($event === 'testing') {
             return [
@@ -233,6 +230,25 @@ class MayarQrisGateway implements PaymentGatewayInterface
                 'is_expired' => false,
             ];
         }
+
+        $paidEvents = ['payment.received', 'payment.success', 'invoice.paid'];
+        $ignoredNonPaidEvents = [
+            'payment.reminder',
+            'invoice.created',
+            'membership.newmemberregistered',
+            'membership.memberexpired',
+            'membership.memberunsubscribed',
+            'shipper.status',
+        ];
+
+        $rawStatus = $data['status'] ?? null;
+        $statusStr = is_bool($rawStatus)
+            ? ''
+            : strtolower(trim((string) $rawStatus));
+
+        $isExplicitPaidString = in_array($statusStr, ['paid', 'settled', 'completed', 'success'], true);
+        $isExplicitUnpaid = ($rawStatus === false)
+            || in_array($statusStr, ['unpaid', 'created', 'pending', 'expired', 'closed', 'failed', 'cancelled', 'void'], true);
 
         $invoiceCode = (string) ($extraData['invoice_code'] ?? $extraData['invoice_number'] ?? '');
         if ($invoiceCode === '') {
@@ -251,10 +267,19 @@ class MayarQrisGateway implements PaymentGatewayInterface
             ?? ''
         );
 
-        $isPaid = ($event === 'payment.received' && $rawStatus !== false && $statusStr !== 'unpaid')
-            || in_array($statusStr, ['paid', 'settled', 'completed', 'success'], true);
+        $isPaid = false;
+        if (! in_array($event, $ignoredNonPaidEvents, true) && ! $isExplicitUnpaid) {
+            if (in_array($event, $paidEvents, true)) {
+                $isPaid = $rawStatus === true || $statusStr === '' || $isExplicitPaidString;
+            } elseif ($event === '' && $isExplicitPaidString) {
+                $isPaid = true;
+            }
+        }
 
-        $isExpired = ! $isPaid && in_array($statusStr, ['expired', 'closed'], true);
+        $isExpired = ! $isPaid && (
+            in_array($event, ['invoice.expired', 'invoice.closed', 'payment.expired'], true)
+            || in_array($statusStr, ['expired', 'closed'], true)
+        );
 
         $eventKey = (string) ($data['id'] ?? $data['transactionId'] ?? $ref ?: uniqid());
 

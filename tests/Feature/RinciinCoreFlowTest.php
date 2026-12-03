@@ -650,15 +650,26 @@ class RinciinCoreFlowTest extends TestCase
                     'link' => 'https://vexahostcloud.myr.id/invoices/abc123',
                 ],
             ], 200),
-            'https://api.mayar.id/hl/v1/invoice/inv-mayar-uuid-001' => \Illuminate\Support\Facades\Http::response([
-                'statusCode' => 200,
-                'messages' => 'success',
-                'data' => [
-                    'id' => 'inv-mayar-uuid-001',
-                    'status' => 'paid',
-                    'paymentUrl' => 'https://vexahostcloud.myr.id/invoices/abc123',
-                ],
-            ], 200),
+            'https://api.mayar.id/hl/v1/invoice/inv-mayar-uuid-001' => \Illuminate\Support\Facades\Http::sequence()
+                ->push([
+                    'statusCode' => 200,
+                    'messages' => 'success',
+                    'data' => [
+                        'id' => 'inv-mayar-uuid-001',
+                        'status' => 'closed',
+                        'transactions' => [['id' => 'tx-created', 'status' => 'created']],
+                    ],
+                ], 200)
+                ->push([
+                    'statusCode' => 200,
+                    'messages' => 'success',
+                    'data' => [
+                        'id' => 'inv-mayar-uuid-001',
+                        'status' => 'paid',
+                        'paymentUrl' => 'https://vexahostcloud.myr.id/invoices/abc123',
+                        'transactions' => [['id' => 'trx-mayar-uuid-001', 'status' => 'paid']],
+                    ],
+                ], 200),
         ]);
 
         $user = User::query()->create([
@@ -689,6 +700,40 @@ class RinciinCoreFlowTest extends TestCase
             'event' => 'testing',
             'data' => ['id' => 'test-ping'],
         ])->assertOk()->assertJson(['ok' => true]);
+
+        // Event pengingat 29 menit (payment.reminder) dengan data.status=true TIDAK BOLEH melunaskan tagihan
+        $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
+            ->postJson('/webhooks/qris/mayar', [
+                'event' => 'payment.reminder',
+                'data' => [
+                    'id' => 'rem-mayar-001',
+                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'status' => true,
+                    'extraData' => ['invoice_code' => $sub->invoice_code],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        $this->assertSame('pending', $sub->fresh()->status->value);
+        $this->assertFalse($user->fresh()->isProActive());
+
+        // Klaim payment.received saat GET /invoice/{id} Mayar masih closed/created wajib ditolak agar tidak lunas palsu
+        $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
+            ->postJson('/webhooks/qris/mayar', [
+                'event' => 'payment.received',
+                'data' => [
+                    'id' => 'trx-bogus-001',
+                    'paymentLinkId' => 'inv-mayar-uuid-001',
+                    'status' => true,
+                    'extraData' => ['invoice_code' => $sub->invoice_code],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true, 'verified_paid' => false]);
+
+        $this->assertNotSame('paid', $sub->fresh()->status->value);
+        $this->assertFalse($user->fresh()->isProActive());
 
         // Webhook payment.received asli pakai header x-callback-token mengaktifkan Pro idempoten
         $this->withHeaders(['x-callback-token' => 'test_mayar_webhook_secret'])
