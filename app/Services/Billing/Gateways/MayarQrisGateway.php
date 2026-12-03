@@ -163,6 +163,7 @@ class MayarQrisGateway implements PaymentGatewayInterface
             $request->header('x-callback-token'),
             $request->header('x-mayar-token'),
             $request->header('x-webhook-token'),
+            $request->header('token'),
             $request->bearerToken(),
             $request->query('token'),
         ];
@@ -173,6 +174,21 @@ class MayarQrisGateway implements PaymentGatewayInterface
                 return true;
             }
         }
+
+        $raw = $request->getContent();
+        $sigHeader = trim((string) ($request->header('x-mayar-signature') ?? $request->header('x-callback-signature') ?? $request->header('x-signature') ?? ''));
+        if ($sigHeader !== '') {
+            $sha256 = hash_hmac('sha256', $raw, $expected);
+            $sha512 = hash_hmac('sha512', $raw, $expected);
+            if (hash_equals($sha256, $sigHeader) || hash_equals($sha512, $sigHeader)) {
+                return true;
+            }
+        }
+
+        \Illuminate\Support\Facades\Log::warning('Mayar webhook signature mismatch', [
+            'header_keys' => array_keys($request->headers->all()),
+            'has_query_token' => $request->query->has('token'),
+        ]);
 
         return false;
     }
