@@ -5,6 +5,7 @@ namespace App\Services\Billing\Gateways;
 use App\Models\Subscription;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class MayarQrisGateway implements PaymentGatewayInterface
@@ -176,18 +177,37 @@ class MayarQrisGateway implements PaymentGatewayInterface
         }
 
         $raw = $request->getContent();
-        $sigHeader = trim((string) ($request->header('x-mayar-signature') ?? $request->header('x-callback-signature') ?? $request->header('x-signature') ?? ''));
+        $sigHeader = trim((string) (
+            $request->header('x-mayar-signature')
+            ?? $request->header('x-callback-signature')
+            ?? $request->header('x-signature')
+            ?? $request->header('x-hub-signature-256')
+            ?? ''
+        ));
+
         if ($sigHeader !== '') {
-            $sha256 = hash_hmac('sha256', $raw, $expected);
-            $sha512 = hash_hmac('sha512', $raw, $expected);
-            if (hash_equals($sha256, $sigHeader) || hash_equals($sha512, $sigHeader)) {
-                return true;
+            $normalizedSig = preg_replace('/^(sha256|sha512)=/i', '', $sigHeader) ?? $sigHeader;
+            $hmacCandidates = [
+                hash_hmac('sha256', $raw, $expected),
+                hash_hmac('sha512', $raw, $expected),
+                base64_encode(hash_hmac('sha256', $raw, $expected, true)),
+                base64_encode(hash_hmac('sha512', $raw, $expected, true)),
+            ];
+
+            foreach ($hmacCandidates as $hmacVal) {
+                if (hash_equals($hmacVal, $normalizedSig) || hash_equals($hmacVal, strtolower($normalizedSig))) {
+                    return true;
+                }
             }
         }
 
-        \Illuminate\Support\Facades\Log::warning('Mayar webhook signature mismatch', [
+        Log::error('Mayar webhook signature mismatch', [
+            'event' => $request->input('event'),
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent(),
             'header_keys' => array_keys($request->headers->all()),
             'has_query_token' => $request->query->has('token'),
+            'sig_header_present' => $sigHeader !== '',
         ]);
 
         return false;
