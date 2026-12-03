@@ -1,0 +1,378 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\PlanStatus;
+use App\Models\Admin;
+use App\Models\AppSetting;
+use App\Models\BusinessProfile;
+use App\Models\Campaign;
+use App\Models\DataDeletionRequest;
+use App\Models\Platform;
+use App\Models\Product;
+use App\Models\Subscription;
+use App\Models\User;
+use App\Services\Billing\SubscriptionBillingService;
+use Database\Seeders\RinciinCoreSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class RinciinCoreFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RinciinCoreSeeder::class);
+    }
+
+    public function test_public_pages_seo_favicon_and_docs_render_cleanly(): void
+    {
+        $landing = $this->get('/');
+        $landing->assertOk()
+            ->assertSee('Hitung harga jual tanpa nombok')
+            ->assertSee('rel="icon"', false)
+            ->assertSee('favicon-64.png', false)
+            ->assertSee('og:title', false)
+            ->assertDontSee('Rp 12.000')
+            ->assertDontSee('flustra.id')
+            ->assertDontSee('pesanvo.com');
+
+        $this->get('/docs')->assertOk()->assertSee('Dokumentasi Lengkap Rinciin');
+        $this->get('/docs/hitung-cepat-4-platform')->assertOk()->assertSee('Hitung Cepat 4 Platform');
+        $this->get('/docs/cari?q=boncos')->assertOk()->assertJsonStructure(['items']);
+        $this->get('/kebijakan-privasi')->assertOk()->assertSee('UU PDP No. 27 Tahun 2022');
+        $this->get('/syarat-ketentuan')->assertOk()->assertSee('Syarat & Ketentuan');
+        $this->get('/bantuan')->assertOk()->assertSee('Penghapusan Akun & Data Permanen');
+        $this->get('/status')->assertOk()->assertSee('Operasional Normal');
+        $this->get('/health')->assertOk()->assertJson(['status' => 'ok']);
+        $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml');
+    }
+
+    public function test_landing_demo_unlocks_via_direct_whatsapp_login_without_otp_and_without_consuming_free_quota(): void
+    {
+        $shopee = Platform::query()->where('code', 'shopeefood')->firstOrFail();
+        $voucher = Campaign::query()->where('code', 'voucher_standar')->firstOrFail();
+
+        $this->postJson('/demo/hitung', [
+            'product_name' => 'Ayam Geprek Sambal Matah',
+            'hpp_idr' => 14000,
+            'offline_idr' => 20000,
+            'platform_code' => $shopee->code,
+            'campaign_ids' => [$voucher->id],
+        ])->assertOk();
+
+        // Langsung masuk cukup pakai nomor WhatsApp tanpa OTP
+        $this->post('/masuk', [
+            'whatsapp_number' => '081288452190',
+        ])->assertRedirect('/app/hitung-cepat');
+
+        $user = User::query()->where('whatsapp_number', '6281288452190')->firstOrFail();
+        $this->assertSame(0, $user->free_calc_used);
+        $this->assertDatabaseHas('products', [
+            'business_profile_id' => $user->businessProfiles()->firstOrFail()->id,
+            'is_sample' => true,
+        ]);
+
+        // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
+        $res = $this->actingAs($user)->get('/app/hitung-cepat');
+        $res->assertOk()->assertSee('Rp 28.500')->assertSee('+Rp 6.200');
+
+        $user->refresh();
+        $this->assertSame(0, $user->free_calc_used);
+    }
+
+    public function test_all_four_menus_open_for_free_user_with_two_free_actions_per_feature(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6281111111111',
+            'plan_status' => PlanStatus::Free,
+            'free_calc_used' => 0,
+            'free_hpp_used' => 0,
+            'free_sales_used' => 0,
+            'free_cashflow_used' => 0,
+        ]);
+        $profile = BusinessProfile::query()->create(['user_id' => $user->id, 'business_name_optional' => 'Warung Uji', 'is_default' => true]);
+        $product = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Es Kopi',
+            'category' => 'Minuman',
+            'offline_price_idr' => 12000,
+            'cached_hpp_idr' => 6500,
+        ]);
+
+        // Semua 4 menu terbuka penuh untuk user gratis
+        $this->actingAs($user)->get('/app/hitung-cepat')->assertOk();
+        $this->actingAs($user)->get('/app/produk')->assertOk();
+        $this->actingAs($user)->get("/app/produk/{$product->id}/hpp")->assertOk();
+        $this->actingAs($user)->get('/app/penjualan')->assertOk();
+        $this->actingAs($user)->get('/app/arus-kas')->assertOk();
+
+        // 1) Menu 1 Hitung Cepat: 2x sukses, ke-3 paywall
+        $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'shopeefood'])->assertRedirect();
+        $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'grabfood'])->assertRedirect();
+        $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'gofood'])
+            ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=calculator');
+
+        // 2) Menu 2 Rincian HPP: 2x simpan sukses, ke-3 paywall
+        $hppPayload = ['items' => [['group_type' => 'bahan_baku', 'item_name' => 'Kopi', 'cost_idr' => 5000]]];
+        $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)->assertRedirect();
+        $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)->assertRedirect();
+        $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)
+            ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=hpp');
+
+        // 3) Menu 3 Penjualan & Refund: 2x catat sukses, ke-3 paywall
+        $this->actingAs($user)->post('/app/penjualan/terjual', ['sale_date' => today()->toDateString(), 'product_id' => $product->id, 'qty' => 2])->assertRedirect();
+        $this->actingAs($user)->post('/app/penjualan/refund', ['sale_date' => today()->toDateString(), 'item_note' => 'Es Kopi', 'customer_name' => 'Ani', 'order_number' => '#1', 'manual_refund_idr' => 12000])->assertRedirect();
+        $this->actingAs($user)->post('/app/penjualan/terjual', ['sale_date' => today()->toDateString(), 'product_id' => $product->id, 'qty' => 1])
+            ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=sales');
+
+        // 4) Menu 4 Arus Kas: 2x entri sukses, ke-3 paywall
+        $entryPayload = ['cash_date' => today()->toDateString(), 'entry_type' => 'keluar', 'expense_category' => 'operational', 'description' => 'Es Batu', 'qty' => 1, 'unit_choice' => 'Pack', 'amount_idr' => 5000];
+        $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)->assertRedirect();
+        $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)->assertRedirect();
+        $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)
+            ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=cashflow');
+    }
+
+    public function test_cashflow_separates_cogs_purchase_from_profit_and_carries_over_opening_balance(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6282222222222',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(20),
+        ]);
+        $profile = BusinessProfile::query()->create(['user_id' => $user->id, 'business_name_optional' => 'Warung Kas', 'is_default' => true]);
+        $product = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Ayam Geprek',
+            'category' => 'Makanan',
+            'offline_price_idr' => 20000,
+            'cached_hpp_idr' => 14000,
+        ]);
+
+        $yesterday = now()->subDay()->toDateString();
+        $today = now()->toDateString();
+
+        // Set Saldo Awal kemarin Rp 500.000
+        $this->actingAs($user)->post('/app/arus-kas/saldo-awal', [
+            'cash_date' => $yesterday,
+            'opening_balance_idr' => 500000,
+        ])->assertRedirect();
+
+        // Terjual 25 porsi kemarin (Omzet 500rb, HPP terpakai 350rb)
+        $this->actingAs($user)->post('/app/penjualan/terjual', [
+            'sale_date' => $yesterday,
+            'product_id' => $product->id,
+            'qty' => 25,
+        ]);
+
+        // Belanja bahan baku Rp 50.000 (cogs_purchase -> tidak memotong Laba Menu 3)
+        $this->actingAs($user)->post('/app/arus-kas/entri', [
+            'cash_date' => $yesterday,
+            'entry_type' => 'keluar',
+            'expense_category' => 'cogs_purchase',
+            'description' => 'Belanja Ayam',
+            'qty' => 2,
+            'unit_choice' => 'Kg',
+            'amount_idr' => 50000,
+        ]);
+
+        // Belanja operasional Gas LPG Rp 25.000 (operational -> memotong Laba & Kas, disertai platform_code)
+        $this->actingAs($user)->post('/app/arus-kas/entri', [
+            'cash_date' => $yesterday,
+            'entry_type' => 'keluar',
+            'expense_category' => 'operational',
+            'platform_code' => 'shopeefood',
+            'description' => 'Gas LPG 3kg',
+            'qty' => 1,
+            'unit_choice' => 'Tabung',
+            'amount_idr' => 25000,
+        ]);
+
+        // Tambahan Uang Masuk dari pencairan GrabFood
+        $this->actingAs($user)->post('/app/arus-kas/entri', [
+            'cash_date' => $yesterday,
+            'entry_type' => 'masuk',
+            'platform_code' => 'grabfood',
+            'description' => 'Pencairan Promo GrabFood',
+            'qty' => 1,
+            'unit_choice' => 'Pack',
+            'amount_idr' => 30000,
+        ]);
+
+        // Refund Rp 20.000
+        $this->actingAs($user)->post('/app/penjualan/refund', [
+            'sale_date' => $yesterday,
+            'item_note' => 'Ayam Geprek (1 porsi)',
+            'customer_name' => 'Budi',
+            'order_number' => '#ORD-01',
+            'manual_refund_idr' => 20000,
+        ]);
+
+        $ledger = app(\App\Services\Ledger\DailyLedgerService::class);
+        $sumYesterday = $ledger->summaryForDate($profile, now()->subDay());
+
+        // Laba Menu 3 = 500.000 - 350.000 - 20.000 - 25.000 = 105.000 (Belanja Bahan 50rb tidak dobel potong)
+        $this->assertSame(105000, $sumYesterday['pendapatan_bersih_usaha']);
+        // Saldo Kas Akhir = 500.000 + (500.000 + 30.000) - (50.000 + 25.000 + 20.000) = 935.000
+        $this->assertSame(935000, $sumYesterday['saldo_kas_akhir']);
+
+        // Verifikasi platform tersimpan, UI hijau/merah, tombol Ubah/Hapus hitam, dan layout boxed desktop Pesanvo
+        $this->actingAs($user)->get("/app/arus-kas?date={$yesterday}")
+            ->assertOk()
+            ->assertSee('ShopeeFood')
+            ->assertSee('GrabFood')
+            ->assertSee('bg-[#F0FDF4]', false)
+            ->assertSee('text-[#16A34A]', false)
+            ->assertSee('bg-[#FEF2F2]', false)
+            ->assertSee('text-[#DC2626]', false)
+            ->assertSee('text-[#18181B]', false)
+            ->assertSee('panel-sidebar', false)
+            ->assertSee('konten-utama', false);
+
+        // Update entri kas juga menyimpan platform_code baru
+        $gasEntry = \App\Models\CashflowEntry::query()->where('description', 'Gas LPG 3kg')->firstOrFail();
+        $this->actingAs($user)->put("/app/arus-kas/entri/{$gasEntry->id}", [
+            'entry_type' => 'keluar',
+            'expense_category' => 'operational',
+            'platform_code' => 'gofood',
+            'description' => 'Gas LPG 3kg',
+            'qty' => 1,
+            'unit_name' => 'Tabung',
+            'amount_idr' => 25000,
+        ])->assertRedirect();
+        $this->assertSame('gofood', $gasEntry->fresh()->platform_code);
+
+        // Hari ini Saldo Awal otomatis carry-over 935.000
+        $sumToday = $ledger->summaryForDate($profile, now());
+        $this->assertSame(935000, $sumToday['opening_balance_idr']);
+    }
+
+    public function test_qris_settlement_is_idempotent_and_unlocks_multiple_business_profiles(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6283333333333',
+            'plan_status' => PlanStatus::Free,
+        ]);
+        BusinessProfile::query()->create(['user_id' => $user->id, 'business_name_optional' => 'Cabang 1', 'is_default' => true]);
+        BusinessProfile::query()->create(['user_id' => $user->id, 'business_name_optional' => 'Cabang 2', 'is_default' => false]);
+
+        $admin = Admin::query()->create([
+            'name' => 'Admin Test',
+            'email' => 'admin@test.local',
+            'password' => 'secret123',
+        ]);
+
+        $billing = app(SubscriptionBillingService::class);
+        $sub = $billing->createQrisInvoice($user);
+
+        $billing->markAsPaid($sub, $admin, 'Mutasi 12.000 OK');
+        $firstExpiry = $user->fresh()->pro_expires_at->copy();
+
+        // Panggilan kedua harus idempotent (tidak menambah +30 hari lagi)
+        $billing->markAsPaid($sub, $admin, 'Duplikat callback');
+        $secondExpiry = $user->fresh()->pro_expires_at;
+
+        $this->assertTrue($user->fresh()->isProActive());
+        $this->assertEquals($firstExpiry->timestamp, $secondExpiry->timestamp);
+        $this->assertSame('paid', $sub->fresh()->status->value);
+    }
+
+    public function test_wa_registration_lock_blocks_only_new_numbers(): void
+    {
+        User::query()->create(['whatsapp_number' => '6284444444444', 'plan_status' => PlanStatus::Free]);
+        AppSetting::setValue('new_wa_registration_locked', true);
+
+        // Nomor baru ditolak saat kunci aktif
+        $this->post('/masuk', ['whatsapp_number' => '085555555555'])
+            ->assertSessionHasErrors('whatsapp_number');
+
+        // Nomor lama tetap langsung masuk
+        $this->post('/masuk', ['whatsapp_number' => '084444444444'])
+            ->assertRedirect('/app/hitung-cepat');
+    }
+
+    public function test_idor_isolation_admin_impersonation_and_uupdp_deletion_flow(): void
+    {
+        $userA = User::query()->create(['whatsapp_number' => '6286666666666', 'plan_status' => PlanStatus::Pro, 'pro_expires_at' => now()->addDays(10)]);
+        $profA = BusinessProfile::query()->create(['user_id' => $userA->id, 'business_name_optional' => 'Usaha A', 'is_default' => true]);
+        $prodA = Product::query()->create(['business_profile_id' => $profA->id, 'name' => 'Rahasia A', 'category' => 'Makanan', 'offline_price_idr' => 15000]);
+
+        $userB = User::query()->create(['whatsapp_number' => '6287777777777', 'plan_status' => PlanStatus::Pro, 'pro_expires_at' => now()->addDays(10)]);
+        BusinessProfile::query()->create(['user_id' => $userB->id, 'business_name_optional' => 'Usaha B', 'is_default' => true]);
+
+        // User B tidak boleh edit/hapus produk User A
+        $this->actingAs($userB)->delete("/app/produk/{$prodA->id}")->assertForbidden();
+        $this->flushSession();
+
+        // User A ajukan penghapusan data via /bantuan -> Admin proses
+        $this->post('/bantuan/hapus-data', [
+            'whatsapp_number' => '086666666666',
+            'requester_name' => 'Pemilik A',
+            'reason' => 'Tutup permanen sesuai hak UU PDP.',
+            'confirm_permanent' => '1',
+        ])->assertRedirect('/bantuan');
+
+        $delReq = DataDeletionRequest::query()->firstOrFail();
+        $admin = Admin::query()->create(['name' => 'Super', 'email' => 'super@test.local', 'password' => 'secret123']);
+
+        $this->actingAs($admin, 'admin')->post("/admin/sistem/pdp/{$delReq->id}/proses", [
+            'action' => 'approve',
+            'admin_note' => 'Terverifikasi UU PDP',
+        ])->assertRedirect();
+
+        $this->assertNotNull($userA->fresh()->anonymized_at);
+        $this->assertDatabaseHas('admin_audit_logs', ['action_code' => 'PROCESS_PDP_DELETE']);
+    }
+
+    public function test_all_merchant_pro_and_admin_pages_render_without_errors(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6289999999999',
+            'full_name_optional' => 'Bu Sari',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(30),
+        ]);
+        $profile = BusinessProfile::query()->create(['user_id' => $user->id, 'business_name_optional' => 'Warung Bu Sari', 'is_default' => true]);
+        $product = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Ayam Geprek',
+            'category' => 'Makanan',
+            'offline_price_idr' => 20000,
+            'cached_hpp_idr' => 14000,
+        ]);
+
+        // All merchant screens
+        $this->actingAs($user)->get('/app/hitung-cepat')->assertOk();
+        $this->actingAs($user)->get('/app/produk')->assertOk();
+        $this->actingAs($user)->get("/app/produk/{$product->id}/hpp")->assertOk();
+        $this->actingAs($user)->get('/app/penjualan')->assertOk();
+        $this->actingAs($user)->get('/app/penjualan/catat')->assertOk();
+        $this->actingAs($user)->get('/app/arus-kas')->assertOk();
+        $this->actingAs($user)->get('/app/arus-kas/input')->assertOk();
+        $this->actingAs($user)->get('/app/arus-kas/rekap/pdf')->assertOk();
+        $this->actingAs($user)->get('/app/arus-kas/rekap/csv')->assertOk();
+        $this->actingAs($user)->get('/app/langganan/riwayat')->assertOk();
+        $this->actingAs($user)->get('/app/profil')->assertOk();
+
+        // Free user Paywall & QRIS checkout screens
+        $freeUser = User::query()->create(['whatsapp_number' => '6288888888888', 'plan_status' => PlanStatus::Free]);
+        BusinessProfile::query()->create(['user_id' => $freeUser->id, 'business_name_optional' => 'Warung Gratis', 'is_default' => true]);
+        $this->flushSession();
+        $this->actingAs($freeUser)->get('/app/langganan')->assertOk();
+        $this->actingAs($freeUser)->post('/app/langganan/qris')->assertRedirect();
+
+        // Admin panel screens
+        $admin = Admin::query()->create(['name' => 'Super Admin', 'email' => 'admin2@test.local', 'password' => 'secret123']);
+        $this->flushSession();
+        $this->get('/admin/login')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin/merchant')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin/mesin-harga')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin/keuangan')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin/sistem')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin/sistem/cms')->assertOk();
+    }
+}

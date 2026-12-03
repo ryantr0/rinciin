@@ -1,0 +1,154 @@
+@php
+    $platformOptions = $platformOptions ?? \App\Models\CashflowEntry::platformOptions();
+@endphp
+<div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-5"
+     x-data="{
+         entryType: '{{ old('entry_type', 'keluar') }}',
+         expenseCategory: '{{ old('expense_category', 'operational') }}',
+         platformCode: '{{ old('platform_code', 'offline') }}',
+         unitChoice: '{{ old('unit_choice', $units->first()?->name ?? 'Kg') }}',
+         amount: {{ (int) old('amount_idr', 0) }},
+         baseIn: {{ (int) $summary['total_kas_masuk'] }},
+         baseOut: {{ (int) $summary['total_kas_keluar_riil'] }},
+         get previewIn() {
+             return this.entryType === 'masuk' ? this.baseIn + (parseInt(this.amount || 0, 10) || 0) : this.baseIn;
+         },
+         get previewOut() {
+             return this.entryType === 'keluar' ? this.baseOut + (parseInt(this.amount || 0, 10) || 0) : this.baseOut;
+         },
+         fmt(n) {
+             return parseInt(n || 0, 10).toLocaleString('id-ID');
+         }
+     }">
+    <div class="flex items-center justify-between gap-2">
+        <h2 class="font-extrabold text-base text-[#18181B]">Input Arus Kas (Detail Qty &amp; Satuan)</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">{{ $date->translatedFormat('d M Y') }}</span>
+    </div>
+
+    <form method="POST" action="{{ route('app.cashflow.store') }}" class="space-y-4">
+        @csrf
+        <input type="hidden" name="cash_date" value="{{ $date->toDateString() }}">
+        <input type="hidden" name="entry_type" :value="entryType">
+        <input type="hidden" name="expense_category" :value="expenseCategory">
+        <input type="hidden" name="platform_code" :value="platformCode">
+
+        <div>
+            <label class="block text-xs font-bold text-[#18181B] mb-1.5">1. Jenis Transaksi</label>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" @click="entryType = 'masuk'"
+                        :class="entryType === 'masuk' ? 'bg-[#F0FDF4] border-2 border-[#16A34A] text-[#15803D]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
+                        class="h-12 rounded-full font-bold text-sm transition cursor-pointer">
+                    (+) Uang Masuk
+                </button>
+                <button type="button" @click="entryType = 'keluar'"
+                        :class="entryType === 'keluar' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
+                        class="h-12 rounded-full font-bold text-sm transition cursor-pointer">
+                    (-) Uang Keluar
+                </button>
+            </div>
+        </div>
+
+        <div x-show="entryType === 'keluar'" x-collapse>
+            <label class="block text-xs font-bold text-[#18181B] mb-1.5">Keperluan Uang Keluar</label>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" @click="expenseCategory = 'operational'"
+                        :class="expenseCategory === 'operational' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
+                        class="px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer">
+                    Operasional / Gas / Lainnya
+                    <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas &amp; Laba</span>
+                </button>
+                <button type="button" @click="expenseCategory = 'cogs_purchase'"
+                        :class="expenseCategory === 'cogs_purchase' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
+                        class="px-3 py-2.5 rounded-xl text-xs font-bold text-left cursor-pointer">
+                    Belanja Bahan Baku / Stok
+                    <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas Riil saja</span>
+                </button>
+            </div>
+        </div>
+
+        <div>
+            <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-bold text-[#18181B]">2. Pilih Platform / Sumber</label>
+                <span class="text-[11px] font-semibold text-[#71717A]">Pilih salah satu</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                @foreach ($platformOptions as $opt)
+                    <button type="button"
+                            @click="platformCode = '{{ $opt['code'] }}'"
+                            :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
+                            class="h-11 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
+                        <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-5 h-5 object-contain shrink-0">
+                        <span class="text-xs font-bold truncate">{{ $opt['name'] }}</span>
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-[#18181B] mb-1.5">3. Keterangan / Nama Item</label>
+            <input type="text" name="description" required value="{{ old('description') }}" placeholder="Contoh: Ayam Fillet + Bumbu Dapur"
+                   :class="entryType === 'masuk' ? 'border-[#16A34A]' : 'border-[#DC2626]'"
+                   class="w-full h-12 px-4 rounded-2xl border-2 bg-white text-sm font-bold outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="block text-xs font-bold text-[#18181B] mb-1.5">4. Kuantitas / Qty</label>
+                <input type="number" name="qty" step="0.01" min="0.01" required value="{{ old('qty', '1') }}"
+                       class="w-full h-12 px-4 rounded-2xl border border-[#E4E4E7] text-sm font-bold tabular-nums outline-none focus:border-[#EA580C]">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-[#18181B] mb-1.5">Jenis Satuan</label>
+                <select name="unit_choice" x-model="unitChoice" class="w-full h-12 px-3 rounded-2xl border border-[#E4E4E7] bg-white text-sm font-bold outline-none focus:border-[#EA580C]">
+                    @foreach ($units as $unit)
+                        <option value="{{ $unit->name }}">{{ $unit->name }}</option>
+                    @endforeach
+                    <option value="Lainnya">Lainnya (Ketik Sendiri)</option>
+                </select>
+            </div>
+        </div>
+
+        <div x-show="unitChoice === 'Lainnya'" x-cloak>
+            <label class="block text-xs font-bold text-[#C2410C] mb-1">Nama Satuan Manual</label>
+            <input type="text" name="custom_unit_name" :required="unitChoice === 'Lainnya'" value="{{ old('custom_unit_name') }}" placeholder="Contoh: Karton, Ember, Karung"
+                   class="w-full h-11 px-3.5 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] text-sm font-bold outline-none">
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-[#18181B] mb-1.5">5. Nominal Transaksi (Input Manual)</label>
+            <div class="flex items-center h-13 rounded-2xl border-2 overflow-hidden"
+                 :class="entryType === 'keluar' ? 'border-[#DC2626]' : 'border-[#16A34A]'">
+                <span class="px-4 h-full bg-[#F4F4F5] text-sm font-bold text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
+                <input type="number" name="amount_idr" x-model.number="amount" min="100" required placeholder="150000"
+                       :class="entryType === 'keluar' ? 'text-[#DC2626]' : 'text-[#15803D]'"
+                       class="w-full h-full px-3.5 text-lg font-extrabold tabular-nums outline-none">
+            </div>
+        </div>
+
+        {{-- Live Preview Box: Hijau untuk Uang Masuk, Merah untuk Uang Keluar --}}
+        <div class="rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] p-4 space-y-2.5">
+            <div class="text-[11px] font-bold uppercase text-[#52525B]">Total Pemasukan &amp; Pengeluaran Hari Ini</div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] p-3">
+                    <div class="text-xs font-semibold text-[#15803D]">Total Pemasukan</div>
+                    <div class="text-lg font-extrabold text-[#16A34A] tabular-nums">+Rp <span x-text="fmt(previewIn)"></span></div>
+                </div>
+                <div class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
+                    <div class="text-xs font-semibold text-[#991B1B]">Total Pengeluaran</div>
+                    <div class="text-lg font-extrabold text-[#DC2626] tabular-nums">-Rp <span x-text="fmt(previewOut)"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit"
+                :class="entryType === 'masuk' ? 'bg-[#16A34A] hover:bg-[#15803D]' : 'bg-[#DC2626] hover:bg-[#B91C1C]'"
+                class="w-full h-13 rounded-2xl text-white font-bold text-base transition cursor-pointer">
+            <span x-text="entryType === 'masuk' ? '+ Simpan Uang Masuk' : '- Simpan Uang Keluar'"></span>
+        </button>
+        @if (!($isPro ?? true))
+            <div class="text-center text-xs font-medium text-[#71717A]">
+                Sisa {{ $remainingCashflowQuota ?? 0 }}x input gratis Arus Kas sebelum paket Pro
+            </div>
+        @endif
+    </form>
+</div>

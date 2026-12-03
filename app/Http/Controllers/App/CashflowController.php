@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Enums\CashflowEntryType;
+use App\Enums\CashflowExpenseCategory;
+use App\Http\Controllers\Controller;
+use App\Models\BusinessProfile;
+use App\Models\CashflowDay;
+use App\Models\CashflowEntry;
+use App\Models\CashflowUnit;
+use App\Services\Billing\EntitlementService;
+use App\Services\Ledger\CashflowExportService;
+use App\Services\Ledger\DailyLedgerService;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class CashflowController extends Controller
+{
+    public function index(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+        $user = $request->user();
+
+        return view('app.cashflow.index', [
+            'date' => $date,
+            'summary' => $ledger->summaryForDate($profile, $date),
+            'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
+            'platformOptions' => CashflowEntry::platformOptions(),
+            'isPro' => $user->isProActive(),
+            'remainingCashflowQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_CASHFLOW),
+        ]);
+    }
+
+    public function create(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+        $user = $request->user();
+
+        return view('app.cashflow.create', [
+            'date' => $date,
+            'summary' => $ledger->summaryForDate($profile, $date),
+            'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
+            'platformOptions' => CashflowEntry::platformOptions(),
+            'isPro' => $user->isProActive(),
+            'remainingCashflowQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_CASHFLOW),
+        ]);
+    }
+
+    public function updateOpeningBalance(Request $request, EntitlementService $entitlement): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $user = $request->user();
+
+        if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_CASHFLOW)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'quota_exceeded',
+                'feature' => EntitlementService::FEATURE_CASHFLOW,
+            ]);
+        }
+
+        $validated = $request->validate([
+            'cash_date' => ['required', 'date', 'before_or_equal:today'],
+            'opening_balance_idr' => ['required', 'integer', 'min:-1000000000', 'max:1000000000'],
+        ]);
+
+        CashflowDay::query()->updateOrCreate(
+            [
+                'business_profile_id' => $profile->id,
+                'cash_date' => $validated['cash_date'],
+            ],
+            [
+                'opening_balance_idr' => (int) $validated['opening_balance_idr'],
+                'is_opening_manual_override' => true,
+            ]
+        );
+
+        return redirect()
+            ->route('app.cashflow.index', ['date' => $validated['cash_date']])
+            ->with('success', 'Saldo kas awal hari ini berhasil diperbarui.');
+    }
+
+    public function storeEntry(Request $request, EntitlementService $entitlement): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $user = $request->user();
+
+        if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_CASHFLOW)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'quota_exceeded',
+                'feature' => EntitlementService::FEATURE_CASHFLOW,
+            ]);
+        }
+
+        $platformKeys = implode(',', array_keys(CashflowEntry::platformOptions()));
+
+        $validated = $request->validate([
+            'cash_date' => ['required', 'date', 'before_or_equal:today'],
+            'entry_type' => ['required', 'in:masuk,keluar'],
+            'expense_category' => ['nullable', 'in:operational,cogs_purchase'],
+            'platform_code' => ['nullable', "in:{$platformKeys}"],
+            'description' => ['required', 'string', 'max:150'],
+            'qty' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'unit_choice' => ['required', 'string', 'max:40'],
+            'custom_unit_name' => ['nullable', 'required_if:unit_choice,Lainnya', 'string', 'max:24'],
+            'amount_idr' => ['required', 'integer', 'min:100', 'max:1000000000'],
+        ], [
+            'description.required' => 'Keterangan atau nama item wajib diisi.',
+            'qty.gt' => 'Kuantitas harus lebih dari 0.',
+            'custom_unit_name.required_if' => 'Ketik nama satuan manual saat memilih Lainnya.',
+            'amount_idr.min' => 'Nominal minimal Rp 100.',
+        ]);
+
+        $isCustom = $validated['unit_choice'] === 'Lainnya';
+        $unitName = $isCustom ? trim((string) $validated['custom_unit_name']) : trim((string) $validated['unit_choice']);
+
+        $category = $validated['entry_type'] === 'masuk'
+            ? CashflowExpenseCategory::OtherIncome
+            : CashflowExpenseCategory::from($validated['expense_category'] ?? 'operational');
+
+        CashflowEntry::query()->create([
+            'business_profile_id' => $profile->id,
+            'cash_date' => $validated['cash_date'],
+            'entry_type' => CashflowEntryType::from($validated['entry_type']),
+            'expense_category' => $category,
+            'platform_code' => $validated['platform_code'] ?? 'offline',
+            'description' => trim($validated['description']),
+            'qty' => (float) $validated['qty'],
+            'unit_name' => $unitName,
+            'is_custom_unit' => $isCustom,
+            'amount_idr' => (int) $validated['amount_idr'],
+        ]);
+
+        $entitlement->consumeFeature($user, EntitlementService::FEATURE_CASHFLOW);
+
+        return redirect()
+            ->route('app.cashflow.index', ['date' => $validated['cash_date']])
+            ->with('success', 'Catatan arus kas berhasil disimpan.');
+    }
+
+    public function updateEntry(Request $request, CashflowEntry $entry): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($entry->business_profile_id !== $profile->id, 403);
+
+        $platformKeys = implode(',', array_keys(CashflowEntry::platformOptions()));
+
+        $validated = $request->validate([
+            'entry_type' => ['required', 'in:masuk,keluar'],
+            'expense_category' => ['nullable', 'in:operational,cogs_purchase'],
+            'platform_code' => ['nullable', "in:{$platformKeys}"],
+            'description' => ['required', 'string', 'max:150'],
+            'qty' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'unit_name' => ['required', 'string', 'max:40'],
+            'amount_idr' => ['required', 'integer', 'min:100', 'max:1000000000'],
+        ]);
+
+        $category = $validated['entry_type'] === 'masuk'
+            ? CashflowExpenseCategory::OtherIncome
+            : CashflowExpenseCategory::from($validated['expense_category'] ?? 'operational');
+
+        $entry->update([
+            'entry_type' => CashflowEntryType::from($validated['entry_type']),
+            'expense_category' => $category,
+            'platform_code' => $validated['platform_code'] ?? $entry->platform_code ?? 'offline',
+            'description' => trim($validated['description']),
+            'qty' => (float) $validated['qty'],
+            'unit_name' => trim($validated['unit_name']),
+            'amount_idr' => (int) $validated['amount_idr'],
+        ]);
+
+        return back()->with('success', 'Catatan arus kas berhasil diperbarui.');
+    }
+
+    public function destroyEntry(Request $request, CashflowEntry $entry): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($entry->business_profile_id !== $profile->id, 403);
+
+        $entry->delete();
+
+        return back()->with('success', 'Catatan arus kas dihapus.');
+    }
+
+    public function exportPdf(Request $request, CashflowExportService $exporter)
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+
+        return $exporter->downloadPdf($profile, $date);
+    }
+
+    public function exportCsv(Request $request, CashflowExportService $exporter)
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+
+        return $exporter->downloadCsv($profile, $date);
+    }
+
+    private function parseDate(?string $raw): Carbon
+    {
+        try {
+            $parsed = $raw ? Carbon::parse($raw) : now();
+
+            return $parsed->isFuture() ? now() : $parsed;
+        } catch (\Throwable) {
+            return now();
+        }
+    }
+}

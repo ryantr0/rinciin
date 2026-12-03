@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /docs
+Allow: /kebijakan-privasi
+Allow: /syarat-ketentuan
+Allow: /bantuan
+Disallow: /app/
+Disallow: /admin/
+Disallow: /webhooks/
+
+Sitemap: https://rinciin.com/sitemap.xml

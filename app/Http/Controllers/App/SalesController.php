@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Http\Controllers\Controller;
+use App\Models\BusinessProfile;
+use App\Models\DailyRefund;
+use App\Models\DailySale;
+use App\Models\Product;
+use App\Services\Billing\EntitlementService;
+use App\Services\Ledger\DailyLedgerService;
+use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class SalesController extends Controller
+{
+    public function index(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+        $user = $request->user();
+
+        return view('app.sales.index', [
+            'date' => $date,
+            'summary' => $ledger->summaryForDate($profile, $date),
+            'products' => $profile->products()->orderBy('name')->get(),
+            'isPro' => $user->isProActive(),
+            'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
+        ]);
+    }
+
+    public function create(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $date = $this->parseDate($request->query('date'));
+        $user = $request->user();
+
+        return view('app.sales.create', [
+            'date' => $date,
+            'summary' => $ledger->summaryForDate($profile, $date),
+            'products' => $profile->products()->orderBy('name')->get(),
+            'isPro' => $user->isProActive(),
+            'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
+        ]);
+    }
+
+    public function storeSale(Request $request, EntitlementService $entitlement): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $user = $request->user();
+
+        if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_SALES)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'quota_exceeded',
+                'feature' => EntitlementService::FEATURE_SALES,
+            ]);
+        }
+
+        $validated = $request->validate([
+            'sale_date' => ['required', 'date', 'before_or_equal:today'],
+            'product_id' => ['required', 'integer'],
+            'qty' => ['required', 'integer', 'min:1', 'max:100000'],
+        ], [
+            'product_id.required' => 'Pilih produk yang terjual.',
+            'qty.min' => 'Jumlah porsi minimal 1.',
+        ]);
+
+        /** @var Product|null $product */
+        $product = Product::query()
+            ->where('business_profile_id', $profile->id)
+            ->find($validated['product_id']);
+
+        if (! $product) {
+            return back()->with('error', 'Produk tidak ditemukan di usaha aktif.');
+        }
+
+        $qty = (int) $validated['qty'];
+        $unitPrice = (int) $product->offline_price_idr;
+        $unitHpp = (int) $product->cached_hpp_idr;
+        $totalOmzet = $qty * $unitPrice;
+        $totalProfit = $totalOmzet - ($qty * $unitHpp);
+
+        DailySale::query()->create([
+            'business_profile_id' => $profile->id,
+            'product_id' => $product->id,
+            'product_name_snapshot' => $product->name,
+            'sale_date' => $validated['sale_date'],
+            'qty' => $qty,
+            'unit_offline_price_idr' => $unitPrice,
+            'unit_hpp_idr' => $unitHpp,
+            'total_omzet_idr' => $totalOmzet,
+            'total_profit_idr' => $totalProfit,
+        ]);
+
+        $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+
+        return back()->with('success', "Berhasil catat {$qty} porsi {$product->name}.");
+    }
+
+    public function updateSale(Request $request, DailySale $sale): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($sale->business_profile_id !== $profile->id, 403);
+
+        $validated = $request->validate([
+            'qty' => ['required', 'integer', 'min:1', 'max:100000'],
+        ]);
+
+        $qty = (int) $validated['qty'];
+        $totalOmzet = $qty * $sale->unit_offline_price_idr;
+        $totalProfit = $totalOmzet - ($qty * $sale->unit_hpp_idr);
+
+        $sale->update([
+            'qty' => $qty,
+            'total_omzet_idr' => $totalOmzet,
+            'total_profit_idr' => $totalProfit,
+        ]);
+
+        return back()->with('success', 'Jumlah porsi terjual berhasil diperbarui.');
+    }
+
+    public function destroySale(Request $request, DailySale $sale): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($sale->business_profile_id !== $profile->id, 403);
+
+        $sale->delete();
+
+        return back()->with('success', 'Catatan penjualan dihapus.');
+    }
+
+    public function storeRefund(Request $request, EntitlementService $entitlement): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        $user = $request->user();
+
+        if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_SALES)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'quota_exceeded',
+                'feature' => EntitlementService::FEATURE_SALES,
+            ]);
+        }
+
+        $validated = $request->validate([
+            'sale_date' => ['required', 'date', 'before_or_equal:today'],
+            'product_id' => ['nullable', 'integer'],
+            'item_note' => ['required', 'string', 'max:150'],
+            'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'customer_name' => ['required', 'string', 'max:100'],
+            'order_number' => ['required', 'string', 'max:60'],
+            'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
+        ], [
+            'item_note.required' => 'Nama produk yang direfund wajib diisi.',
+            'customer_name.required' => 'Nama customer wajib diisi.',
+            'order_number.required' => 'Nomor order wajib diisi.',
+            'manual_refund_idr.required' => 'Nominal refund manual wajib diisi.',
+        ]);
+
+        $productId = null;
+        if (! empty($validated['product_id'])) {
+            $owned = Product::query()->where('business_profile_id', $profile->id)->find($validated['product_id']);
+            $productId = $owned?->id;
+        }
+
+        DailyRefund::query()->create([
+            'business_profile_id' => $profile->id,
+            'product_id' => $productId,
+            'sale_date' => $validated['sale_date'],
+            'item_note' => trim($validated['item_note']),
+            'qty' => (int) ($validated['qty'] ?? 1),
+            'customer_name' => trim($validated['customer_name']),
+            'order_number' => trim($validated['order_number']),
+            'manual_refund_idr' => (int) $validated['manual_refund_idr'],
+        ]);
+
+        $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+
+        return back()->with('success', 'Catatan produk direfund berhasil disimpan.');
+    }
+
+    public function updateRefund(Request $request, DailyRefund $refund): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($refund->business_profile_id !== $profile->id, 403);
+
+        $validated = $request->validate([
+            'item_note' => ['required', 'string', 'max:150'],
+            'customer_name' => ['required', 'string', 'max:100'],
+            'order_number' => ['required', 'string', 'max:60'],
+            'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
+        ]);
+
+        $refund->update([
+            'item_note' => trim($validated['item_note']),
+            'customer_name' => trim($validated['customer_name']),
+            'order_number' => trim($validated['order_number']),
+            'manual_refund_idr' => (int) $validated['manual_refund_idr'],
+        ]);
+
+        return back()->with('success', 'Catatan refund berhasil diperbarui.');
+    }
+
+    public function destroyRefund(Request $request, DailyRefund $refund): RedirectResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($refund->business_profile_id !== $profile->id, 403);
+
+        $refund->delete();
+
+        return back()->with('success', 'Catatan refund dihapus.');
+    }
+
+    private function parseDate(?string $raw): Carbon
+    {
+        try {
+            $parsed = $raw ? Carbon::parse($raw) : now();
+
+            return $parsed->isFuture() ? now() : $parsed;
+        } catch (\Throwable) {
+            return now();
+        }
+    }
+}

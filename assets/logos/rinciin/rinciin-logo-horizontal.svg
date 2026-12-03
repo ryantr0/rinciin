@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" width="1120" height="320">
+  <defs>
+    <linearGradient id="sqGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2BE06E"/>
+      <stop offset="100%" stop-color="#1EBE59"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(20, 20) scale(0.546875)">
+    <rect x="16" y="16" width="480" height="480" rx="132" fill="url(#sqGrad2)" stroke="#16A34A" stroke-width="10"/>
+    <path d="M128 112 Q128 84 156 84 L336 84 Q364 84 364 112 L364 388 L334 364 L304 388 L275 364 L246 388 L217 364 L188 388 L158 364 L128 388 Z" fill="#FFFFFF"/>
+    <rect x="164" y="138" width="108" height="22" rx="11" fill="#052E16"/>
+    <circle cx="310" cy="149" r="11" fill="#052E16" opacity="0.35"/>
+    <rect x="164" y="188" width="144" height="22" rx="11" fill="#052E16" opacity="0.72"/>
+    <line x1="164" y1="236" x2="328" y2="236" stroke="#DCE6DD" stroke-width="6" stroke-dasharray="12 10" stroke-linecap="round"/>
+    <rect x="164" y="264" width="128" height="36" rx="14" fill="#EA580C"/>
+    <rect x="180" y="276" width="54" height="12" rx="6" fill="#FFFFFF"/>
+    <circle cx="364" cy="348" r="76" fill="#FACC15" stroke="#FFFFFF" stroke-width="14"/>
+    <path d="M332 349 L355 372 L398 324" fill="none" stroke="#052E16" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="336" y="182" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="132" font-weight="800" fill="#18181B" letter-spacing="-3">Rinciin</text>
+  <rect x="340" y="212" width="150" height="44" rx="22" fill="#EAFBF0" stroke="#86EFAC" stroke-width="3"/>
+  <text x="415" y="242" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="24" font-weight="700" fill="#0E8F44" text-anchor="middle">rinciin.com</text>
+  <text x="510" y="242" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="24" font-weight="600" fill="#6B7280">Kalkulator Harga Jual F&amp;B</text>
+</svg>

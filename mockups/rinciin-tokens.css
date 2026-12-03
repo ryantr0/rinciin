@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Rinciin Tokens · Light */
+@theme static {
+  --color-shell: #F8F9FA;
+  --color-canvas: #FAFAFA;
+  --color-card: #FFFFFF;
+  --color-soft: #F4F4F5;
+  --color-subtle: #E4E4E7;
+  --color-primary: #18181B;
+  --color-secondary: #52525B;
+  --color-muted: #71717A;
+  --color-orange: #EA580C;
+  --color-orange-bright: #F97316;
+  --color-orange-text: #C2410C;
+  --color-surface-orange-soft: #FFF7ED;
+  --color-border-orange-soft: #FED7AA;
+  --color-red: #DC2626;
+  --color-red-dark: #991B1B;
+  --color-red-bg: #FEF2F2;
+  --color-red-border: #FECACA;
+}

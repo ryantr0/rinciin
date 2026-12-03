@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sqGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2BE06E"/>
+      <stop offset="100%" stop-color="#1EBE59"/>
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="125%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#052E16" flood-opacity="0.20"/>
+    </filter>
+  </defs>
+  <!-- Squircle Container -->
+  <rect x="16" y="16" width="480" height="480" rx="132" fill="url(#sqGrad)" stroke="#16A34A" stroke-width="8"/>
+  <!-- Inner Top Specular Highlight -->
+  <rect x="52" y="34" width="408" height="36" rx="18" fill="#FFFFFF" opacity="0.22"/>
+
+  <!-- White Receipt / Price-Breakdown Sheet with Clean Serrated Bottom -->
+  <g filter="url(#softShadow)">
+    <path d="M128 112 Q128 84 156 84 L336 84 Q364 84 364 112 L364 388 L334 364 L304 388 L275 364 L246 388 L217 364 L188 388 L158 364 L128 388 Z" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Itemized Lines ("Rinci") inside Receipt -->
+  <!-- Line 1 (Modal Bahan) -->
+  <rect x="164" y="138" width="108" height="22" rx="11" fill="#052E16"/>
+  <circle cx="310" cy="149" r="11" fill="#052E16" opacity="0.35"/>
+
+  <!-- Line 2 (Biaya Bungkus) -->
+  <rect x="164" y="188" width="144" height="22" rx="11" fill="#052E16" opacity="0.72"/>
+
+  <!-- Divider -->
+  <line x1="164" y1="236" x2="328" y2="236" stroke="#DCE6DD" stroke-width="6" stroke-dasharray="12 10" stroke-linecap="round"/>
+
+  <!-- Line 3 (Orange Highlight = Harga Jual Aman) -->
+  <rect x="164" y="264" width="128" height="36" rx="14" fill="#EA580C"/>
+  <!-- Small white 'Rp' bar inside orange pill -->
+  <rect x="180" y="276" width="54" height="12" rx="6" fill="#FFFFFF"/>
+
+  <!-- Sunny Yellow Profit Check Coin Badge (Bottom-Right Overlap) -->
+  <circle cx="364" cy="348" r="76" fill="#FACC15" stroke="#FFFFFF" stroke-width="14"/>
+  <path d="M332 349 L355 372 L398 324" fill="none" stroke="#052E16" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

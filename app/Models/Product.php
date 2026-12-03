@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Product extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'business_profile_id',
+        'name',
+        'category',
+        'offline_price_idr',
+        'cached_hpp_idr',
+        'is_boncos',
+        'is_sample',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'offline_price_idr' => 'integer',
+            'cached_hpp_idr' => 'integer',
+            'is_boncos' => 'boolean',
+            'is_sample' => 'boolean',
+        ];
+    }
+
+    public function businessProfile(): BelongsTo
+    {
+        return $this->belongsTo(BusinessProfile::class);
+    }
+
+    public function hppItems(): HasMany
+    {
+        return $this->hasMany(ProductHppItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function priceCalculations(): HasMany
+    {
+        return $this->hasMany(PriceCalculation::class);
+    }
+
+    public function dailySales(): HasMany
+    {
+        return $this->hasMany(DailySale::class);
+    }
+
+    public function offlineProfitIdr(): int
+    {
+        return $this->offline_price_idr - $this->cached_hpp_idr;
+    }
+}

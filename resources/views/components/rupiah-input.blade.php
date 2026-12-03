@@ -1,0 +1,34 @@
+@props([
+    'name',
+    'value' => 0,
+    'placeholder' => '20.000',
+    'required' => false,
+    'accent' => 'orange',
+])
+@php
+    $numeric = (int) old($name, $value);
+    $borderClass = $accent === 'red'
+        ? 'border-[#DC2626] focus-within:ring-2 focus-within:ring-[#FECACA]'
+        : 'border-[#E4E4E7] focus-within:border-[#EA580C] focus-within:ring-2 focus-within:ring-[#FED7AA]';
+    $textClass = $accent === 'red' ? 'text-[#DC2626]' : 'text-[#18181B]';
+@endphp
+<div x-data="{
+        raw: {{ $numeric }},
+        display: '{{ $numeric > 0 ? number_format($numeric, 0, ',', '.') : '' }}',
+        onInput(e) {
+            const digits = e.target.value.replace(/[^0-9]/g, '');
+            this.raw = digits ? parseInt(digits, 10) : 0;
+            this.display = digits ? this.raw.toLocaleString('id-ID') : '';
+        }
+    }"
+    class="flex items-center h-13 rounded-2xl bg-[#FFFFFF] border {{ $borderClass }} overflow-hidden transition">
+    <span class="px-4 h-full bg-[#F4F4F5] text-sm font-bold text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
+    <input type="text"
+           inputmode="numeric"
+           x-model="display"
+           @input="onInput"
+           placeholder="{{ $placeholder }}"
+           {{ $required ? 'required' : '' }}
+           class="w-full h-full px-3.5 text-lg font-bold tabular-nums bg-transparent outline-none {{ $textClass }}">
+    <input type="hidden" name="{{ $name }}" :value="raw">
+</div>
