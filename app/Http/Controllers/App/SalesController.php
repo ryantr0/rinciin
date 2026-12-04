@@ -18,16 +18,27 @@ class SalesController extends Controller
 {
     public function index(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         $date = $this->parseDate($request->query('date'));
         $user = $request->user();
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
+        $stores = $storeScope['stores'];
+        $products = Product::query()
+            ->with('businessProfile')
+            ->whereIn('business_profile_id', $stores->pluck('id'))
+            ->active()
+            ->orderBy('name')
+            ->get();
 
         return view('app.sales.index', [
             'date' => $date,
-            'summary' => $ledger->summaryForDate($profile, $date),
-            'calendar' => $ledger->salesCalendarMonth($profile, $date),
-            'products' => $profile->products()->active()->orderBy('name')->get(),
+            'stores' => $stores,
+            'selectedToko' => $storeScope['selected_toko'],
+            'targetStore' => $storeScope['target_store'],
+            'summary' => $ledger->summaryForDate($storeScope['scope'], $date),
+            'calendar' => $ledger->salesCalendarMonth($storeScope['scope'], $date),
+            'products' => $products,
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
         ]);
@@ -35,15 +46,26 @@ class SalesController extends Controller
 
     public function create(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         $date = $this->parseDate($request->query('date'));
         $user = $request->user();
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
+        $stores = $storeScope['stores'];
+        $products = Product::query()
+            ->with('businessProfile')
+            ->whereIn('business_profile_id', $stores->pluck('id'))
+            ->active()
+            ->orderBy('name')
+            ->get();
 
         return view('app.sales.create', [
             'date' => $date,
-            'summary' => $ledger->summaryForDate($profile, $date),
-            'products' => $profile->products()->active()->orderBy('name')->get(),
+            'stores' => $stores,
+            'selectedToko' => $storeScope['selected_toko'],
+            'targetStore' => $storeScope['target_store'],
+            'summary' => $ledger->summaryForDate($storeScope['scope'], $date),
+            'products' => $products,
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
         ]);
@@ -51,8 +73,6 @@ class SalesController extends Controller
 
     public function storeSale(Request $request, EntitlementService $entitlement): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
         $user = $request->user();
 
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_SALES)) {
@@ -73,11 +93,11 @@ class SalesController extends Controller
 
         /** @var Product|null $product */
         $product = Product::query()
-            ->where('business_profile_id', $profile->id)
+            ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
             ->find($validated['product_id']);
 
         if (! $product) {
-            return back()->with('error', 'Menu tidak ditemukan di usaha aktif.');
+            return back()->with('error', 'Menu tidak ditemukan di akun Anda.');
         }
 
         if (! $product->is_active) {
@@ -91,7 +111,7 @@ class SalesController extends Controller
         $totalProfit = $totalOmzet - ($qty * $unitHpp);
 
         DailySale::query()->create([
-            'business_profile_id' => $profile->id,
+            'business_profile_id' => $product->business_profile_id,
             'product_id' => $product->id,
             'product_name_snapshot' => $product->name,
             'sale_date' => $validated['sale_date'],
@@ -111,31 +131,25 @@ class SalesController extends Controller
 
     public function editSale(Request $request, DailySale $sale): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($sale->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $sale->business_profile_id), 403);
 
         return view('app.sales.edit-sale', [
-            'sale' => $sale,
+            'sale' => $sale->load('businessProfile'),
         ]);
     }
 
     public function confirmDestroySale(Request $request, DailySale $sale): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($sale->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $sale->business_profile_id), 403);
 
         return view('app.sales.delete-sale', [
-            'sale' => $sale,
+            'sale' => $sale->load('businessProfile'),
         ]);
     }
 
     public function updateSale(Request $request, DailySale $sale): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($sale->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $sale->business_profile_id), 403);
 
         $validated = $request->validate([
             'qty' => ['required', 'integer', 'min:1', 'max:100000'],
@@ -158,9 +172,7 @@ class SalesController extends Controller
 
     public function destroySale(Request $request, DailySale $sale): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($sale->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $sale->business_profile_id), 403);
 
         $saleDate = $sale->sale_date->toDateString();
         $sale->delete();
@@ -172,8 +184,8 @@ class SalesController extends Controller
 
     public function storeRefund(Request $request, EntitlementService $entitlement): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         $user = $request->user();
 
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_SALES)) {
@@ -184,6 +196,7 @@ class SalesController extends Controller
         }
 
         $validated = $request->validate([
+            'business_profile_id' => ['nullable', 'integer'],
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
             'product_id' => ['required_without:item_note', 'nullable', 'integer'],
             'item_note' => ['required_without:product_id', 'nullable', 'string', 'max:150'],
@@ -202,18 +215,27 @@ class SalesController extends Controller
         $qty = max(1, (int) ($validated['qty'] ?? 1));
         $productId = null;
         $itemNote = trim((string) ($validated['item_note'] ?? ''));
+        $targetProfile = $user->resolveOwnedBusinessProfile(
+            isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
+            $activeProfile
+        );
 
         if (! empty($validated['product_id'])) {
-            $owned = Product::query()->where('business_profile_id', $profile->id)->find($validated['product_id']);
+            $owned = Product::query()
+                ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
+                ->find($validated['product_id']);
             if (! $owned) {
-                return back()->with('error', 'Menu tidak ditemukan di usaha aktif.');
+                return back()->with('error', 'Menu tidak ditemukan di akun Anda.');
             }
             $productId = $owned->id;
             $itemNote = "{$owned->name} ({$qty} porsi)";
+            $targetStoreId = $owned->business_profile_id;
+        } else {
+            $targetStoreId = $targetProfile->id;
         }
 
         DailyRefund::query()->create([
-            'business_profile_id' => $profile->id,
+            'business_profile_id' => $targetStoreId,
             'product_id' => $productId,
             'sale_date' => $validated['sale_date'],
             'item_note' => $itemNote,
@@ -232,32 +254,28 @@ class SalesController extends Controller
 
     public function editRefund(Request $request, DailyRefund $refund): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($refund->business_profile_id !== $profile->id, 403);
+        $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $refund->business_profile_id), 403);
 
         return view('app.sales.edit-refund', [
-            'refund' => $refund,
-            'products' => $profile->products()->orderBy('name')->get(),
+            'refund' => $refund->load('businessProfile'),
+            'products' => $refund->businessProfile->products()->orderBy('name')->get(),
         ]);
     }
 
     public function confirmDestroyRefund(Request $request, DailyRefund $refund): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($refund->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $refund->business_profile_id), 403);
 
         return view('app.sales.delete-refund', [
-            'refund' => $refund,
+            'refund' => $refund->load('businessProfile'),
         ]);
     }
 
     public function updateRefund(Request $request, DailyRefund $refund): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($refund->business_profile_id !== $profile->id, 403);
+        $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $refund->business_profile_id), 403);
 
         $validated = $request->validate([
             'product_id' => ['required_without:item_note', 'nullable', 'integer'],
@@ -273,9 +291,11 @@ class SalesController extends Controller
         $itemNote = trim((string) ($validated['item_note'] ?? $refund->item_note));
 
         if (! empty($validated['product_id'])) {
-            $owned = Product::query()->where('business_profile_id', $profile->id)->find($validated['product_id']);
+            $owned = Product::query()
+                ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
+                ->find($validated['product_id']);
             if (! $owned) {
-                return back()->with('error', 'Menu tidak ditemukan di usaha aktif.');
+                return back()->with('error', 'Menu tidak ditemukan di akun Anda.');
             }
             $productId = $owned->id;
             $itemNote = "{$owned->name} ({$qty} porsi)";
@@ -297,9 +317,7 @@ class SalesController extends Controller
 
     public function destroyRefund(Request $request, DailyRefund $refund): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($refund->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $refund->business_profile_id), 403);
 
         $refundDate = $refund->sale_date->toDateString();
         $refund->delete();

@@ -21,16 +21,20 @@ class CashflowController extends Controller
 {
     public function index(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         [$startDate, $endDate] = $this->resolveRange($request);
         $user = $request->user();
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
 
         return view('app.cashflow.index', [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'date' => $endDate,
-            'summary' => $ledger->summaryForRange($profile, $startDate, $endDate),
+            'stores' => $storeScope['stores'],
+            'selectedToko' => $storeScope['selected_toko'],
+            'targetStore' => $storeScope['target_store'],
+            'summary' => $ledger->summaryForRange($storeScope['scope'], $startDate, $endDate),
             'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'platformOptions' => CashflowEntry::platformOptions(),
             'isPro' => $user->isProActive(),
@@ -40,14 +44,18 @@ class CashflowController extends Controller
 
     public function create(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         $date = $this->parseDate($request->query('date'));
         $user = $request->user();
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
 
         return view('app.cashflow.create', [
             'date' => $date,
-            'summary' => $ledger->summaryForDate($profile, $date),
+            'stores' => $storeScope['stores'],
+            'selectedToko' => $storeScope['selected_toko'],
+            'targetStore' => $storeScope['target_store'],
+            'summary' => $ledger->summaryForDate($storeScope['scope'], $date),
             'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'platformOptions' => CashflowEntry::platformOptions(),
             'isPro' => $user->isProActive(),
@@ -57,24 +65,34 @@ class CashflowController extends Controller
 
     public function editOpeningBalance(Request $request, DailyLedgerService $ledger): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
+        $user = $request->user();
         $date = $this->parseDate($request->query('date'));
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
+        $stores = $storeScope['stores'];
+        $targetStore = $storeScope['target_store'];
+
+        $openingByStore = $stores->mapWithKeys(function (BusinessProfile $store) use ($ledger, $date): array {
+            return [$store->id => $ledger->resolveOpeningBalance($store, $date->toDateString())];
+        })->all();
 
         return view('app.cashflow.opening', [
             'date' => $date,
-            'summary' => $ledger->summaryForDate($profile, $date),
+            'stores' => $stores,
+            'selectedToko' => $storeScope['selected_toko'],
+            'targetStore' => $targetStore,
+            'openingByStore' => $openingByStore,
+            'summary' => $ledger->summaryForDate($targetStore, $date),
         ]);
     }
 
     public function editEntry(Request $request, CashflowEntry $entry): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($entry->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
 
         return view('app.cashflow.edit', [
-            'entry' => $entry,
+            'entry' => $entry->load('businessProfile'),
             'units' => CashflowUnit::query()->where('is_active', true)->orderBy('sort_order')->get(),
             'platformOptions' => CashflowEntry::platformOptions(),
         ]);
@@ -82,19 +100,17 @@ class CashflowController extends Controller
 
     public function confirmDestroyEntry(Request $request, CashflowEntry $entry): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($entry->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
 
         return view('app.cashflow.delete', [
-            'entry' => $entry,
+            'entry' => $entry->load('businessProfile'),
         ]);
     }
 
     public function updateOpeningBalance(Request $request, EntitlementService $entitlement): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         $user = $request->user();
 
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_CASHFLOW)) {
@@ -105,13 +121,19 @@ class CashflowController extends Controller
         }
 
         $validated = $request->validate([
+            'business_profile_id' => ['nullable', 'integer'],
             'cash_date' => ['required', 'date', 'before_or_equal:today'],
             'opening_balance_idr' => ['required', 'integer', 'min:-1000000000', 'max:1000000000'],
         ]);
 
+        $targetStore = $user->resolveOwnedBusinessProfile(
+            isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
+            $activeProfile
+        );
+
         CashflowDay::query()->updateOrCreate(
             [
-                'business_profile_id' => $profile->id,
+                'business_profile_id' => $targetStore->id,
                 'cash_date' => $validated['cash_date'],
             ],
             [
@@ -122,13 +144,13 @@ class CashflowController extends Controller
 
         return redirect()
             ->route('app.cashflow.index', ['date' => $validated['cash_date']])
-            ->with('success', 'Saldo kas awal hari ini berhasil diperbarui.');
+            ->with('success', "Saldo kas awal {$targetStore->business_name_optional} berhasil diperbarui.");
     }
 
     public function storeEntry(Request $request, EntitlementService $entitlement): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
         $user = $request->user();
 
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_CASHFLOW)) {
@@ -141,6 +163,7 @@ class CashflowController extends Controller
         $platformKeys = implode(',', array_keys(CashflowEntry::platformOptions()));
 
         $validated = $request->validate([
+            'business_profile_id' => ['nullable', 'integer'],
             'cash_date' => ['required', 'date', 'before_or_equal:today'],
             'entry_type' => ['required', 'in:masuk,keluar'],
             'expense_category' => ['nullable', 'in:operational,cogs_purchase'],
@@ -157,6 +180,11 @@ class CashflowController extends Controller
             'amount_idr.min' => 'Nominal minimal Rp 100.',
         ]);
 
+        $targetStore = $user->resolveOwnedBusinessProfile(
+            isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
+            $activeProfile
+        );
+
         $isCustom = $validated['unit_choice'] === 'Lainnya';
         $unitName = $isCustom ? trim((string) $validated['custom_unit_name']) : trim((string) $validated['unit_choice']);
 
@@ -165,7 +193,7 @@ class CashflowController extends Controller
             : CashflowExpenseCategory::from($validated['expense_category'] ?? 'operational');
 
         CashflowEntry::query()->create([
-            'business_profile_id' => $profile->id,
+            'business_profile_id' => $targetStore->id,
             'cash_date' => $validated['cash_date'],
             'entry_type' => CashflowEntryType::from($validated['entry_type']),
             'expense_category' => $category,
@@ -186,9 +214,7 @@ class CashflowController extends Controller
 
     public function updateEntry(Request $request, CashflowEntry $entry): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($entry->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
 
         $platformKeys = implode(',', array_keys(CashflowEntry::platformOptions()));
 
@@ -223,9 +249,7 @@ class CashflowController extends Controller
 
     public function destroyEntry(Request $request, CashflowEntry $entry): RedirectResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($entry->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
 
         $cashDate = $entry->cash_date->toDateString();
         $entry->delete();
@@ -237,20 +261,22 @@ class CashflowController extends Controller
 
     public function exportPdf(Request $request, CashflowExportService $exporter)
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
+        $storeScope = $request->user()->resolveStoreScope($request->query('toko'), $activeProfile);
         [$startDate, $endDate] = $this->resolveRange($request);
 
-        return $exporter->downloadPdf($profile, $startDate, $endDate);
+        return $exporter->downloadPdf($storeScope['scope'], $startDate, $endDate);
     }
 
     public function exportCsv(Request $request, CashflowExportService $exporter)
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
+        $storeScope = $request->user()->resolveStoreScope($request->query('toko'), $activeProfile);
         [$startDate, $endDate] = $this->resolveRange($request);
 
-        return $exporter->downloadCsv($profile, $startDate, $endDate);
+        return $exporter->downloadCsv($storeScope['scope'], $startDate, $endDate);
     }
 
     /**

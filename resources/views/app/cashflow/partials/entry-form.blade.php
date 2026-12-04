@@ -1,8 +1,12 @@
 @php
     $platformOptions = $platformOptions ?? \App\Models\CashflowEntry::platformOptions();
+    $storesList = $stores ?? collect();
+    $storesCount = $storesList->count();
+    $defaultStoreId = (int) old('business_profile_id', $targetStore?->id ?? $storesList->first()?->id ?? 0);
 @endphp
 <div class="bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4"
      x-data="{
+         formStoreId: {{ $defaultStoreId }},
          entryType: '{{ old('entry_type', 'keluar') }}',
          expenseCategory: '{{ old('expense_category', 'operational') }}',
          platformCode: '{{ old('platform_code', 'offline') }}',
@@ -28,9 +32,27 @@
     <form method="POST" action="{{ route('app.cashflow.store') }}" class="space-y-4">
         @csrf
         <input type="hidden" name="cash_date" value="{{ $date->toDateString() }}">
+        <input type="hidden" name="business_profile_id" :value="formStoreId">
         <input type="hidden" name="entry_type" :value="entryType">
         <input type="hidden" name="expense_category" :value="expenseCategory">
         <input type="hidden" name="platform_code" :value="platformCode">
+
+        @if ($storesCount > 0)
+            <div>
+                <label class="block text-xs font-normal text-[#18181B] mb-1.5">Pilih Toko</label>
+                <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Arus Kas Form">
+                    @foreach ($storesList as $st)
+                        <button type="button"
+                                role="tab"
+                                @click="formStoreId = {{ $st->id }}"
+                                :class="Number(formStoreId) === {{ $st->id }} ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                class="h-9 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                            {{ $st->business_name_optional }}
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         <div>
             <label class="block text-xs font-normal text-[#18181B] mb-1.5">1. Jenis Transaksi</label>

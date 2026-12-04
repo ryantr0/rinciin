@@ -5,6 +5,7 @@ namespace App\Services\Ledger;
 use App\Models\BusinessProfile;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CashflowExportService
@@ -13,16 +14,28 @@ class CashflowExportService
     {
     }
 
-    public function downloadPdf(BusinessProfile $profile, CarbonInterface $startDate, ?CarbonInterface $endDate = null)
+    /**
+     * @param  BusinessProfile|Collection<int, BusinessProfile>  $scope
+     */
+    public function downloadPdf(BusinessProfile|Collection $scope, CarbonInterface $startDate, ?CarbonInterface $endDate = null)
     {
+        $profiles = $scope instanceof BusinessProfile ? collect([$scope]) : $scope->values();
+        $profile = $profiles->first();
+        $isCombined = $profiles->count() > 1;
+        $businessTitle = $isCombined
+            ? 'Semua Toko ('.$profiles->pluck('business_name_optional')->implode(', ').')'
+            : ($profile?->business_name_optional ?? 'Usaha Saya');
+
         [$start, $end] = $this->normalizeDates($startDate, $endDate);
-        $summary = $this->ledger->summaryForRange($profile, $start, $end);
-        $rows = $this->buildLedgerTimeline($summary);
+        $summary = $this->ledger->summaryForRange($profiles->count() > 1 ? $profiles : $profile, $start, $end);
+        $rows = $this->buildLedgerTimeline($summary, $isCombined);
         $periodLabel = $this->formatPeriodLabel($start, $end);
         $logoDataUri = $this->resolveLogoDataUri();
 
         $pdf = Pdf::loadView('app.cashflow.pdf-recap', [
             'profile' => $profile,
+            'businessTitle' => $businessTitle,
+            'isCombined' => $isCombined,
             'startDate' => $start,
             'endDate' => $end,
             'periodLabel' => $periodLabel,
@@ -35,29 +48,39 @@ class CashflowExportService
         return $pdf->download($this->buildFilename($start, $end, 'pdf'));
     }
 
-    public function downloadCsv(BusinessProfile $profile, CarbonInterface $startDate, ?CarbonInterface $endDate = null): StreamedResponse
+    /**
+     * @param  BusinessProfile|Collection<int, BusinessProfile>  $scope
+     */
+    public function downloadCsv(BusinessProfile|Collection $scope, CarbonInterface $startDate, ?CarbonInterface $endDate = null): StreamedResponse
     {
+        $profiles = $scope instanceof BusinessProfile ? collect([$scope]) : $scope->values();
+        $profile = $profiles->first();
+        $isCombined = $profiles->count() > 1;
+        $businessTitle = $isCombined
+            ? 'Semua Toko ('.$profiles->pluck('business_name_optional')->implode(', ').')'
+            : ($profile?->business_name_optional ?? 'Usaha Saya');
+
         [$start, $end] = $this->normalizeDates($startDate, $endDate);
-        $summary = $this->ledger->summaryForRange($profile, $start, $end);
-        $rows = $this->buildLedgerTimeline($summary);
+        $summary = $this->ledger->summaryForRange($profiles->count() > 1 ? $profiles : $profile, $start, $end);
+        $rows = $this->buildLedgerTimeline($summary, $isCombined);
         $periodLabel = $this->formatPeriodLabel($start, $end);
         $filename = $this->buildFilename($start, $end, 'csv');
 
-        return response()->streamDownload(function () use ($profile, $summary, $rows, $periodLabel): void {
+        return response()->streamDownload(function () use ($profile, $isCombined, $businessTitle, $summary, $rows, $periodLabel): void {
             $out = fopen('php://output', 'w');
             // UTF-8 BOM agar Excel Windows membaca karakter & format angka rapi
             fwrite($out, "\xEF\xBB\xBF");
 
-            fputcsv($out, ['RINCIIN REKAP ARUS KAS', $profile->business_name_optional]);
+            fputcsv($out, ['RINCIIN REKAP ARUS KAS', $businessTitle]);
             fputcsv($out, ['Periode', $periodLabel.' ('.$summary['days_count'].' hari)']);
-            if ($profile->category_optional) {
+            if (! $isCombined && $profile?->category_optional) {
                 fputcsv($out, ['Jenis Usaha', $profile->category_optional]);
             }
-            $locationParts = array_filter([$profile->address_optional, $profile->city_optional]);
+            $locationParts = ! $isCombined && $profile ? array_filter([$profile->address_optional, $profile->city_optional]) : [];
             if ($locationParts !== []) {
                 fputcsv($out, ['Alamat Outlet', implode(', ', $locationParts)]);
             }
-            $contact = $profile->phone_optional ?: $profile->user?->formattedWhatsapp();
+            $contact = $isCombined ? $profile?->user?->formattedWhatsapp() : ($profile?->phone_optional ?: $profile?->user?->formattedWhatsapp());
             if ($contact) {
                 fputcsv($out, ['Telepon / WhatsApp', $contact]);
             }
@@ -147,11 +170,14 @@ class CashflowExportService
      * @param  array<string, mixed>  $summary
      * @return array<int, array<string, mixed>>
      */
-    private function buildLedgerTimeline(array $summary): array
+    private function buildLedgerTimeline(array $summary, bool $includeStorePrefix = false): array
     {
         $items = [];
 
         foreach ($summary['sales'] as $sale) {
+            $storePrefix = $includeStorePrefix && $sale->businessProfile?->business_name_optional
+                ? '['.$sale->businessProfile->business_name_optional.'] '
+                : '';
             $items[] = [
                 'sort_date' => $sale->sale_date->toDateString(),
                 'sort_order' => 1,
@@ -160,7 +186,7 @@ class CashflowExportService
                 'direction' => 'in',
                 'platform' => 'Offline / Warung',
                 'category' => 'Penjualan Produk',
-                'description' => 'Penjualan '.$sale->product_name_snapshot,
+                'description' => $storePrefix.'Penjualan '.$sale->product_name_snapshot,
                 'qty' => (string) $sale->qty,
                 'unit' => 'Porsi',
                 'amount_idr' => (int) $sale->total_omzet_idr,
@@ -168,6 +194,9 @@ class CashflowExportService
         }
 
         foreach ($summary['entries'] as $entry) {
+            $storePrefix = $includeStorePrefix && $entry->businessProfile?->business_name_optional
+                ? '['.$entry->businessProfile->business_name_optional.'] '
+                : '';
             $items[] = [
                 'sort_date' => $entry->cash_date->toDateString(),
                 'sort_order' => 2,
@@ -176,7 +205,7 @@ class CashflowExportService
                 'direction' => $entry->entry_type->value === 'masuk' ? 'in' : 'out',
                 'platform' => $entry->platformLabel(),
                 'category' => $entry->expense_category->label(),
-                'description' => $entry->description,
+                'description' => $storePrefix.$entry->description,
                 'qty' => $entry->formattedQty(),
                 'unit' => $entry->unit_name,
                 'amount_idr' => (int) $entry->amount_idr,
@@ -184,6 +213,9 @@ class CashflowExportService
         }
 
         foreach ($summary['refunds'] as $refund) {
+            $storePrefix = $includeStorePrefix && $refund->businessProfile?->business_name_optional
+                ? '['.$refund->businessProfile->business_name_optional.'] '
+                : '';
             $items[] = [
                 'sort_date' => $refund->sale_date->toDateString(),
                 'sort_order' => 3,
@@ -192,7 +224,7 @@ class CashflowExportService
                 'direction' => 'out',
                 'platform' => 'Aplikasi / Online',
                 'category' => 'Refund Order',
-                'description' => 'Refund '.$refund->item_note.' ('.$refund->customer_name.' · '.$refund->order_number.')',
+                'description' => $storePrefix.'Refund '.$refund->item_note.' ('.$refund->customer_name.' · '.$refund->order_number.')',
                 'qty' => (string) $refund->qty,
                 'unit' => 'Porsi',
                 'amount_idr' => (int) $refund->manual_refund_idr,

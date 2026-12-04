@@ -1,8 +1,12 @@
 @php
-    $rangeQuery = [
+    $storesList = $stores ?? collect();
+    $storesCount = $storesList->count();
+    $activeToko = $selectedToko ?? 'all';
+    $tokoQuery = ($storesCount > 0 && $activeToko !== 'all') ? ['toko' => $activeToko] : [];
+    $rangeQuery = array_merge([
         'start_date' => $startDate->toDateString(),
         'end_date' => $endDate->toDateString(),
-    ];
+    ], $tokoQuery);
     $todayDate = now()->startOfDay();
     $rangeBadge = $summary['is_single_day']
         ? $endDate->translatedFormat('d M Y')
@@ -13,18 +17,37 @@
 @endphp
 <x-layouts.app title="Arus Kas Harian" activeMenu="cashflow" headerTitle="Arus Kas Harian" :headerBadge="$rangeBadge">
     <div class="space-y-4">
+        @if ($storesCount > 0)
+            <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Arus Kas">
+                <a href="{{ route('app.cashflow.index', ['start_date' => $startDate->toDateString(), 'end_date' => $endDate->toDateString(), 'toko' => 'all']) }}"
+                   role="tab"
+                   aria-selected="{{ $activeToko === 'all' ? 'true' : 'false' }}"
+                   class="h-9 px-3.5 rounded-full border text-xs font-normal inline-flex items-center transition {{ $activeToko === 'all' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50' }}">
+                    Semua Toko
+                </a>
+                @foreach ($storesList as $st)
+                    <a href="{{ route('app.cashflow.index', ['start_date' => $startDate->toDateString(), 'end_date' => $endDate->toDateString(), 'toko' => $st->id]) }}"
+                       role="tab"
+                       aria-selected="{{ $activeToko === (string) $st->id ? 'true' : 'false' }}"
+                       class="h-9 px-3.5 rounded-full border text-xs font-normal inline-flex items-center transition {{ $activeToko === (string) $st->id ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50' }}">
+                        {{ $st->business_name_optional }}
+                    </a>
+                @endforeach
+            </div>
+        @endif
+
         {{-- Baris Paling Atas: Preset Periode & Dropdown Rekap (PDF / CSV) --}}
         <div class="flex items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-1.5">
-                <a href="{{ route('app.cashflow.index', ['start_date' => $todayDate->toDateString(), 'end_date' => $todayDate->toDateString()]) }}"
+                <a href="{{ route('app.cashflow.index', array_merge(['start_date' => $todayDate->toDateString(), 'end_date' => $todayDate->toDateString()], $tokoQuery)) }}"
                    class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center border transition {{ $isTodayActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
                     Hari Ini
                 </a>
-                <a href="{{ route('app.cashflow.index', ['start_date' => $todayDate->copy()->subDays(6)->toDateString(), 'end_date' => $todayDate->toDateString()]) }}"
+                <a href="{{ route('app.cashflow.index', array_merge(['start_date' => $todayDate->copy()->subDays(6)->toDateString(), 'end_date' => $todayDate->toDateString()], $tokoQuery)) }}"
                    class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center border transition {{ $isSevenDaysActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
                     7 Hari
                 </a>
-                <a href="{{ route('app.cashflow.index', ['start_date' => $todayDate->copy()->startOfMonth()->toDateString(), 'end_date' => $todayDate->toDateString()]) }}"
+                <a href="{{ route('app.cashflow.index', array_merge(['start_date' => $todayDate->copy()->startOfMonth()->toDateString(), 'end_date' => $todayDate->toDateString()], $tokoQuery)) }}"
                    class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center border transition {{ $isMonthActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
                     Bulan Ini
                 </a>
@@ -64,6 +87,9 @@
 
         {{-- Pemilih Rentang Tanggal Wajib --}}
         <form method="GET" action="{{ route('app.cashflow.index') }}" class="bg-white rounded-2xl border border-[#E4E4E7] p-3.5 sm:p-4">
+            @if ($storesCount > 1 && $activeToko !== 'all')
+                <input type="hidden" name="toko" value="{{ $activeToko }}">
+            @endif
             <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
                 <div class="sm:col-span-5 min-w-0">
                     <label for="cashflow-start-date" class="block text-[11px] font-normal text-[#71717A] mb-1">Dari Tanggal</label>
@@ -108,7 +134,7 @@
                             @endif
                         </div>
                         {{-- Clickable Opening Balance Chip (anchors on startDate) --}}
-                        <a href="{{ route('app.cashflow.opening.edit', ['date' => $startDate->toDateString()]) }}"
+                        <a href="{{ route('app.cashflow.opening.edit', array_merge(['date' => $startDate->toDateString()], $tokoQuery)) }}"
                            class="inline-flex items-center px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-medium backdrop-blur transition shrink-0">
                             Saldo Awal: @rupiah($summary['opening_balance_idr']) ✎
                         </a>
@@ -126,7 +152,7 @@
                     </div>
                 </div>
 
-                <a href="{{ route('app.cashflow.create', ['date' => $endDate->toDateString()]) }}" class="lg:hidden w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm flex items-center justify-center">
+                <a href="{{ route('app.cashflow.create', array_merge(['date' => $endDate->toDateString()], $tokoQuery)) }}" class="lg:hidden w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm flex items-center justify-center">
                     + Input Arus Kas
                 </a>
 
@@ -143,6 +169,9 @@
                             <div class="p-3 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2 text-xs">
                                 <div class="min-w-0">
                                     <span class="font-normal text-[#18181B]">{{ $sale->product_name_snapshot }} ({{ $sale->qty }} Porsi)</span>
+                                    @if ($sale->businessProfile?->business_name_optional)
+                                        <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C]">{{ $sale->businessProfile->business_name_optional }}</span>
+                                    @endif
                                     <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">Offline / Warung</span>
                                     @if (! $summary['is_single_day'])
                                         <div class="text-[11px] text-[#71717A] mt-0.5">{{ $sale->sale_date->translatedFormat('d M Y') }}</div>
@@ -156,6 +185,9 @@
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="font-normal text-[#18181B]">{{ $inc->description }}</span>
+                                        @if ($inc->businessProfile?->business_name_optional)
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C]">{{ $inc->businessProfile->business_name_optional }}</span>
+                                        @endif
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#18181B]">
                                             <img src="{{ $inc->platformLogo() }}" alt="{{ $inc->platformLabel() }}" class="w-3.5 h-3.5 object-contain">
                                             {{ $inc->platformLabel() }}
@@ -209,6 +241,9 @@
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="font-normal text-[#18181B]">{{ $exp->description }}</span>
+                                        @if ($exp->businessProfile?->business_name_optional)
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C]">{{ $exp->businessProfile->business_name_optional }}</span>
+                                        @endif
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#18181B]">
                                             <img src="{{ $exp->platformLogo() }}" alt="{{ $exp->platformLabel() }}" class="w-3.5 h-3.5 object-contain">
                                             {{ $exp->platformLabel() }}
@@ -237,7 +272,12 @@
                         @foreach ($summary['refunds'] as $rf)
                             <div class="p-3 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-between text-xs">
                                 <div>
-                                    <div class="font-normal text-[#DC2626]">Refund {{ $rf->customer_name }} ({{ $rf->order_number }})</div>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-normal text-[#DC2626]">Refund {{ $rf->customer_name }} ({{ $rf->order_number }})</span>
+                                        @if ($rf->businessProfile?->business_name_optional)
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#DC2626]">{{ $rf->businessProfile->business_name_optional }}</span>
+                                        @endif
+                                    </div>
                                     <div class="text-[#991B1B]">
                                         @if (! $summary['is_single_day'])
                                             {{ $rf->sale_date->translatedFormat('d M Y') }} ·
@@ -260,7 +300,7 @@
                     <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 space-y-1">
                         <span class="inline-block px-2 py-0.5 rounded bg-[#DC2626] text-white text-[10px] font-normal">ALARM BONCOS</span>
                         @foreach ($summary['boncos_products'] as $bp)
-                            <div class="text-xs font-normal text-[#DC2626]">{{ $bp->name }} Rugi @rupiah($bp->cached_hpp_idr - $bp->offline_price_idr)/porsi (HPP @rupiah($bp->cached_hpp_idr) > Offline @rupiah($bp->offline_price_idr))</div>
+                            <div class="text-xs font-normal text-[#DC2626]">{{ $bp->name }}@if ($bp->businessProfile?->business_name_optional) ({{ $bp->businessProfile->business_name_optional }})@endif Rugi @rupiah($bp->cached_hpp_idr - $bp->offline_price_idr)/porsi (HPP @rupiah($bp->cached_hpp_idr) > Offline @rupiah($bp->offline_price_idr))</div>
                         @endforeach
                         @if ($summary['arus_kas_bersih'] < 0)
                             <div class="text-xs font-normal text-[#DC2626]">Arus kas periode ini minus @rupiah(abs($summary['arus_kas_bersih'])).</div>
@@ -271,7 +311,14 @@
 
             {{-- Right Desktop Form --}}
             <div class="hidden lg:block lg:col-span-6">
-                @include('app.cashflow.partials.entry-form', ['date' => $endDate, 'summary' => $summary, 'units' => $units, 'platformOptions' => $platformOptions])
+                @include('app.cashflow.partials.entry-form', [
+                    'date' => $endDate,
+                    'summary' => $summary,
+                    'units' => $units,
+                    'platformOptions' => $platformOptions,
+                    'stores' => $storesList,
+                    'targetStore' => $targetStore ?? null,
+                ])
             </div>
         </div>
     </div>

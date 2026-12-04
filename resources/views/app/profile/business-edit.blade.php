@@ -7,6 +7,7 @@
             </div>
 
             <form method="POST" action="{{ route('app.profile.businesses.update', $business) }}"
+                  enctype="multipart/form-data"
                   data-swal-confirm="edit"
                   data-swal-title="Simpan Perubahan Detail Usaha?"
                   data-swal-text="Informasi cabang {{ $business->business_name_optional }} akan diperbarui."

@@ -217,7 +217,12 @@ class DedicatedPagesFlowTest extends TestCase
             ->assertSee(route('app.cashflow.index', ['date' => $today]), false)
             ->assertDontSee('confirm(', false);
 
-        // Profile business create, edit, delete confirmation
+        // Profile detail & business create, edit, delete confirmation
+        $this->actingAs($user)->get(route('app.profile.detail'))
+            ->assertOk()
+            ->assertSee(route('app.profile.edit'), false)
+            ->assertDontSee('fixed inset-0', false);
+
         $this->actingAs($user)->get(route('app.profile.businesses.create'))
             ->assertOk()
             ->assertSee(route('app.profile.edit'), false)

@@ -1,9 +1,24 @@
 @php
+    $storesList = $stores ?? collect();
+    $storesCount = $storesList->count();
+    $initialFormStore = ($storesCount > 1 && isset($selectedToko) && $selectedToko !== 'all') ? (string) $selectedToko : 'all';
     $productsMap = $products->mapWithKeys(fn ($p) => [
-        $p->id => ['name' => $p->name, 'price' => $p->offline_price_idr]
+        $p->id => [
+            'id' => (int) $p->id,
+            'store_id' => (int) $p->business_profile_id,
+            'store_name' => (string) ($p->businessProfile?->business_name_optional ?? ''),
+            'name' => $p->name,
+            'label' => ($storesCount > 1 && $p->businessProfile?->business_name_optional)
+                ? ($p->name.' · '.$p->businessProfile->business_name_optional)
+                : $p->name,
+            'price' => $p->offline_price_idr,
+        ],
     ]);
-    $initialSaleProductId = old('product_id', $products->first()?->id);
-    $initialRefundProductId = old('product_id', $products->first()?->id);
+    $scopedInitialProducts = $initialFormStore === 'all'
+        ? $products
+        : $products->where('business_profile_id', (int) $initialFormStore)->values();
+    $initialSaleProductId = old('product_id', ($scopedInitialProducts->first() ?? $products->first())?->id);
+    $initialRefundProductId = old('product_id', ($scopedInitialProducts->first() ?? $products->first())?->id);
     $initialRefundQty = max(1, (int) old('qty', 1));
     $initialRefundDefault = old('manual_refund_idr');
     if ($initialRefundDefault === null && $initialRefundProductId && isset($productsMap[$initialRefundProductId])) {
@@ -13,10 +28,37 @@
 <div class="space-y-5"
      x-data="{
          products: @js($productsMap),
+         productsList: @js($productsMap->values()->all()),
+         saleStoreTab: @js($initialFormStore),
+         refundStoreTab: @js($initialFormStore),
          saleProductId: '{{ $initialSaleProductId }}',
          saleQty: {{ (int) old('qty', 1) }},
          refundProductId: '{{ $initialRefundProductId }}',
          refundQty: {{ $initialRefundQty }},
+         selectSaleStore(val) {
+             this.saleStoreTab = String(val);
+             const visible = this.saleProducts;
+             if (!visible.some(p => String(p.id) === String(this.saleProductId))) {
+                 this.saleProductId = visible.length ? String(visible[0].id) : '';
+             }
+         },
+         selectRefundStore(val) {
+             this.refundStoreTab = String(val);
+             const visible = this.refundProducts;
+             if (!visible.some(p => String(p.id) === String(this.refundProductId))) {
+                 this.refundProductId = visible.length ? String(visible[0].id) : '';
+             }
+         },
+         get saleProducts() {
+             if (this.saleStoreTab === 'all') return this.productsList;
+             const tid = Number(this.saleStoreTab);
+             return this.productsList.filter(p => Number(p.store_id) === tid);
+         },
+         get refundProducts() {
+             if (this.refundStoreTab === 'all') return this.productsList;
+             const tid = Number(this.refundStoreTab);
+             return this.productsList.filter(p => Number(p.store_id) === tid);
+         },
          init() {
              const syncRefundNominal = () => {
                  const p = this.products[this.refundProductId];
@@ -63,13 +105,46 @@
             <form method="POST" action="{{ route('app.sales.store') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
+                @if ($storesCount > 0)
+                    <div class="space-y-1.5">
+                        <label class="block text-[13px] font-normal text-[#18181B]">Pilih Toko</label>
+                        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Catat Terjual">
+                            <button type="button"
+                                    role="tab"
+                                    @click="selectSaleStore('all')"
+                                    :class="saleStoreTab === 'all' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                    class="h-8 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                Semua Toko
+                            </button>
+                            @foreach ($storesList as $st)
+                                <button type="button"
+                                        role="tab"
+                                        @click="selectSaleStore({{ $st->id }})"
+                                        :class="saleStoreTab === '{{ $st->id }}' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                        class="h-8 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                    {{ $st->business_name_optional }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
                 <div>
                     <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Pilih Menu</label>
-                    <select name="product_id" x-model="saleProductId" class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white font-normal text-sm outline-none">
-                        @foreach ($products as $prod)
-                            <option value="{{ $prod->id }}">{{ $prod->name }}</option>
-                        @endforeach
-                    </select>
+                    @if ($storesCount > 1)
+                        <select name="product_id" x-model="saleProductId" class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white font-normal text-sm outline-none">
+                            <template x-for="prodItem in saleProducts" :key="'sale-opt-' + prodItem.id">
+                                <option :value="String(prodItem.id)"
+                                        :selected="String(prodItem.id) === String(saleProductId)"
+                                        x-text="saleStoreTab === 'all' ? prodItem.label : prodItem.name"></option>
+                            </template>
+                        </select>
+                    @else
+                        <select name="product_id" x-model="saleProductId" class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white font-normal text-sm outline-none">
+                            @foreach ($products as $prod)
+                                <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -121,16 +196,50 @@
             <form method="POST" action="{{ route('app.refunds.store') }}" class="space-y-3.5">
                 @csrf
                 <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
+                @if ($storesCount > 0)
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-normal text-[#18181B]">Pilih Toko</label>
+                        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Catat Refund">
+                            <button type="button"
+                                    role="tab"
+                                    @click="selectRefundStore('all')"
+                                    :class="refundStoreTab === 'all' ? 'bg-[#DC2626] text-white border-[#DC2626]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#DC2626]/50'"
+                                    class="h-8 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                Semua Toko
+                            </button>
+                            @foreach ($storesList as $st)
+                                <button type="button"
+                                        role="tab"
+                                        @click="selectRefundStore({{ $st->id }})"
+                                        :class="refundStoreTab === '{{ $st->id }}' ? 'bg-[#DC2626] text-white border-[#DC2626]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#DC2626]/50'"
+                                        class="h-8 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                    {{ $st->business_name_optional }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div class="sm:col-span-7">
                         <label class="block text-xs font-normal text-[#18181B] mb-1">Pilih Menu Direfund</label>
-                        <select name="product_id" x-model="refundProductId" required
-                                class="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DC2626] text-sm font-normal text-[#18181B] outline-none">
-                            @foreach ($products as $prod)
-                                <option value="{{ $prod->id }}">{{ $prod->name }}</option>
-                            @endforeach
-                        </select>
+                        @if ($storesCount > 1)
+                            <select name="product_id" x-model="refundProductId" required
+                                    class="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DC2626] text-sm font-normal text-[#18181B] outline-none">
+                                <template x-for="prodItem in refundProducts" :key="'refund-opt-' + prodItem.id">
+                                    <option :value="String(prodItem.id)"
+                                            :selected="String(prodItem.id) === String(refundProductId)"
+                                            x-text="refundStoreTab === 'all' ? prodItem.label : prodItem.name"></option>
+                                </template>
+                            </select>
+                        @else
+                            <select name="product_id" x-model="refundProductId" required
+                                    class="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DC2626] text-sm font-normal text-[#18181B] outline-none">
+                                @foreach ($products as $prod)
+                                    <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                                @endforeach
+                            </select>
+                        @endif
                     </div>
 
                     <div class="sm:col-span-5">

@@ -14,6 +14,7 @@ class BusinessProfile extends Model
     protected $fillable = [
         'user_id',
         'business_name_optional',
+        'photo_path',
         'category_optional',
         'phone_optional',
         'city_optional',
@@ -21,6 +22,22 @@ class BusinessProfile extends Model
         'notes_optional',
         'is_default',
     ];
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? '/storage/'.ltrim($this->photo_path, '/') : null;
+    }
+
+    public function initials(): string
+    {
+        $source = trim((string) $this->business_name_optional) ?: 'TK';
+        $parts = preg_split('/\s+/', $source) ?: [];
+        if (count($parts) >= 2) {
+            return strtoupper(mb_substr($parts[0], 0, 1).mb_substr($parts[1], 0, 1));
+        }
+
+        return strtoupper(mb_substr($source, 0, 2));
+    }
 
     protected function casts(): array
     {

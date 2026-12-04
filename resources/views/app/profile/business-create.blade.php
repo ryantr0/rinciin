@@ -6,7 +6,7 @@
                 <p class="text-xs text-[#71717A] leading-relaxed">Cukup isi nama usaha; detail lain boleh diisi nanti dan langganan Pro otomatis berlaku di semua cabang.</p>
             </div>
 
-            <form method="POST" action="{{ route('app.profile.businesses.store') }}" class="space-y-4">
+            <form method="POST" action="{{ route('app.profile.businesses.store') }}" enctype="multipart/form-data" class="space-y-4">
                 @csrf
                 @include('app.profile.partials.business-detail-fields', ['business' => null])
 

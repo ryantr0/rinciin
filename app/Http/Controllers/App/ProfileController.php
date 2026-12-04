@@ -34,6 +34,14 @@ class ProfileController extends Controller
         ]);
     }
 
+    public function editAccount(Request $request): View
+    {
+        return view('app.profile.account-edit', [
+            'user' => $request->user(),
+            'activeProfile' => $request->attributes->get('activeProfile'),
+        ]);
+    }
+
     public function update(Request $request, ImageUploadService $imageUpload): RedirectResponse
     {
         $user = $request->user();
@@ -48,13 +56,12 @@ class ProfileController extends Controller
                 'max:150',
                 Rule::unique('users', 'email_optional')->ignore($user->id),
             ],
-            'business_name_optional' => ['required', 'string', 'max:120'],
+            'business_name_optional' => ['nullable', 'string', 'max:120'],
             'avatar' => ['nullable', 'file', 'image', 'max:30720'],
             'remove_avatar' => ['nullable', 'boolean'],
         ], [
             'email_optional.email' => 'Format email kurang tepat.',
             'email_optional.unique' => 'Email ini sudah dipakai akun lain.',
-            'business_name_optional.required' => 'Nama bisnis / usaha tidak boleh kosong.',
             'avatar.image' => 'Foto profil harus berupa file gambar.',
             'avatar.max' => 'Ukuran foto profil maksimal 30 MB.',
         ]);
@@ -77,11 +84,13 @@ class ProfileController extends Controller
             'avatar_path' => $avatarPath,
         ]);
 
-        $activeProfile->update([
-            'business_name_optional' => trim($validated['business_name_optional']),
-        ]);
+        if (! empty($validated['business_name_optional'])) {
+            $activeProfile->update([
+                'business_name_optional' => trim($validated['business_name_optional']),
+            ]);
+        }
 
-        return redirect()->route('app.profile.edit')->with('success', 'Perubahan profil & usaha berhasil disimpan.');
+        return redirect()->route('app.profile.edit')->with('success', 'Perubahan detail profil berhasil disimpan.');
     }
 
     public function updateAppearance(Request $request): JsonResponse|RedirectResponse
@@ -205,21 +214,36 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function storeBusiness(Request $request): RedirectResponse
+    public function storeBusiness(Request $request, ImageUploadService $imageUpload): JsonResponse|RedirectResponse
     {
         $user = $request->user();
         $attrs = $this->validateBusinessPayload($request);
+        $photoPath = $request->hasFile('photo')
+            ? $imageUpload->storeCompressed($request->file('photo'), 'businesses', 800, 82)
+            : null;
 
         $newProfile = BusinessProfile::query()->create(array_merge($attrs, [
             'user_id' => $user->id,
+            'photo_path' => $photoPath,
             'is_default' => false,
         ]));
 
         session(['active_business_profile_id' => $newProfile->id]);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'store' => [
+                    'id' => (int) $newProfile->id,
+                    'name' => (string) $newProfile->business_name_optional,
+                    'categories' => $newProfile->availableCategories(),
+                ],
+            ]);
+        }
+
         return redirect()
             ->route('app.profile.edit')
-            ->with('success', "Profil usaha {$newProfile->business_name_optional} ditambahkan dan sedang aktif.");
+            ->with('success', "Profil toko {$newProfile->business_name_optional} berhasil ditambahkan.");
     }
 
     public function switchBusiness(Request $request, BusinessProfile $business): RedirectResponse
@@ -233,11 +257,27 @@ class ProfileController extends Controller
             ->with('success', "Beralih ke usaha aktif: {$business->business_name_optional}.");
     }
 
-    public function updateBusiness(Request $request, BusinessProfile $business): RedirectResponse
+    public function updateBusiness(Request $request, BusinessProfile $business, ImageUploadService $imageUpload): RedirectResponse
     {
         abort_if($business->user_id !== $request->user()->id, 403);
 
-        $business->update($this->validateBusinessPayload($request));
+        $attrs = $this->validateBusinessPayload($request);
+        $photoPath = $business->photo_path;
+
+        if ($request->boolean('remove_photo') && $photoPath) {
+            Storage::disk('public')->delete($photoPath);
+            $photoPath = null;
+        }
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $imageUpload->storeCompressed($request->file('photo'), 'businesses', 800, 82);
+        }
+
+        $business->update(array_merge($attrs, [
+            'photo_path' => $photoPath,
+        ]));
 
         return redirect()->route('app.profile.edit')->with('success', 'Detail profil usaha berhasil diperbarui.');
     }
@@ -249,6 +289,8 @@ class ProfileController extends Controller
     {
         $validated = $request->validate([
             'business_name_optional' => ['required', 'string', 'max:120'],
+            'photo' => ['nullable', 'file', 'image', 'max:30720'],
+            'remove_photo' => ['nullable', 'boolean'],
             'category_optional' => ['nullable', 'string', 'max:80'],
             'phone_optional' => ['nullable', 'string', 'max:30'],
             'city_optional' => ['nullable', 'string', 'max:80'],
@@ -256,6 +298,8 @@ class ProfileController extends Controller
             'notes_optional' => ['nullable', 'string', 'max:500'],
         ], [
             'business_name_optional.required' => 'Nama cabang / usaha wajib diisi.',
+            'photo.image' => 'Foto profil toko harus berupa file gambar.',
+            'photo.max' => 'Ukuran foto profil toko maksimal 30 MB.',
         ]);
 
         return [

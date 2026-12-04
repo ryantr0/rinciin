@@ -10,26 +10,32 @@ use App\Models\CashflowEntry;
 use App\Models\DailyRefund;
 use App\Models\DailySale;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 
 class DailyLedgerService
 {
     /**
      * Ringkasan terpadu Menu 3 (Laba Usaha) dan Menu 4 (Saldo Kas Riil) pada tanggal tertentu.
      *
+     * @param  BusinessProfile|Collection<int, BusinessProfile>  $scope
      * @return array<string, mixed>
      */
-    public function summaryForDate(BusinessProfile $profile, CarbonInterface $date): array
+    public function summaryForDate(BusinessProfile|Collection $scope, CarbonInterface $date): array
     {
-        return $this->summaryForRange($profile, $date, $date);
+        return $this->summaryForRange($scope, $date, $date);
     }
 
     /**
      * Ringkasan terpadu Menu 3 dan Menu 4 untuk rentang tanggal [startDate..endDate].
      *
+     * @param  BusinessProfile|Collection<int, BusinessProfile>  $scope
      * @return array<string, mixed>
      */
-    public function summaryForRange(BusinessProfile $profile, CarbonInterface $startDate, CarbonInterface $endDate): array
+    public function summaryForRange(BusinessProfile|Collection $scope, CarbonInterface $startDate, CarbonInterface $endDate): array
     {
+        $profiles = $scope instanceof BusinessProfile ? collect([$scope]) : $scope->values();
+        $profileIds = $profiles->pluck('id')->filter()->values()->all();
+
         $start = $startDate->copy()->startOfDay();
         $end = $endDate->copy()->startOfDay();
 
@@ -41,27 +47,35 @@ class DailyLedgerService
         $endString = $end->toDateString();
         $isSingleDay = $startString === $endString;
 
-        $sales = DailySale::query()
-            ->with('product')
-            ->where('business_profile_id', $profile->id)
-            ->whereBetween('sale_date', [$startString, $endString])
-            ->orderByDesc('sale_date')
-            ->orderByDesc('id')
-            ->get();
+        $sales = $profileIds === []
+            ? collect()
+            : DailySale::query()
+                ->with(['product', 'businessProfile'])
+                ->whereIn('business_profile_id', $profileIds)
+                ->whereBetween('sale_date', [$startString, $endString])
+                ->orderByDesc('sale_date')
+                ->orderByDesc('id')
+                ->get();
 
-        $refunds = DailyRefund::query()
-            ->where('business_profile_id', $profile->id)
-            ->whereBetween('sale_date', [$startString, $endString])
-            ->orderByDesc('sale_date')
-            ->orderByDesc('id')
-            ->get();
+        $refunds = $profileIds === []
+            ? collect()
+            : DailyRefund::query()
+                ->with('businessProfile')
+                ->whereIn('business_profile_id', $profileIds)
+                ->whereBetween('sale_date', [$startString, $endString])
+                ->orderByDesc('sale_date')
+                ->orderByDesc('id')
+                ->get();
 
-        $entries = CashflowEntry::query()
-            ->where('business_profile_id', $profile->id)
-            ->whereBetween('cash_date', [$startString, $endString])
-            ->orderByDesc('cash_date')
-            ->orderByDesc('id')
-            ->get();
+        $entries = $profileIds === []
+            ? collect()
+            : CashflowEntry::query()
+                ->with('businessProfile')
+                ->whereIn('business_profile_id', $profileIds)
+                ->whereBetween('cash_date', [$startString, $endString])
+                ->orderByDesc('cash_date')
+                ->orderByDesc('id')
+                ->get();
 
         $totalPorsi = (int) $sales->sum('qty');
         $omzetMasuk = (int) $sales->sum('total_omzet_idr');
@@ -86,7 +100,16 @@ class DailyLedgerService
         $pendapatanBersihUsaha = $omzetMasuk - $hppTerpakai - $totalRefund - $operationalOut;
 
         // Menu 4: Arus Kas Riil (saldo awal berjangkar pada startDate)
-        $openingInfo = $this->resolveOpeningBalance($profile, $startString);
+        if ($profiles->count() === 1) {
+            $openingInfo = $this->resolveOpeningBalance($profiles->first(), $startString);
+        } else {
+            $openingInfo = [
+                'opening_balance_idr' => (int) $profiles->sum(
+                    fn (BusinessProfile $bp): int => $this->resolveOpeningBalance($bp, $startString)['opening_balance_idr']
+                ),
+                'is_manual' => false,
+            ];
+        }
         $openingBalance = $openingInfo['opening_balance_idr'];
 
         $totalKasMasuk = $omzetMasuk + $cashInExtra;
@@ -94,10 +117,14 @@ class DailyLedgerService
         $arusKasBersih = $totalKasMasuk - $totalKasKeluarRiil;
         $saldoKasAkhir = $openingBalance + $arusKasBersih;
 
-        $boncosProducts = $profile->products()
-            ->where('is_boncos', true)
-            ->orderByDesc('cached_hpp_idr')
-            ->get();
+        $boncosProducts = $profileIds === []
+            ? collect()
+            : \App\Models\Product::query()
+                ->with('businessProfile')
+                ->whereIn('business_profile_id', $profileIds)
+                ->where('is_boncos', true)
+                ->orderByDesc('cached_hpp_idr')
+                ->get();
 
         return [
             'date' => $endString,
@@ -195,27 +222,35 @@ class DailyLedgerService
     /**
      * Data kalender bulanan untuk halaman Penjualan & Pendapatan Harian (mobile interactive calendar).
      *
+     * @param  BusinessProfile|Collection<int, BusinessProfile>  $scope
      * @return array<string, mixed>
      */
-    public function salesCalendarMonth(BusinessProfile $profile, CarbonInterface $selectedDate): array
+    public function salesCalendarMonth(BusinessProfile|Collection $scope, CarbonInterface $selectedDate): array
     {
+        $profiles = $scope instanceof BusinessProfile ? collect([$scope]) : $scope->values();
+        $profileIds = $profiles->pluck('id')->filter()->values()->all();
+
         $monthStart = $selectedDate->copy()->startOfMonth();
         $monthEnd = $selectedDate->copy()->endOfMonth();
         $today = now()->startOfDay();
 
-        $salesByDay = DailySale::query()
-            ->select(['id', 'sale_date', 'qty', 'total_omzet_idr'])
-            ->where('business_profile_id', $profile->id)
-            ->whereBetween('sale_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-            ->get()
-            ->groupBy(fn (DailySale $sale): string => $sale->sale_date->toDateString());
+        $salesByDay = $profileIds === []
+            ? collect()
+            : DailySale::query()
+                ->select(['id', 'sale_date', 'qty', 'total_omzet_idr'])
+                ->whereIn('business_profile_id', $profileIds)
+                ->whereBetween('sale_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                ->get()
+                ->groupBy(fn (DailySale $sale): string => $sale->sale_date->toDateString());
 
-        $refundsByDay = DailyRefund::query()
-            ->select(['id', 'sale_date', 'manual_refund_idr'])
-            ->where('business_profile_id', $profile->id)
-            ->whereBetween('sale_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-            ->get()
-            ->groupBy(fn (DailyRefund $refund): string => $refund->sale_date->toDateString());
+        $refundsByDay = $profileIds === []
+            ? collect()
+            : DailyRefund::query()
+                ->select(['id', 'sale_date', 'manual_refund_idr'])
+                ->whereIn('business_profile_id', $profileIds)
+                ->whereBetween('sale_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                ->get()
+                ->groupBy(fn (DailyRefund $refund): string => $refund->sale_date->toDateString());
 
         $days = [];
         $cursor = $monthStart->copy();

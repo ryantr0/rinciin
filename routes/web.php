@@ -106,6 +106,7 @@ Route::prefix('app')
 
         // Profil Header & Multi-Profil Usaha
         Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::get('/profil/detail', [ProfileController::class, 'editAccount'])->name('profile.detail');
         Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
         Route::put('/profil/tampilan', [ProfileController::class, 'updateAppearance'])->name('profile.appearance.update');
         Route::put('/profil/keamanan', [ProfileController::class, 'updateSecurity'])->name('profile.security.update');

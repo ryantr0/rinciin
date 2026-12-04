@@ -2,8 +2,11 @@
     $offlineProfit = $product->offlineProfitIdr();
     $bahanItems = $product->hppItems->where('group_type', \App\Enums\HppGroupType::BahanBaku);
     $kemasanItems = $product->hppItems->where('group_type', \App\Enums\HppGroupType::Kemasan);
+    $storesCount = ($userProfiles ?? collect())->count();
+    $storeName = $product->businessProfile?->business_name_optional;
+    $showBadge = $storeName ? ($storeName.' · '.$product->category) : $product->category;
 @endphp
-<x-layouts.app :title="'Detail Menu '.$product->name" activeMenu="products" headerTitle="Detail Menu" :backUrl="route('app.products.index')" :headerBadge="$product->category">
+<x-layouts.app :title="'Detail Menu '.$product->name" activeMenu="products" headerTitle="Detail Menu" :backUrl="route('app.products.index')" :headerBadge="$showBadge">
     <div class="max-w-3xl mx-auto space-y-5">
         <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-5">
             <div class="flex flex-wrap items-start justify-between gap-4">
@@ -18,6 +21,9 @@
                     <div class="min-w-0 space-y-1.5">
                         <h2 class="font-normal text-lg sm:text-xl text-[#18181B]">{{ $product->name }}</h2>
                         <div class="flex items-center gap-2 flex-wrap">
+                            @if ($storeName)
+                                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Toko: {{ $storeName }}</span>
+                            @endif
                             <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F4F4F5] text-[#52525B]">{{ $product->category }}</span>
                             <span class="text-xs px-2.5 py-0.5 rounded-full {{ $product->is_active ? 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]' : 'bg-[#F4F4F5] text-[#71717A] border border-[#E4E4E7]' }}">
                                 {{ $product->is_active ? 'Aktif' : 'Nonaktif' }}

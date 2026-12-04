@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Rekap Arus Kas {{ $profile->business_name_optional }}</title>
+    <title>Rekap Arus Kas {{ $businessTitle ?? $profile->business_name_optional }}</title>
     <style>
         @page {
             margin: 16mm 15mm 16mm 15mm;
@@ -231,17 +231,17 @@
             <tr>
                 <td style="width: 55%;">
                     <div class="meta-label">Nama Usaha / Outlet</div>
-                    <div class="meta-value">{{ $profile->business_name_optional }}</div>
-                    @if ($profile->category_optional)
+                    <div class="meta-value">{{ $businessTitle ?? $profile->business_name_optional }}</div>
+                    @if (empty($isCombined) && $profile?->category_optional)
                         <div class="muted">Kategori: {{ $profile->category_optional }}</div>
                     @endif
                 </td>
                 <td style="width: 45%;">
                     <div class="meta-label">Kontak &amp; Lokasi</div>
                     <div style="color: #111111; font-weight: bold;">
-                        {{ $profile->phone_optional ?: ($profile->user?->formattedWhatsapp() ?? '') }}
+                        {{ !empty($isCombined) ? ($profile?->user?->formattedWhatsapp() ?? '') : ($profile?->phone_optional ?: ($profile?->user?->formattedWhatsapp() ?? '')) }}
                     </div>
-                    @if ($profile->address_optional || $profile->city_optional)
+                    @if (empty($isCombined) && ($profile?->address_optional || $profile?->city_optional))
                         <div class="muted">{{ implode(', ', array_filter([$profile->address_optional, $profile->city_optional])) }}</div>
                     @endif
                 </td>

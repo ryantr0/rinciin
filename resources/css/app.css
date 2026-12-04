@@ -784,7 +784,9 @@ html[data-rinciin-theme] [data-rinciin-app] .bg-\[\#FFF7ED\]\/30 {
   background-color: var(--rinciin-brand-soft-30);
 }
 
-html[data-rinciin-theme] [data-rinciin-app] .bg-\[\#FFF7ED\]\/50 {
+html[data-rinciin-theme] [data-rinciin-app] .bg-\[\#FFF7ED\]\/50,
+html[data-rinciin-theme] [data-rinciin-app] .bg-\[\#FFF7ED\]\/65,
+html[data-rinciin-theme] [data-rinciin-app] .bg-\[\#FFF7ED\]\/70 {
   background-color: var(--rinciin-brand-soft-50);
 }
 
@@ -1029,6 +1031,7 @@ html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#27272A\]:hover 
 }
 
 html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#E4E4E7\],
+html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#E4E4E7\]\/70,
 html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#F4F4F5\],
 html[data-rinciin-mode="dark"] [data-rinciin-app] .border-white,
 html[data-rinciin-mode="dark"] [data-rinciin-app] .border-white\/80,

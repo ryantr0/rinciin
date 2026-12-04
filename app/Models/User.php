@@ -65,6 +65,87 @@ class User extends Authenticatable
         return $this->hasMany(BusinessProfile::class);
     }
 
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, BusinessProfile>
+     */
+    public function orderedBusinessProfiles(): \Illuminate\Database\Eloquent\Collection
+    {
+        return $this->businessProfiles()->orderByDesc('is_default')->orderBy('id')->get();
+    }
+
+    public function ownsBusinessProfileId(int $businessProfileId): bool
+    {
+        return $this->businessProfiles()->where('id', $businessProfileId)->exists();
+    }
+
+    public function resolveOwnedBusinessProfile(?int $businessProfileId, BusinessProfile $fallback): BusinessProfile
+    {
+        if (! $businessProfileId || $businessProfileId === $fallback->id) {
+            return $fallback;
+        }
+
+        $target = $this->businessProfiles()->find($businessProfileId);
+        abort_if(! $target, 403);
+
+        return $target;
+    }
+
+    /**
+     * Resolve tab toko aktif ('all' untuk gabungan semua toko milik user atau 1 cabang tertentu).
+     *
+     * @return array{
+     *     stores: \Illuminate\Database\Eloquent\Collection<int, BusinessProfile>,
+     *     selected_toko: string,
+     *     target_store: BusinessProfile,
+     *     scope: BusinessProfile|\Illuminate\Database\Eloquent\Collection<int, BusinessProfile>,
+     *     is_all: bool,
+     * }
+     */
+    public function resolveStoreScope(?string $rawToko, BusinessProfile $fallback): array
+    {
+        $stores = $this->orderedBusinessProfiles();
+        if ($stores->isEmpty()) {
+            $stores = new \Illuminate\Database\Eloquent\Collection([$fallback]);
+        }
+
+        if ($stores->count() <= 1) {
+            $only = $stores->first() ?? $fallback;
+            $raw = trim((string) $rawToko);
+
+            return [
+                'stores' => $stores,
+                'selected_toko' => $raw === (string) $only->id ? (string) $only->id : 'all',
+                'target_store' => $only,
+                'scope' => $only,
+                'is_all' => $raw !== (string) $only->id,
+            ];
+        }
+
+        $raw = trim((string) $rawToko);
+        if ($raw !== '' && $raw !== 'all' && ctype_digit($raw)) {
+            $matched = $stores->firstWhere('id', (int) $raw);
+            if ($matched) {
+                return [
+                    'stores' => $stores,
+                    'selected_toko' => (string) $matched->id,
+                    'target_store' => $matched,
+                    'scope' => $matched,
+                    'is_all' => false,
+                ];
+            }
+        }
+
+        $defaultStore = $stores->firstWhere('id', $fallback->id) ?? $stores->first();
+
+        return [
+            'stores' => $stores,
+            'selected_toko' => 'all',
+            'target_store' => $defaultStore,
+            'scope' => $stores,
+            'is_all' => true,
+        ];
+    }
+
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);

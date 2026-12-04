@@ -25,8 +25,15 @@ class CalculatorController extends Controller
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
         $user = $request->user();
+        $stores = $user->orderedBusinessProfiles();
+        $profileIds = $stores->pluck('id')->all();
 
-        $products = $profile->products()->active()->orderByDesc('id')->get();
+        $products = Product::query()
+            ->with('businessProfile')
+            ->whereIn('business_profile_id', $profileIds)
+            ->active()
+            ->orderByDesc('id')
+            ->get();
         $platforms = Platform::query()->where('is_active', true)->orderBy('sort_order')->get();
         $campaigns = Campaign::query()->with('platform')->where('is_active', true)->orderBy('sort_order')->get();
 
@@ -56,10 +63,20 @@ class CalculatorController extends Controller
                     'is_active' => true,
                     'is_sample' => true,
                 ]);
-                $products = $profile->products()->active()->orderByDesc('id')->get();
+                $products = Product::query()
+                    ->with('businessProfile')
+                    ->whereIn('business_profile_id', $profileIds)
+                    ->active()
+                    ->orderByDesc('id')
+                    ->get();
             } elseif ($demoProduct && ! $demoProduct->is_active) {
                 $demoProduct->update(['is_active' => true]);
-                $products = $profile->products()->active()->orderByDesc('id')->get();
+                $products = Product::query()
+                    ->with('businessProfile')
+                    ->whereIn('business_profile_id', $profileIds)
+                    ->active()
+                    ->orderByDesc('id')
+                    ->get();
             }
 
             $demoProduct = $demoProduct ?? $products->first();
@@ -76,19 +93,20 @@ class CalculatorController extends Controller
             }
         } elseif ($request->filled('calc_id')) {
             $latestCalculation = PriceCalculation::query()
-                ->with(['platform', 'product', 'calculationCampaigns'])
-                ->where('business_profile_id', $profile->id)
+                ->with(['platform', 'product', 'businessProfile', 'calculationCampaigns'])
+                ->whereIn('business_profile_id', $profileIds)
                 ->find((int) $request->query('calc_id'));
         }
 
         $recentCalculations = PriceCalculation::query()
-            ->with('platform')
-            ->where('business_profile_id', $profile->id)
+            ->with(['platform', 'businessProfile'])
+            ->whereIn('business_profile_id', $profileIds)
             ->orderByDesc('id')
-            ->limit(12)
+            ->limit(24)
             ->get();
 
         return view('app.calculator.index', [
+            'stores' => $stores,
             'products' => $products,
             'platforms' => $platforms,
             'campaigns' => $campaigns,
@@ -105,9 +123,8 @@ class CalculatorController extends Controller
         EntitlementService $entitlement,
         PricingEngineService $pricing
     ): RedirectResponse|JsonResponse {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
         $user = $request->user();
+        $profileIds = $user->businessProfiles()->pluck('id');
 
         $validated = $request->validate([
             'product_id' => ['required', 'integer'],
@@ -121,12 +138,15 @@ class CalculatorController extends Controller
 
         /** @var Product|null $product */
         $product = Product::query()
-            ->where('business_profile_id', $profile->id)
+            ->with('businessProfile')
+            ->whereIn('business_profile_id', $profileIds)
             ->find($validated['product_id']);
 
         if (! $product) {
-            return back()->with('error', 'Menu tidak ditemukan di profil usaha aktif.');
+            return back()->with('error', 'Menu tidak ditemukan di akun Anda.');
         }
+
+        $targetProfile = $product->businessProfile;
 
         if (! $product->is_active) {
             return back()->with('error', 'Menu sedang nonaktif. Aktifkan kembali di halaman Tambah Menu.');
@@ -165,7 +185,7 @@ class CalculatorController extends Controller
         }
 
         $calculation = $pricing->calculateAndPersist(
-            $profile,
+            $targetProfile,
             $product,
             $platform,
             $allowedCampaignIds,
@@ -187,9 +207,7 @@ class CalculatorController extends Controller
 
     public function destroy(Request $request, PriceCalculation $calculation): RedirectResponse|JsonResponse
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($calculation->business_profile_id !== $profile->id, 403);
+        abort_if(! $request->user()->ownsBusinessProfileId((int) $calculation->business_profile_id), 403);
 
         // Hapus riwayat tanpa mengembalikan jatah hitung gratis yang sudah terpakai.
         $calculation->calculationCampaigns()->delete();

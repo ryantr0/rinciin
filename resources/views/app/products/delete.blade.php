@@ -4,7 +4,7 @@
             <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] text-[11px] font-normal">KONFIRMASI HAPUS</span>
             <h2 class="font-normal text-lg text-[#DC2626]">Hapus Menu "{{ $product->name }}"?</h2>
             <p class="text-sm text-[#52525B] leading-relaxed">
-                Menu <span class="text-[#18181B]">{{ $product->name }}</span> ({{ $product->category }} · Offline @rupiah($product->offline_price_idr)) akan dihapus dari daftar aktif. Catatan penjualan lama Anda tetap tersimpan rapi.
+                Menu <span class="text-[#18181B]">{{ $product->name }}</span>@if ($product->businessProfile?->business_name_optional) dari toko <span class="text-[#18181B]">{{ $product->businessProfile->business_name_optional }}</span>@endif ({{ $product->category }} · Offline @rupiah($product->offline_price_idr)) akan dihapus dari daftar aktif. Catatan penjualan lama Anda tetap tersimpan rapi.
             </p>
 
             <form method="POST" action="{{ route('app.products.destroy', $product) }}"

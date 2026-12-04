@@ -12,29 +12,34 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     @foreach ($profiles as $prof)
-                        <div class="rounded-2xl border p-3.5 flex flex-col justify-between gap-2 {{ $prof->id === $activeProfile->id ? 'border-2 border-[#EA580C] bg-[#FFF7ED]' : 'border-[#E4E4E7] bg-[#FAFAFA]' }}">
-                            <div class="space-y-1 min-w-0">
-                                <div class="font-normal text-sm text-[#18181B] break-words">{{ $prof->business_name_optional }}</div>
-                                <div class="text-xs font-normal {{ $prof->id === $activeProfile->id ? 'text-[#C2410C]' : 'text-[#71717A]' }}">
-                                    {{ $prof->id === $activeProfile->id ? 'Sedang Aktif' : 'Cabang / Profil' }}
+                        <div class="rounded-2xl border p-3.5 flex flex-col justify-between gap-3 {{ $prof->is_default ? 'border-[#FED7AA] bg-[#FFF7ED]' : 'border-[#E4E4E7] bg-[#FAFAFA]' }}">
+                            <div class="flex items-start gap-3 min-w-0">
+                                @if ($prof->photoUrl())
+                                    <img src="{{ $prof->photoUrl() }}" alt="{{ $prof->business_name_optional }}" class="w-12 h-12 rounded-2xl object-cover border border-[#FED7AA] shrink-0">
+                                @else
+                                    <span class="w-12 h-12 rounded-2xl bg-white border border-[#FED7AA] text-[#EA580C] text-xs font-medium flex items-center justify-center shrink-0">
+                                        {{ $prof->initials() }}
+                                    </span>
+                                @endif
+                                <div class="space-y-0.5 min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-normal text-sm text-[#18181B] break-words">{{ $prof->business_name_optional }}</span>
+                                        @if ($prof->is_default)
+                                            <span class="px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">Utama</span>
+                                        @endif
+                                    </div>
                                     @if ($prof->category_optional)
-                                        · {{ $prof->category_optional }}
+                                        <div class="text-xs font-normal text-[#71717A] truncate">{{ $prof->category_optional }}</div>
+                                    @endif
+                                    @if ($prof->city_optional || $prof->phone_optional)
+                                        <div class="text-[11px] text-[#71717A] truncate">
+                                            {{ collect([$prof->city_optional, $prof->phone_optional])->filter()->implode(' · ') }}
+                                        </div>
                                     @endif
                                 </div>
-                                @if ($prof->city_optional || $prof->phone_optional)
-                                    <div class="text-[11px] text-[#71717A] truncate">
-                                        {{ collect([$prof->city_optional, $prof->phone_optional])->filter()->implode(' · ') }}
-                                    </div>
-                                @endif
                             </div>
-                            <div class="flex flex-wrap items-center gap-2.5 pt-1">
-                                @if ($prof->id !== $activeProfile->id)
-                                    <form method="POST" action="{{ route('app.profile.businesses.switch', $prof) }}">
-                                        @csrf
-                                        <button type="submit" class="text-xs font-normal text-[#EA580C] hover:underline cursor-pointer">Pilih Usaha Ini</button>
-                                    </form>
-                                @endif
-                                <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-normal text-[#18181B] hover:underline">Ubah Detail</a>
+                            <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E4E4E7]">
+                                <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-normal text-[#18181B] hover:text-[#EA580C] hover:underline">Ubah Detail &amp; Foto</a>
                                 @if ($profiles->count() > 1)
                                     <a href="{{ route('app.profile.businesses.delete', $prof) }}"
                                        data-swal-destroy-url="{{ route('app.profile.businesses.destroy', $prof) }}"
@@ -49,97 +54,35 @@
                 </div>
             </div>
 
-            @php
-                $accountEditHasErrors = $errors->hasAny(['full_name_optional', 'email_optional', 'business_name_optional', 'avatar']);
-                $accountSummaryLine = collect([
-                    $user->full_name_optional,
-                    $activeProfile->business_name_optional,
-                    $user->formattedWhatsapp(),
-                ])->filter()->implode(' · ');
-            @endphp
-            <div x-data="{ @if ($accountEditHasErrors) accountEditOpen: true @else accountEditOpen: (window.innerWidth >= 1024) @endif }"
-                 class="border-t border-[#E4E4E7] pt-5 space-y-4">
-                <button type="button"
-                        @click="accountEditOpen = !accountEditOpen"
-                        :aria-expanded="accountEditOpen.toString()"
-                        class="w-full flex items-center justify-between gap-3 text-left cursor-pointer">
-                    <div class="min-w-0">
-                        <h2 class="font-normal text-[15px] text-[#18181B]">Data Akun &amp; Bisnis (Lengkapi Opsional)</h2>
-                        <p class="text-xs text-[#71717A] truncate mt-0.5">{{ $accountSummaryLine }}</p>
-                    </div>
-                    <span class="text-xs font-normal text-[#C2410C] inline-flex items-center gap-1 shrink-0">
-                        <span x-text="accountEditOpen ? 'Tutup' : 'Buka'"></span>
-                        <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="accountEditOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                        </svg>
-                    </span>
-                </button>
-
-                <div x-show="accountEditOpen" x-collapse x-cloak class="space-y-4 pt-1">
-                    <form method="POST" action="{{ route('app.profile.update') }}"
-                          enctype="multipart/form-data"
-                          data-swal-confirm="edit"
-                          data-swal-title="Simpan Perubahan Profil?"
-                          data-swal-text="Data akun dan profil usaha aktif Anda akan diperbarui."
-                          data-swal-confirm-text="Ya, Simpan"
-                          class="space-y-4">
-                        @csrf @method('PUT')
-
-                        {{-- Foto Profil --}}
-                        <div class="flex flex-wrap items-center gap-4 p-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7]">
-                            @if ($user->avatarUrl())
-                                <img src="{{ $user->avatarUrl() }}" alt="{{ $user->displayName() }}" class="w-14 h-14 rounded-full object-cover border border-[#FED7AA] shrink-0">
-                            @else
-                                <span class="w-14 h-14 rounded-full bg-[#EA580C] text-white text-base font-medium flex items-center justify-center shrink-0">{{ $user->initials() }}</span>
-                            @endif
-                            <div class="flex-1 min-w-[200px] space-y-1.5">
-                                <label class="block text-xs font-medium text-[#18181B]">Foto Profil Usaha / Pemilik</label>
-                                <input type="file" name="avatar" accept="image/*" data-rinciin-compress-image="avatar"
-                                       class="block w-full text-xs text-[#52525B] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#FED7AA] file:text-xs file:font-medium file:bg-[#FFF7ED] file:text-[#C2410C] hover:file:bg-[#FFEDD5] cursor-pointer">
-                                <p data-rinciin-compress-status class="text-[11px] text-[#71717A]">Foto ukuran besar otomatis diperkecil agar hemat penyimpanan.</p>
-                                @if ($user->avatarUrl())
-                                    <label class="inline-flex items-center gap-1.5 text-xs text-[#71717A] cursor-pointer">
-                                        <input type="checkbox" name="remove_avatar" value="1" class="rounded border-[#E4E4E7] text-[#EA580C]">
-                                        <span>Hapus foto profil saat ini</span>
-                                    </label>
-                                @endif
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Nama Lengkap (Opsional)</label>
-                            <input type="text" name="full_name_optional" value="{{ old('full_name_optional', $user->full_name_optional) }}"
-                                   class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Email (Opsional)</label>
-                            <input type="email" name="email_optional" value="{{ old('email_optional', $user->email_optional) }}"
-                                   class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nama Bisnis (Opsional)</label>
-                            <input type="text" name="business_name_optional" required value="{{ old('business_name_optional', $activeProfile->business_name_optional) }}"
-                                   class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white text-sm font-normal text-[#18181B] outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Nomor Telepon / WhatsApp</label>
-                            <div class="flex items-center h-11 rounded-xl border border-[#E4E4E7] bg-[#F4F4F5] px-3.5 text-sm font-medium text-[#52525B]">
-                                {{ $user->formattedWhatsapp() }}
-                            </div>
-                        </div>
-
-                        <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm cursor-pointer">
-                            Simpan Perubahan Profil
-                        </button>
-                    </form>
-
-                    <div class="rounded-2xl bg-[#F4F4F5] p-3.5 text-xs text-[#52525B] text-center">
-                        Halaman profil hanya dibuka dari tombol Profil di header atas, supaya 4 menu utama tetap ringkas.
+            <div class="border-t border-[#E4E4E7] pt-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-normal text-[15px] text-[#18181B]">Detail Profil Akun</h2>
+                        <p class="text-xs text-[#71717A]">Foto profil akun, nama lengkap, email, dan nomor WhatsApp.</p>
                     </div>
                 </div>
+
+                <a href="{{ route('app.profile.detail') }}"
+                   class="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED]/70 border border-[#E4E4E7] hover:border-[#FED7AA] transition">
+                    <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                        @if ($user->avatarUrl())
+                            <img src="{{ $user->avatarUrl() }}" alt="{{ $user->displayName() }}" class="w-12 h-12 rounded-full object-cover border border-[#FED7AA] shrink-0">
+                        @else
+                            <span class="w-12 h-12 rounded-full bg-[#EA580C] text-white text-sm font-medium flex items-center justify-center shrink-0">{{ $user->initials() }}</span>
+                        @endif
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <div class="text-sm font-normal text-[#18181B] group-hover:text-[#EA580C] transition-colors truncate">{{ $user->displayName() }}</div>
+                            <div class="text-xs text-[#71717A] truncate">{{ $user->email_optional ?: $user->formattedWhatsapp() }}</div>
+                            @if ($user->email_optional)
+                                <div class="text-[11px] text-[#71717A] truncate">{{ $user->formattedWhatsapp() }}</div>
+                            @endif
+                        </div>
+                    </div>
+                    <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-[#FED7AA] text-xs font-normal text-[#C2410C] shrink-0">
+                        <span>Ubah Profil</span>
+                        <span>›</span>
+                    </span>
+                </a>
             </div>
         </div>
 

@@ -1,5 +1,29 @@
+@php
+    $storesCount = ($stores ?? collect())->count();
+    $activeToko = $selectedToko ?? 'all';
+    $tokoQuery = ($storesCount > 0 && $activeToko !== 'all') ? ['toko' => $activeToko] : [];
+@endphp
 <x-layouts.app title="Penjualan & Pendapatan Harian" activeMenu="sales" headerTitle="Penjualan & Pendapatan Harian" :headerBadge="'Tanggal: '.$date->translatedFormat('d M Y')">
     <div class="space-y-4 sm:space-y-5">
+        @if ($storesCount > 0)
+            <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Penjualan">
+                <a href="{{ route('app.sales.index', ['date' => $date->toDateString(), 'toko' => 'all']) }}"
+                   role="tab"
+                   aria-selected="{{ $activeToko === 'all' ? 'true' : 'false' }}"
+                   class="h-9 px-3.5 rounded-full border text-xs font-normal inline-flex items-center transition {{ $activeToko === 'all' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50' }}">
+                    Semua Toko
+                </a>
+                @foreach ($stores as $st)
+                    <a href="{{ route('app.sales.index', ['date' => $date->toDateString(), 'toko' => $st->id]) }}"
+                       role="tab"
+                       aria-selected="{{ $activeToko === (string) $st->id ? 'true' : 'false' }}"
+                       class="h-9 px-3.5 rounded-full border text-xs font-normal inline-flex items-center transition {{ $activeToko === (string) $st->id ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50' }}">
+                        {{ $st->business_name_optional }}
+                    </a>
+                @endforeach
+            </div>
+        @endif
+
         {{-- 1. Top Hero Orange Summary Card --}}
         <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white grid grid-cols-1 sm:grid-cols-3 gap-3 items-center shadow-xs overflow-hidden">
             <div class="flex items-center justify-between sm:block">
@@ -20,7 +44,7 @@
 
         {{-- 2. Mobile Add Button Right Above Calendar --}}
         <div class="lg:hidden">
-            <a href="{{ route('app.sales.create', ['date' => $date->toDateString()]) }}"
+            <a href="{{ route('app.sales.create', array_merge(['date' => $date->toDateString()], $tokoQuery)) }}"
                class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal flex items-center justify-center shadow-xs transition">
                 + Tambah Terjual / Refund ({{ $date->translatedFormat('d M') }})
             </a>
@@ -57,7 +81,7 @@
 
                     <div x-show="calendarOpen" x-collapse x-cloak class="space-y-3 pt-2 border-t border-[#FED7AA]/60">
                         <div class="flex items-center justify-between gap-2">
-                            <a href="{{ route('app.sales.index', ['date' => $calendar['prev_date'], 'cal' => 1]) }}"
+                            <a href="{{ route('app.sales.index', array_merge(['date' => $calendar['prev_date'], 'cal' => 1], $tokoQuery)) }}"
                                class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
                                aria-label="Bulan sebelumnya">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
@@ -66,7 +90,7 @@
                             <div class="flex items-center gap-2 min-w-0">
                                 <span class="font-normal text-base text-[#18181B] truncate">{{ $calendar['month_label'] }}</span>
                                 @if (! $date->isToday())
-                                    <a href="{{ route('app.sales.index', ['date' => $calendar['today_date'], 'cal' => 1]) }}"
+                                    <a href="{{ route('app.sales.index', array_merge(['date' => $calendar['today_date'], 'cal' => 1], $tokoQuery)) }}"
                                        class="px-2.5 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] shrink-0">
                                         Hari Ini
                                     </a>
@@ -74,7 +98,7 @@
                             </div>
 
                             @if ($calendar['next_date'])
-                                <a href="{{ route('app.sales.index', ['date' => $calendar['next_date'], 'cal' => 1]) }}"
+                                <a href="{{ route('app.sales.index', array_merge(['date' => $calendar['next_date'], 'cal' => 1], $tokoQuery)) }}"
                                    class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
                                    aria-label="Bulan berikutnya">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -107,7 +131,7 @@
                                         <span>{{ $cell['day'] }}</span>
                                     </div>
                                 @else
-                                    <a href="{{ route('app.sales.index', ['date' => $cell['date']]) }}"
+                                    <a href="{{ route('app.sales.index', array_merge(['date' => $cell['date']], $tokoQuery)) }}"
                                        class="min-h-[48px] rounded-2xl border flex flex-col items-center justify-center gap-0.5 p-1 transition overflow-hidden
                                            {{ $cell['is_selected']
                                                ? 'bg-[#EA580C] border-[#EA580C] text-white shadow-xs'
@@ -151,7 +175,12 @@
                                                 <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-10 h-10 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
                                             @endif
                                             <div class="min-w-0 flex-1 space-y-0.5">
-                                                <div class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $sale->product_name_snapshot }}</div>
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <span class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $sale->product_name_snapshot }}</span>
+                                                    @if ($sale->businessProfile?->business_name_optional)
+                                                        <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">{{ $sale->businessProfile->business_name_optional }}</span>
+                                                    @endif
+                                                </div>
                                                 <div class="text-xs text-[#71717A] break-words leading-snug">
                                                     {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
                                                 </div>
@@ -178,7 +207,12 @@
                                    class="block w-full p-3.5 rounded-2xl bg-[#FEF2F2]/75 hover:bg-[#FEE2E2]/60 border border-[#FECACA] transition overflow-hidden">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="min-w-0 flex-1 space-y-0.5">
-                                            <div class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $refund->item_note }}</div>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $refund->item_note }}</span>
+                                                @if ($refund->businessProfile?->business_name_optional)
+                                                    <span class="px-2 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#DC2626] shrink-0">{{ $refund->businessProfile->business_name_optional }}</span>
+                                                @endif
+                                            </div>
                                             <div class="text-xs text-[#991B1B] break-words leading-snug">{{ $refund->customer_name }} · {{ $refund->order_number }}</div>
                                         </div>
                                         <div class="text-right shrink-0 space-y-1 flex flex-col items-end">
@@ -196,7 +230,13 @@
 
             {{-- Right Desktop Forms --}}
             <div class="hidden lg:block lg:col-span-6">
-                @include('app.sales.partials.forms', ['products' => $products, 'date' => $date])
+                @include('app.sales.partials.forms', [
+                    'products' => $products,
+                    'date' => $date,
+                    'stores' => $stores ?? collect(),
+                    'selectedToko' => $activeToko,
+                    'targetStore' => $targetStore ?? null,
+                ])
             </div>
         </div>
     </div>

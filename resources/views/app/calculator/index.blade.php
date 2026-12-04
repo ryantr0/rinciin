@@ -1,8 +1,19 @@
 @php
+    $storesCount = ($stores ?? collect())->count();
     $initialSelectedProduct = old('product_id');
     if (! $initialSelectedProduct && $latestCalculation && $products->contains('id', $latestCalculation->product_id)) {
         $initialSelectedProduct = $latestCalculation->product_id;
     }
+
+    $productsCatalog = $products->map(fn ($p) => [
+        'id' => (int) $p->id,
+        'store_id' => (int) $p->business_profile_id,
+        'store_name' => (string) ($p->businessProfile?->business_name_optional ?? ''),
+        'name' => (string) $p->name,
+        'label' => ($storesCount > 1 && $p->businessProfile?->business_name_optional)
+            ? ($p->name.' · '.$p->businessProfile->business_name_optional)
+            : $p->name,
+    ])->values()->all();
 
     $initialPlatformCode = old('platform_code', $latestCalculation?->platform?->code ?? $platforms->first()?->code);
     $premiumId = $campaigns->firstWhere('code', 'voucher_premium')?->id;
@@ -43,12 +54,26 @@
                :headerBadge="$latestCalculation ? 'Menu: '.$latestCalculation->product_name_snapshot : null">
     <div x-data="{
             selectedProduct: '{{ $initialSelectedProduct ?? '' }}',
+            selectedFormStore: 'all',
+            selectedHistoryStore: 'all',
+            allProducts: @js($productsCatalog),
             selectedPlatform: '{{ $initialPlatformCode }}',
             productPrices: @js($products->pluck('offline_price_idr', 'id')),
             campaignMeta: @js($campaignMeta),
             selectedCampaignIds: @js($initialOptionalCampaignIds),
             showMorePromos: @js($initialShowMorePromos),
             showFormOnMobile: {{ $latestCalculation ? 'false' : 'true' }},
+            selectFormStore(val) {
+                this.selectedFormStore = String(val);
+                if (this.selectedProduct && !this.filteredFormProducts.some(p => String(p.id) === String(this.selectedProduct))) {
+                    this.selectedProduct = '';
+                }
+            },
+            get filteredFormProducts() {
+                if (this.selectedFormStore === 'all') return this.allProducts;
+                const tid = Number(this.selectedFormStore);
+                return this.allProducts.filter(p => Number(p.store_id) === tid);
+            },
             init() {
                 this.$watch('selectedPlatform', (plat) => {
                     this.prunePlatformCampaigns(plat);
@@ -174,14 +199,51 @@
                     <form method="POST" action="{{ route('app.calculator.calculate') }}" class="space-y-4">
                         @csrf
                         <div class="space-y-3">
+                            @if ($storesCount > 0)
+                                <div class="space-y-1.5">
+                                    <label class="block text-[13px] font-medium text-[#18181B]">Pilih Toko</label>
+                                    <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Hitung Cepat">
+                                        <button type="button"
+                                                role="tab"
+                                                @click="selectFormStore('all')"
+                                                :aria-selected="(selectedFormStore === 'all').toString()"
+                                                :class="selectedFormStore === 'all' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                                class="h-9 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                            Semua Toko
+                                        </button>
+                                        @foreach ($stores as $st)
+                                            <button type="button"
+                                                    role="tab"
+                                                    @click="selectFormStore({{ $st->id }})"
+                                                    :aria-selected="(selectedFormStore === '{{ $st->id }}').toString()"
+                                                    :class="selectedFormStore === '{{ $st->id }}' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                                    class="h-9 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                                {{ $st->business_name_optional }}
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
                             <div>
                                 <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Pilih Menu</label>
-                                <select name="product_id" x-model="selectedProduct" required class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white text-sm font-normal text-[#18181B] outline-none">
-                                    <option value="">-- Pilih menu --</option>
-                                    @foreach ($products as $prod)
-                                        <option value="{{ $prod->id }}">{{ $prod->name }}</option>
-                                    @endforeach
-                                </select>
+                                @if ($storesCount > 1)
+                                    <select name="product_id" x-model="selectedProduct" required class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white text-sm font-normal text-[#18181B] outline-none">
+                                        <option value="">-- Pilih menu --</option>
+                                        <template x-for="prodItem in filteredFormProducts" :key="'calc-opt-' + prodItem.id">
+                                            <option :value="String(prodItem.id)"
+                                                    :selected="String(prodItem.id) === String(selectedProduct)"
+                                                    x-text="selectedFormStore === 'all' ? prodItem.label : prodItem.name"></option>
+                                        </template>
+                                    </select>
+                                @else
+                                    <select name="product_id" x-model="selectedProduct" required class="w-full h-11 px-3.5 rounded-xl border border-[#EA580C] bg-white text-sm font-normal text-[#18181B] outline-none">
+                                        <option value="">-- Pilih menu --</option>
+                                        @foreach ($products as $prod)
+                                            <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                                        @endforeach
+                                    </select>
+                                @endif
                             </div>
 
                             <div x-show="Boolean(selectedProduct)" x-cloak x-transition>
@@ -345,7 +407,12 @@
                                     </span>
                                 @endif
                                 <div>
-                                    <div class="font-medium text-[15px] text-[#18181B]">{{ $latestCalculation->platform?->name }}</div>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-medium text-[15px] text-[#18181B]">{{ $latestCalculation->platform?->name }}</span>
+                                        @if ($latestCalculation->businessProfile?->business_name_optional)
+                                            <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] font-normal text-[#C2410C]">{{ $latestCalculation->businessProfile->business_name_optional }}</span>
+                                        @endif
+                                    </div>
                                     <div class="text-xs text-[#71717A]">{{ $latestCalculation->product_name_snapshot }}</div>
                                 </div>
                             </div>
@@ -447,13 +514,39 @@
                             <h3 class="font-normal text-sm text-[#18181B]">Riwayat Hitungan Terakhir</h3>
                             <span class="text-xs text-[#71717A] shrink-0">Ketuk untuk buka</span>
                         </div>
+                        @if ($storesCount > 0)
+                            <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter Riwayat per Toko">
+                                <button type="button"
+                                        role="tab"
+                                        @click="selectedHistoryStore = 'all'"
+                                        :class="selectedHistoryStore === 'all' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                        class="h-8 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                    Semua Toko
+                                </button>
+                                @foreach ($stores as $st)
+                                    <button type="button"
+                                            role="tab"
+                                            @click="selectedHistoryStore = '{{ $st->id }}'"
+                                            :class="selectedHistoryStore === '{{ $st->id }}' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                            class="h-8 px-3 rounded-full border text-xs font-normal transition cursor-pointer">
+                                        {{ $st->business_name_optional }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
                         <div class="divide-y divide-[#E4E4E7]">
                             @foreach ($recentCalculations as $hist)
-                                <div class="py-3 flex items-center justify-between gap-2.5 hover:bg-[#FFF7ED]/60 px-2.5 rounded-xl transition overflow-hidden">
+                                <div x-show="selectedHistoryStore === 'all' || Number(selectedHistoryStore) === {{ (int) $hist->business_profile_id }}"
+                                     class="py-3 flex items-center justify-between gap-2.5 hover:bg-[#FFF7ED]/60 px-2.5 rounded-xl transition overflow-hidden">
                                     <a href="{{ route('app.calculator.index', ['calc_id' => $hist->id]) }}"
                                        class="flex items-center justify-between gap-3 min-w-0 flex-1">
                                         <div class="min-w-0 flex-1">
-                                            <div class="font-normal text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</div>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-normal text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</span>
+                                                @if ($hist->businessProfile?->business_name_optional)
+                                                    <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">{{ $hist->businessProfile->business_name_optional }}</span>
+                                                @endif
+                                            </div>
                                             <div class="text-xs text-[#71717A] truncate">{{ $hist->platform?->name }} · {{ $hist->created_at->translatedFormat('d M H:i') }}</div>
                                         </div>
                                         <div class="text-right shrink-0">

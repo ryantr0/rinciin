@@ -51,8 +51,12 @@
     }
 
     $initialItems = array_merge($bahanSeed, $kemasanSeed);
+    $storeName = $product->businessProfile?->business_name_optional;
+    $hppBadge = $storeName
+        ? ($storeName.' · Offline Rp '.number_format($product->offline_price_idr, 0, ',', '.'))
+        : ('Offline Rp '.number_format($product->offline_price_idr, 0, ',', '.'));
 @endphp
-<x-layouts.app title="Rincian HPP Lengkap" activeMenu="products" headerTitle="Rincian HPP Lengkap" :backUrl="$backUrl ?? route('app.products.show', $product)" :headerBadge="'Offline Rp '.number_format($product->offline_price_idr, 0, ',', '.')">
+<x-layouts.app title="Rincian HPP Lengkap" activeMenu="products" headerTitle="Rincian HPP Lengkap" :backUrl="$backUrl ?? route('app.products.show', $product)" :headerBadge="$hppBadge">
     <div x-data="{
             items: @js($initialItems),
             offlinePrice: {{ (int) $product->offline_price_idr }},
@@ -508,8 +512,13 @@
                     @foreach ($allProducts as $item)
                         <a href="{{ route('app.products.hpp.edit', [$item, 'from' => $returnTo ?? 'show']) }}"
                            class="flex items-center justify-between p-3.5 rounded-2xl border {{ $item->id === $product->id ? 'border-[#EA580C] bg-[#FFF7ED]' : ($item->is_boncos ? 'border-[#FECACA] bg-[#FEF2F2]' : 'border-[#E4E4E7] bg-[#FAFAFA]') }}">
-                            <div class="min-w-0">
-                                <div class="font-normal text-sm text-[#18181B] truncate">{{ $item->name }}</div>
+                            <div class="min-w-0 pr-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-normal text-sm text-[#18181B] truncate">{{ $item->name }}</span>
+                                    @if ($item->businessProfile?->business_name_optional)
+                                        <span class="px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">{{ $item->businessProfile->business_name_optional }}</span>
+                                    @endif
+                                </div>
                                 <div class="text-xs text-[#71717A]">HPP @rupiah($item->cached_hpp_idr) · Offline @rupiah($item->offline_price_idr)</div>
                             </div>
                             <span class="shrink-0 px-3 py-1 rounded-full text-xs font-normal {{ $item->is_boncos ? 'bg-white border border-[#FECACA] text-[#DC2626]' : 'bg-white border border-[#FED7AA] text-[#C2410C]' }}">

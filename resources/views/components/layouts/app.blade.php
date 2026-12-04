@@ -204,7 +204,7 @@
                                 @endif
                             </span>
                             <div class="min-w-0 flex-1">
-                                <div class="text-sm font-normal text-[#18181B] truncate">{{ $profile?->business_name_optional ?? $user?->displayName() }}</div>
+                                <div class="text-sm font-normal text-[#18181B] truncate">{{ $user?->displayName() }}</div>
                                 <div class="text-xs text-[#71717A] truncate">{{ $user?->formattedWhatsapp() }}</div>
                             </div>
                         </div>

@@ -2095,20 +2095,314 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertLessThanOrEqual(800, $avatarInfo[0]);
         $this->assertLessThanOrEqual(800, $avatarInfo[1]);
 
-        // 4. Setting profil: Data Akun & Bisnis collapsible by default + plain text toggle Buka/Tutup + dock kapsul aktif
+        // 4. Setting profil mengarah ke halaman khusus Detail Profil Akun (bukan dropdown akordeon) + dock kapsul aktif
         $this->actingAs($user)
             ->get(route('app.profile.edit'))
             ->assertOk()
-            ->assertSee('accountEditOpen: (window.innerWidth >= 1024)', false)
-            ->assertSee("accountEditOpen ? 'Tutup' : 'Buka'", false)
-            ->assertSee('Data Akun &amp; Bisnis (Lengkapi Opsional)', false)
-            ->assertSee('data-rinciin-compress-image="avatar"', false)
+            ->assertSee('Detail Profil Akun')
+            ->assertSee(route('app.profile.detail'), false)
+            ->assertSee('Ubah Profil')
+            ->assertDontSee('accountEditOpen')
             ->assertSee('rinciin-dock-active', false)
             ->assertSee('rinciin-liquid-bubble w-full h-full relative overflow-hidden rounded-full bg-white', false);
+
+        // Halaman dedicated Detail Profil Akun punya kompresi foto akun & tombol kembali ke Setting
+        $this->actingAs($user)
+            ->get(route('app.profile.detail'))
+            ->assertOk()
+            ->assertSee(route('app.profile.edit'), false)
+            ->assertSee('Foto Profil Akun')
+            ->assertSee('data-rinciin-compress-image="avatar"', false)
+            ->assertDontSee('font-bold')
+            ->assertDontSee('font-semibold')
+            ->assertDontSee('placeholder="', false);
+
+        // Simpan detail profil akun tanpa field nama toko tetap valid
+        $this->actingAs($user)
+            ->put(route('app.profile.update'), [
+                'full_name_optional' => 'Owner Terbaru',
+                'email_optional' => 'owner@rinciin.test',
+            ])
+            ->assertRedirect(route('app.profile.edit'));
+        $this->assertSame('Owner Terbaru', $user->fresh()->full_name_optional);
 
         // 5. Landing Hero iPhone demo memakai no-scrollbar
         $this->get('/')
             ->assertOk()
             ->assertSee('overflow-y-auto no-scrollbar', false);
+    }
+
+    public function test_unified_multi_store_tabs_store_photo_in_setting_and_pure_account_avatar(): void
+    {
+        Storage::fake('public');
+
+        $user = User::query()->create([
+            'whatsapp_number' => '6281299900011',
+            'full_name_optional' => 'Owner Multi Cabang',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $pusat = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung Pusat',
+            'is_default' => true,
+        ]);
+
+        // 1. Upload foto profil akun (pure untuk header/sidebar)
+        $accountAvatar = UploadedFile::fake()->image('akun-owner.png', 600, 600);
+        $this->actingAs($user)
+            ->put('/app/profil', [
+                'full_name_optional' => 'Owner Multi Cabang',
+                'business_name_optional' => 'Warung Pusat',
+                'avatar' => $accountAvatar,
+            ])
+            ->assertRedirect(route('app.profile.edit'));
+
+        $user->refresh();
+        $this->assertNotNull($user->avatar_path);
+
+        // 2. Tambah cabang ke-2 dengan foto profil toko khusus Setting
+        $storePhoto = UploadedFile::fake()->image('cabang-tebet.jpg', 1000, 1000);
+        $this->actingAs($user)
+            ->post('/app/profil/usaha', [
+                'business_name_optional' => 'Cabang Tebet',
+                'category_optional' => 'Bakmi & Mie',
+                'city_optional' => 'Jakarta Selatan',
+                'photo' => $storePhoto,
+            ])
+            ->assertRedirect(route('app.profile.edit'));
+
+        $tebet = BusinessProfile::query()
+            ->where('user_id', $user->id)
+            ->where('business_name_optional', 'Cabang Tebet')
+            ->firstOrFail();
+
+        $this->assertNotNull($tebet->photo_path);
+        $this->assertStringEndsWith('.webp', $tebet->photo_path);
+        Storage::disk('public')->assertExists($tebet->photo_path);
+
+        // Di Setting tampil foto profil toko & tidak ada tombol switch "Pilih Usaha Ini"
+        $this->actingAs($user)
+            ->get(route('app.profile.edit'))
+            ->assertOk()
+            ->assertSee($tebet->photoUrl(), false)
+            ->assertSee($user->avatarUrl(), false)
+            ->assertDontSee('Pilih Usaha Ini');
+
+        // Edit detail toko bisa ganti/hapus foto toko
+        $this->actingAs($user)
+            ->get(route('app.profile.businesses.edit', $tebet))
+            ->assertOk()
+            ->assertSee('Foto Profil Toko (Opsional)')
+            ->assertSee('enctype="multipart/form-data"', false);
+
+        // 3. Tambah kategori & menu langsung per toko tanpa switch, tampil jadi satu dengan tab toko & asal toko
+        $this->actingAs($user)
+            ->postJson(route('app.products.categories.store'), [
+                'name' => 'Ayam',
+                'business_profile_id' => $pusat->id,
+            ])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->postJson(route('app.products.categories.store'), [
+                'name' => 'Bakmi',
+                'business_profile_id' => $tebet->id,
+            ])
+            ->assertOk();
+
+        $this->actingAs($user)->post(route('app.products.store'), [
+            'business_profile_id' => $pusat->id,
+            'name' => 'Ayam Bakar Pusat',
+            'category' => 'Ayam',
+            'offline_price_idr' => 25000,
+        ])->assertRedirect(route('app.products.index'));
+
+        $this->actingAs($user)->post(route('app.products.store'), [
+            'business_profile_id' => $tebet->id,
+            'name' => 'Bakmi Spesial Tebet',
+            'category' => 'Bakmi',
+            'offline_price_idr' => 28000,
+        ])->assertRedirect(route('app.products.index'));
+
+        $prodPusat = Product::query()->where('business_profile_id', $pusat->id)->firstOrFail();
+        $prodTebet = Product::query()->where('business_profile_id', $tebet->id)->firstOrFail();
+
+        // Di Tambah Menu: dua-duanya tampil, ada tab pilih toko & asal toko, foto profil tetap pure foto akun
+        $menuPage = $this->actingAs($user)->get(route('app.products.index'));
+        $menuPage->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('Semua Toko')
+            ->assertSee('Warung Pusat')
+            ->assertSee('Cabang Tebet')
+            ->assertSee('Ayam Bakar Pusat')
+            ->assertSee('Bakmi Spesial Tebet')
+            ->assertSee($user->avatarUrl(), false)
+            ->assertDontSee($tebet->photoUrl(), false)
+            ->assertDontSee('font-bold')
+            ->assertDontSee('font-semibold');
+
+        // Detail Menu, Ubah & HPP bisa dibuka lintas cabang tanpa harus switch dulu
+        $this->actingAs($user)->get(route('app.products.show', $prodPusat))
+            ->assertOk()
+            ->assertSee('Toko: Warung Pusat');
+
+        $this->actingAs($user)->get(route('app.products.show', $prodTebet))
+            ->assertOk()
+            ->assertSee('Toko: Cabang Tebet');
+
+        $this->actingAs($user)->get(route('app.products.hpp.edit', $prodTebet))
+            ->assertOk()
+            ->assertSee('Cabang Tebet');
+
+        // Guard IDOR antar user tetap ketat 403
+        $stranger = User::query()->create(['whatsapp_number' => '6281999888777', 'plan_status' => PlanStatus::Pro, 'pro_expires_at' => now()->addMonth()]);
+        $strangerBiz = BusinessProfile::query()->create(['user_id' => $stranger->id, 'business_name_optional' => 'Toko Lain', 'is_default' => true]);
+        $this->actingAs($user)->post(route('app.products.store'), [
+            'business_profile_id' => $strangerBiz->id,
+            'name' => 'Menu Ilegal',
+            'category' => 'Ayam',
+            'offline_price_idr' => 20000,
+        ])->assertForbidden();
+
+        // 4. Hitung Cepat: tampil semua menu + tab toko, simpan otomatis ke toko pemilik menu
+        $calcPage = $this->actingAs($user)->get(route('app.calculator.index'));
+        $calcPage->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('Warung Pusat')
+            ->assertSee('Cabang Tebet')
+            ->assertSee('Bakmi Spesial Tebet')
+            ->assertDontSee($tebet->photoUrl(), false);
+
+        $this->actingAs($user)->post(route('app.calculator.calculate'), [
+            'product_id' => $prodTebet->id,
+            'platform_code' => 'shopeefood',
+            'campaign_ids' => [],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('price_calculations', [
+            'business_profile_id' => $tebet->id,
+            'product_id' => $prodTebet->id,
+        ]);
+
+        // 5. Penjualan & Arus Kas: mode Semua Toko terpadu + filter tab per toko + ekspor CSV/PDF
+        $today = today()->toDateString();
+        $this->actingAs($user)->post(route('app.sales.store'), [
+            'sale_date' => $today,
+            'product_id' => $prodTebet->id,
+            'qty' => 3,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('daily_sales', [
+            'business_profile_id' => $tebet->id,
+            'product_id' => $prodTebet->id,
+            'qty' => 3,
+        ]);
+
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $today]))
+            ->assertOk()
+            ->assertSee('Semua Toko')
+            ->assertSee('Bakmi Spesial Tebet')
+            ->assertSee('Cabang Tebet');
+
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $today, 'toko' => $pusat->id]))
+            ->assertOk()
+            ->assertSee('Belum ada transaksi di tanggal ini');
+
+        $this->actingAs($user)->post(route('app.cashflow.store'), [
+            'business_profile_id' => $tebet->id,
+            'cash_date' => $today,
+            'entry_type' => 'keluar',
+            'expense_category' => 'operational',
+            'platform_code' => 'offline',
+            'description' => 'Listrik Cabang Tebet',
+            'qty' => 1,
+            'unit_choice' => 'Paket',
+            'amount_idr' => 50000,
+        ])->assertRedirect();
+
+        $this->actingAs($user)->get(route('app.cashflow.index', ['start_date' => $today, 'end_date' => $today]))
+            ->assertOk()
+            ->assertSee('Semua Toko')
+            ->assertSee('Listrik Cabang Tebet')
+            ->assertSee('Cabang Tebet');
+
+        $this->actingAs($user)->get(route('app.cashflow.export.csv', ['start_date' => $today, 'end_date' => $today]))
+            ->assertOk();
+    }
+
+    public function test_single_store_always_shows_store_tabs_and_inline_tambah_toko_in_product_flows(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6281234500999',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $store = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung Tunggal',
+            'is_default' => true,
+        ]);
+
+        // 1. User 1 toko tetap melihat Pilih Toko, + Tambah Toko, Semua Toko di halaman Produk/Menu
+        $this->actingAs($user)->get(route('app.products.index'))
+            ->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('+ Tambah Toko')
+            ->assertSee('Semua Toko')
+            ->assertSee('Warung Tunggal');
+
+        // 2. Simpan 1 menu lalu buka Ubah Data Menu -> Pilih Toko & + Tambah Toko tetap muncul
+        $this->actingAs($user)->post(route('app.products.store'), [
+            'business_profile_id' => $store->id,
+            'name' => 'Es Kopi Susu',
+            'category' => 'Kopi',
+            'offline_price_idr' => 18000,
+        ])->assertRedirect(route('app.products.index'));
+
+        $product = Product::query()->where('business_profile_id', $store->id)->firstOrFail();
+
+        $this->actingAs($user)->get(route('app.products.edit', $product))
+            ->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('+ Tambah Toko')
+            ->assertSee('Warung Tunggal');
+
+        // 3. Hitung Cepat, Penjualan, Arus Kas juga selalu menampilkan Pilih Toko & Semua Toko
+        $this->actingAs($user)->get(route('app.calculator.index'))
+            ->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('Semua Toko')
+            ->assertSee('Warung Tunggal');
+
+        $this->actingAs($user)->get(route('app.sales.index'))
+            ->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('Semua Toko')
+            ->assertSee('Warung Tunggal');
+
+        $this->actingAs($user)->get(route('app.cashflow.index'))
+            ->assertOk()
+            ->assertSee('Pilih Toko')
+            ->assertSee('Semua Toko')
+            ->assertSee('Warung Tunggal');
+
+        // 4. Tambah toko inline via JSON endpoint langsung dari form menu berhasil & siap dipakai
+        $this->actingAs($user)
+            ->postJson(route('app.profile.businesses.store'), [
+                'business_name_optional' => 'Cabang Kilat',
+                'business_type' => 'Kopi',
+                'city' => 'Bandung',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('store.name', 'Cabang Kilat');
+
+        $this->assertDatabaseHas('business_profiles', [
+            'user_id' => $user->id,
+            'business_name_optional' => 'Cabang Kilat',
+        ]);
     }
 }

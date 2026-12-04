@@ -1,19 +1,77 @@
 @php
+    $storesCount = $stores->count();
+    $selectedStoreId = (int) old('business_profile_id', $product->business_profile_id);
+    $selectedStoreObj = collect($storesPayload)->firstWhere('id', $selectedStoreId);
+    $categories = $selectedStoreObj['categories'] ?? $categories;
     $selectedCategory = old('category', $product->category);
     if (! in_array($selectedCategory, $categories, true)) {
         $categories[] = $selectedCategory;
     }
+    $storeName = $product->businessProfile?->business_name_optional;
+    $editBadge = $storeName ? ($storeName.' · '.$product->category) : $product->category;
 @endphp
-<x-layouts.app :title="'Ubah Menu '.$product->name" activeMenu="products" headerTitle="Ubah Data Menu" :backUrl="route('app.products.show', $product)" :headerBadge="$product->category">
+<x-layouts.app :title="'Ubah Menu '.$product->name" activeMenu="products" headerTitle="Ubah Data Menu" :backUrl="route('app.products.show', $product)" :headerBadge="$editBadge">
     <div class="max-w-lg mx-auto space-y-5"
          x-data="{
              csrfToken: @js(csrf_token()),
+             storesMeta: @js($storesPayload),
+             formStoreId: {{ $selectedStoreId }},
              categories: @js($categories),
              selectedCategory: @js($selectedCategory),
              addingCategory: false,
              newCategoryName: '',
              categoryError: '',
              categorySaving: false,
+             addingStore: false,
+             newStoreName: '',
+             storeError: '',
+             storeSaving: false,
+             selectFormStore(storeId) {
+                 const nextId = Number(storeId);
+                 this.formStoreId = nextId;
+                 const found = this.storesMeta.find(s => Number(s.id) === nextId);
+                 this.categories = found && Array.isArray(found.categories) ? [...found.categories] : [];
+                 if (!this.categories.includes(this.selectedCategory)) {
+                     this.selectedCategory = this.categories[0] || '';
+                 }
+                 this.addingCategory = this.categories.length === 0;
+                 this.categoryError = '';
+             },
+             async saveNewStore() {
+                 const trimmed = (this.newStoreName || '').trim();
+                 if (!trimmed) {
+                     this.storeError = 'Masukkan nama toko baru dulu.';
+                     return;
+                 }
+                 this.storeSaving = true;
+                 this.storeError = '';
+                 try {
+                     const res = await fetch('{{ route('app.profile.businesses.store') }}', {
+                         method: 'POST',
+                         headers: {
+                             'Content-Type': 'application/json',
+                             'Accept': 'application/json',
+                             'X-CSRF-TOKEN': this.csrfToken,
+                         },
+                         body: JSON.stringify({
+                             business_name_optional: trimmed,
+                         }),
+                     });
+                     const data = await res.json();
+                     if (!res.ok || !data.store) {
+                         this.storeError = data.message || 'Gagal menambahkan toko baru.';
+                         return;
+                     }
+                     this.storesMeta.push(data.store);
+                     this.newStoreName = '';
+                     this.addingStore = false;
+                     this.selectFormStore(data.store.id);
+                 } catch (e) {
+                     this.storeError = 'Koneksi bermasalah, coba lagi.';
+                 } finally {
+                     this.storeSaving = false;
+                 }
+             },
              async saveNewCategory() {
                  const trimmed = (this.newCategoryName || '').trim();
                  if (!trimmed) {
@@ -30,14 +88,22 @@
                              'Accept': 'application/json',
                              'X-CSRF-TOKEN': this.csrfToken,
                          },
-                         body: JSON.stringify({ name: trimmed }),
+                         body: JSON.stringify({
+                             name: trimmed,
+                             business_profile_id: this.formStoreId,
+                         }),
                      });
                      const data = await res.json();
                      if (!res.ok) {
                          this.categoryError = data.message || 'Gagal menyimpan kategori.';
                          return;
                      }
-                     this.categories = Array.isArray(data.categories) ? data.categories : this.categories;
+                     const nextCats = Array.isArray(data.categories) ? data.categories : this.categories;
+                     this.categories = nextCats;
+                     const targetStore = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
+                     if (targetStore) {
+                         targetStore.categories = [...nextCats];
+                     }
                      this.selectedCategory = data.category || trimmed;
                      this.newCategoryName = '';
                      this.addingCategory = false;
@@ -61,6 +127,47 @@
                   class="space-y-4">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="business_profile_id" :value="formStoreId">
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="block text-xs font-medium text-[#52525B]">Pilih Toko</label>
+                        <button type="button"
+                                @click="addingStore = !addingStore; storeError = ''; if (addingStore) $nextTick(() => $refs.storeInput?.focus())"
+                                class="text-xs font-normal text-[#EA580C] hover:underline cursor-pointer">
+                            <span x-text="addingStore ? 'Tutup' : '+ Tambah Toko'"></span>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Pilih Toko Menu">
+                        <template x-for="st in storesMeta" :key="'edit-store-' + st.id">
+                            <button type="button"
+                                    role="tab"
+                                    @click="selectFormStore(st.id)"
+                                    :aria-selected="(Number(formStoreId) === Number(st.id)).toString()"
+                                    :class="Number(formStoreId) === Number(st.id) ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                    class="h-10 px-3.5 rounded-full border text-xs font-normal transition cursor-pointer"
+                                    x-text="st.name">
+                            </button>
+                        </template>
+                    </div>
+                    <div x-show="addingStore" x-cloak class="pt-1 space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <input type="text"
+                                   x-ref="storeInput"
+                                   x-model="newStoreName"
+                                   @keydown.enter.prevent="saveNewStore()"
+                                   maxlength="120"
+                                   class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
+                            <button type="button"
+                                    @click="saveNewStore()"
+                                    :disabled="storeSaving"
+                                    class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal transition cursor-pointer shrink-0">
+                                <span x-text="storeSaving ? '...' : 'Simpan'"></span>
+                            </button>
+                        </div>
+                        <p x-show="storeError" x-text="storeError" class="text-xs text-[#DC2626]"></p>
+                    </div>
+                </div>
 
                 <div class="space-y-2">
                     <label class="block text-xs font-medium text-[#52525B]">Foto Menu (Opsional)</label>

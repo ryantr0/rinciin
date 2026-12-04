@@ -1,26 +1,94 @@
 <x-layouts.app title="Tambah Menu" activeMenu="products" headerTitle="Tambah Menu" :headerBadge="'Total: '.$products->count().' Menu Tersimpan'">
     @php
-        $activeStates = $products->pluck('is_active', 'id')->map(fn ($v) => (bool) $v)->all();
-        $defaultOldCat = old('category', $categories[0] ?? '');
-        if ($defaultOldCat !== '' && ! in_array($defaultOldCat, $categories, true)) {
-            $categories[] = $defaultOldCat;
+        $storesCount = $stores->count();
+        $initialFormStore = collect($storesPayload)->firstWhere('id', (int) $selectedFormStoreId) ?? ($storesPayload[0] ?? ['categories' => []]);
+        $initialFormCats = $initialFormStore['categories'] ?? [];
+        $defaultOldCat = old('category', $initialFormCats[0] ?? '');
+        if ($defaultOldCat !== '' && ! in_array($defaultOldCat, $initialFormCats, true)) {
+            $initialFormCats[] = $defaultOldCat;
         }
+        $activeStates = $products->pluck('is_active', 'id')->map(fn ($v) => (bool) $v)->all();
+        $productItems = $products->map(fn ($p) => [
+            'id' => (int) $p->id,
+            'store_id' => (int) $p->business_profile_id,
+            'category' => (string) $p->category,
+        ])->values()->all();
     @endphp
     <div x-data="{
             csrfToken: @js(csrf_token()),
-            categories: @js($categories),
+            storesMeta: @js($storesPayload),
+            formStoreId: {{ (int) $selectedFormStoreId }},
+            listStoreId: @js((string) $selectedListStore),
+            categories: @js($initialFormCats),
             selectedCategory: @js($defaultOldCat),
             filterCategory: 'Semua',
-            productCategories: @js($products->pluck('category')->values()->all()),
-            addingCategory: @js(count($categories) === 0),
+            productItems: @js($productItems),
+            addingCategory: @js(count($initialFormCats) === 0),
             newCategoryName: '',
             categoryError: '',
             categorySaving: false,
+            addingStore: false,
+            newStoreName: '',
+            storeError: '',
+            storeSaving: false,
             activeStates: @js($activeStates),
             togglingId: null,
+            selectFormStore(storeId) {
+                const nextId = Number(storeId);
+                this.formStoreId = nextId;
+                const found = this.storesMeta.find(s => Number(s.id) === nextId);
+                this.categories = found && Array.isArray(found.categories) ? [...found.categories] : [];
+                if (!this.categories.includes(this.selectedCategory)) {
+                    this.selectedCategory = this.categories[0] || '';
+                }
+                this.addingCategory = this.categories.length === 0;
+                this.categoryError = '';
+            },
+            selectListStore(val) {
+                this.listStoreId = String(val);
+                this.filterCategory = 'Semua';
+            },
+            get listCategories() {
+                const seen = new Set();
+                const out = [];
+                const pushCat = (c) => {
+                    const clean = String(c || '').trim();
+                    if (!clean) return;
+                    const key = clean.toLowerCase();
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        out.push(clean);
+                    }
+                };
+                if (this.listStoreId === 'all') {
+                    this.storesMeta.forEach(s => (s.categories || []).forEach(pushCat));
+                    this.productItems.forEach(p => pushCat(p.category));
+                } else {
+                    const targetId = Number(this.listStoreId);
+                    const found = this.storesMeta.find(s => Number(s.id) === targetId);
+                    if (found && Array.isArray(found.categories)) {
+                        found.categories.forEach(pushCat);
+                    }
+                    this.productItems.filter(p => Number(p.store_id) === targetId).forEach(p => pushCat(p.category));
+                }
+                return out;
+            },
+            storeCount(val) {
+                if (String(val) === 'all') return this.productItems.length;
+                const targetId = Number(val);
+                return this.productItems.filter(p => Number(p.store_id) === targetId).length;
+            },
             categoryCount(cat) {
-                if (cat === 'Semua') return this.productCategories.length;
-                return this.productCategories.filter(c => c === cat).length;
+                const scoped = this.listStoreId === 'all'
+                    ? this.productItems
+                    : this.productItems.filter(p => Number(p.store_id) === Number(this.listStoreId));
+                if (cat === 'Semua') return scoped.length;
+                return scoped.filter(p => p.category === cat).length;
+            },
+            matchesListFilters(storeId, category) {
+                const storeOk = this.listStoreId === 'all' || Number(this.listStoreId) === Number(storeId);
+                const catOk = this.filterCategory === 'Semua' || this.filterCategory === category;
+                return storeOk && catOk;
             },
             isMenuActive(id) {
                 return Boolean(this.activeStates[id]);
@@ -41,14 +109,22 @@
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': this.csrfToken,
                         },
-                        body: JSON.stringify({ name: trimmed }),
+                        body: JSON.stringify({
+                            name: trimmed,
+                            business_profile_id: this.formStoreId,
+                        }),
                     });
                     const data = await res.json();
                     if (!res.ok) {
                         this.categoryError = data.message || 'Gagal menyimpan kategori.';
                         return;
                     }
-                    this.categories = Array.isArray(data.categories) ? data.categories : this.categories;
+                    const nextCats = Array.isArray(data.categories) ? data.categories : this.categories;
+                    this.categories = nextCats;
+                    const targetStore = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
+                    if (targetStore) {
+                        targetStore.categories = [...nextCats];
+                    }
                     this.selectedCategory = data.category || trimmed;
                     this.newCategoryName = '';
                     this.addingCategory = false;
@@ -56,6 +132,41 @@
                     this.categoryError = 'Koneksi bermasalah, coba lagi.';
                 } finally {
                     this.categorySaving = false;
+                }
+            },
+            async saveNewStore() {
+                const trimmed = (this.newStoreName || '').trim();
+                if (!trimmed) {
+                    this.storeError = 'Masukkan nama toko baru dulu.';
+                    return;
+                }
+                this.storeSaving = true;
+                this.storeError = '';
+                try {
+                    const res = await fetch('{{ route('app.profile.businesses.store') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                        },
+                        body: JSON.stringify({
+                            business_name_optional: trimmed,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.store) {
+                        this.storeError = data.message || 'Gagal menambahkan toko baru.';
+                        return;
+                    }
+                    this.storesMeta.push(data.store);
+                    this.newStoreName = '';
+                    this.addingStore = false;
+                    this.selectFormStore(data.store.id);
+                } catch (e) {
+                    this.storeError = 'Koneksi bermasalah, coba lagi.';
+                } finally {
+                    this.storeSaving = false;
                 }
             },
             async toggleActive(id) {
@@ -114,6 +225,50 @@
 
                 <form method="POST" action="{{ route('app.products.store') }}" enctype="multipart/form-data" class="space-y-4">
                     @csrf
+                    <input type="hidden" name="business_profile_id" :value="formStoreId">
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="block text-[13px] font-medium text-[#18181B]">Pilih Toko</label>
+                            <button type="button"
+                                    @click="addingStore = !addingStore; storeError = ''; if (addingStore) $nextTick(() => $refs.storeInput?.focus())"
+                                    class="text-xs font-normal text-[#EA580C] hover:underline cursor-pointer">
+                                <span x-text="addingStore ? 'Tutup' : '+ Tambah Toko'"></span>
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Pilih Toko Tujuan">
+                            <template x-for="st in storesMeta" :key="'form-store-' + st.id">
+                                <button type="button"
+                                        role="tab"
+                                        @click="selectFormStore(st.id)"
+                                        :aria-selected="(Number(formStoreId) === Number(st.id)).toString()"
+                                        :class="Number(formStoreId) === Number(st.id) ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                        class="h-10 px-3.5 rounded-full border text-xs font-normal transition cursor-pointer"
+                                        x-text="st.name">
+                                </button>
+                            </template>
+                        </div>
+
+                        <div x-show="addingStore" x-cloak class="pt-1 space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <input type="text"
+                                       x-ref="storeInput"
+                                       x-model="newStoreName"
+                                       @keydown.enter.prevent="saveNewStore()"
+                                       maxlength="120"
+                                       class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
+                                <button type="button"
+                                        @click="saveNewStore()"
+                                        :disabled="storeSaving"
+                                        class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal transition cursor-pointer shrink-0">
+                                    <span x-text="storeSaving ? '...' : 'Simpan'"></span>
+                                </button>
+                            </div>
+                            <p x-show="storeError" x-text="storeError" class="text-xs text-[#DC2626]"></p>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Foto Menu (Opsional)</label>
                         <input type="file" name="photo" accept="image/*" data-rinciin-compress-image="menu"
@@ -202,8 +357,33 @@
             <div class="lg:col-span-7 space-y-4">
                 <div class="bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                        <h2 class="font-medium text-[15px] text-[#18181B]">Menu Tersimpan ({{ $products->count() }})</h2>
+                        <h2 class="font-medium text-[15px] text-[#18181B]">Menu Tersimpan (<span x-text="storeCount(listStoreId)">{{ $products->count() }}</span>)</h2>
                         <span class="text-xs text-[#71717A]">Ketuk Detail untuk HPP, Ubah &amp; Hapus</span>
+                    </div>
+
+                    {{-- Tab Pilih Toko untuk Lihat Menu Langsung Jadi Satu atau Filter per Toko --}}
+                    <div class="p-1.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter Menu per Toko">
+                        <button type="button"
+                                role="tab"
+                                @click="selectListStore('all')"
+                                :aria-selected="(listStoreId === 'all').toString()"
+                                :class="listStoreId === 'all' ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-2xs' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                class="h-8 px-3 rounded-xl border text-xs font-normal transition cursor-pointer inline-flex items-center gap-1">
+                            <span>Semua Toko</span>
+                            <span class="text-[11px] opacity-80" x-text="'(' + storeCount('all') + ')'"></span>
+                        </button>
+
+                        <template x-for="stTab in storesMeta" :key="'list-store-' + stTab.id">
+                            <button type="button"
+                                    role="tab"
+                                    @click="selectListStore(stTab.id)"
+                                    :aria-selected="(listStoreId === String(stTab.id)).toString()"
+                                    :class="listStoreId === String(stTab.id) ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-2xs' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                    class="h-8 px-3 rounded-xl border text-xs font-normal transition cursor-pointer inline-flex items-center gap-1">
+                                <span x-text="stTab.name"></span>
+                                <span class="text-[11px] opacity-80" x-text="'(' + storeCount(stTab.id) + ')'"></span>
+                            </button>
+                        </template>
                     </div>
 
                     {{-- Tab Filter Kategori untuk lihat menu per kategori lebih rinci --}}
@@ -216,7 +396,7 @@
                             <span class="text-[11px] opacity-80" x-text="'(' + categoryCount('Semua') + ')'"></span>
                         </button>
 
-                        <template x-for="catTab in categories" :key="'filter-' + catTab">
+                        <template x-for="catTab in listCategories" :key="'filter-' + listStoreId + '-' + catTab">
                             <button type="button"
                                     @click="filterCategory = catTab"
                                     :class="filterCategory === catTab ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
@@ -230,13 +410,13 @@
                     @if ($products->isEmpty())
                         <x-empty-state title="Belum ada menu di usaha ini" description="Tambahkan menu pertama di formulir di atas atau di sebelah kiri." />
                     @else
-                        <div x-show="filterCategory !== 'Semua' && categoryCount(filterCategory) === 0" x-cloak class="py-8 text-center text-xs text-[#71717A] border-t border-[#E4E4E7]">
-                            Belum ada menu di kategori <span class="text-[#18181B]" x-text="filterCategory"></span>.
+                        <div x-show="categoryCount(filterCategory) === 0" x-cloak class="py-8 text-center text-xs text-[#71717A] border-t border-[#E4E4E7]">
+                            Belum ada menu pada pilihan toko/kategori ini.
                         </div>
 
                         <div class="border-t border-[#E4E4E7]">
                             @foreach ($products as $prod)
-                                <div x-show="filterCategory === 'Semua' || filterCategory === @js($prod->category)"
+                                <div x-show="matchesListFilters({{ $prod->business_profile_id }}, @js($prod->category))"
                                      class="py-3.5 border-b border-[#E4E4E7] last:border-b-0 flex items-center justify-between gap-3 transition-opacity"
                                      :class="!isMenuActive({{ $prod->id }}) ? 'opacity-60' : ''">
                                     <a href="{{ route('app.products.show', $prod) }}"
@@ -250,7 +430,12 @@
                                                 </span>
                                             @endif
                                             <div class="min-w-0 space-y-1 flex-1">
-                                                <div class="font-normal text-sm text-[#18181B] group-hover:text-[#EA580C] transition-colors truncate">{{ $prod->name }}</div>
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <span class="font-normal text-sm text-[#18181B] group-hover:text-[#EA580C] transition-colors truncate">{{ $prod->name }}</span>
+                                                    @if ($prod->businessProfile?->business_name_optional)
+                                                        <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">{{ $prod->businessProfile->business_name_optional }}</span>
+                                                    @endif
+                                                </div>
                                                 <div class="text-xs text-[#71717A] leading-relaxed">
                                                     <span>Harga Offline: <span class="font-normal text-[#18181B] tabular-nums whitespace-nowrap">@rupiah($prod->offline_price_idr)</span></span>
                                                     <span class="mx-1">·</span>

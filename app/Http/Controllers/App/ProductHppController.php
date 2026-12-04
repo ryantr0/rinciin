@@ -15,13 +15,16 @@ class ProductHppController extends Controller
 {
     public function edit(Request $request, Product $product, EntitlementService $entitlement): View
     {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($product->business_profile_id !== $profile->id, 403);
-
         $user = $request->user();
-        $product->load('hppItems');
-        $allProducts = $profile->products()->orderBy('name')->get();
+        abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
+
+        $product->load(['hppItems', 'businessProfile']);
+        $storeIds = $user->businessProfiles()->pluck('id');
+        $allProducts = Product::query()
+            ->with('businessProfile')
+            ->whereIn('business_profile_id', $storeIds)
+            ->orderBy('name')
+            ->get();
         $returnTo = $request->query('from') === 'index' ? 'index' : 'show';
         $backUrl = $returnTo === 'index'
             ? route('app.products.index')
@@ -44,11 +47,8 @@ class ProductHppController extends Controller
         HppService $hppService,
         EntitlementService $entitlement
     ): RedirectResponse {
-        /** @var BusinessProfile $profile */
-        $profile = $request->attributes->get('activeProfile');
-        abort_if($product->business_profile_id !== $profile->id, 403);
-
         $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_HPP)) {
             return redirect()->route('app.billing.paywall', [
                 'reason' => 'quota_exceeded',
