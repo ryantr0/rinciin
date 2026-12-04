@@ -104,7 +104,9 @@ class SalesController extends Controller
 
         $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
 
-        return back()->with('success', "Berhasil catat {$qty} porsi {$product->name}.");
+        return redirect()
+            ->route('app.sales.index', ['date' => $validated['sale_date']])
+            ->with('success', "Berhasil catat {$qty} porsi {$product->name}.");
     }
 
     public function editSale(Request $request, DailySale $sale): View
@@ -223,7 +225,9 @@ class SalesController extends Controller
 
         $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
 
-        return back()->with('success', 'Catatan produk direfund berhasil disimpan.');
+        return redirect()
+            ->route('app.sales.index', ['date' => $validated['sale_date']])
+            ->with('success', 'Catatan produk direfund berhasil disimpan.');
     }
 
     public function editRefund(Request $request, DailyRefund $refund): View

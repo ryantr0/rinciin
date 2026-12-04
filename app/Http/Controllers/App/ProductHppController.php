@@ -22,11 +22,17 @@ class ProductHppController extends Controller
         $user = $request->user();
         $product->load('hppItems');
         $allProducts = $profile->products()->orderBy('name')->get();
+        $returnTo = $request->query('from') === 'index' ? 'index' : 'show';
+        $backUrl = $returnTo === 'index'
+            ? route('app.products.index')
+            : route('app.products.show', $product);
 
         return view('app.products.hpp', [
             'product' => $product,
             'allProducts' => $allProducts,
             'boncosProducts' => $allProducts->where('is_boncos', true)->values(),
+            'returnTo' => $returnTo,
+            'backUrl' => $backUrl,
             'isPro' => $user->isProActive(),
             'remainingHppQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_HPP),
         ]);
@@ -90,8 +96,11 @@ class ProductHppController extends Controller
         $hppService->syncItems($product, $validated['items'] ?? []);
         $entitlement->consumeFeature($user, EntitlementService::FEATURE_HPP);
 
-        return redirect()
-            ->route('app.products.hpp.edit', $product)
+        $redirectTarget = $request->input('return_to') === 'index'
+            ? route('app.products.index')
+            : route('app.products.show', $product);
+
+        return redirect($redirectTarget)
             ->with('success', 'Rincian HPP berhasil disimpan dan modal per porsi diperbarui.');
     }
 }

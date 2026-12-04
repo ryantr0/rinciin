@@ -53,6 +53,7 @@ Route::prefix('app')
         // Menu 1: Hitung Cepat (Gratis 2x / Pro)
         Route::get('/hitung-cepat', [CalculatorController::class, 'index'])->name('calculator.index');
         Route::post('/hitung-cepat', [CalculatorController::class, 'calculate'])->name('calculator.calculate');
+        Route::delete('/hitung-cepat/{calculation}', [CalculatorController::class, 'destroy'])->whereNumber('calculation')->name('calculator.destroy');
 
         // Menu 2: Tambah Menu + Detail/Ubah/Hapus + Kategori + Toggle Aktif + Sub Rincian HPP (2x gratis per fitur)
         Route::get('/produk', [ProductController::class, 'index'])->name('products.index');

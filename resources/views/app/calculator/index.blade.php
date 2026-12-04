@@ -147,7 +147,7 @@
                     <div class="font-medium text-sm sm:text-base">{{ $latestCalculation->platform?->name }}</div>
                 </div>
                 <div class="sm:text-right flex sm:block items-center justify-between">
-                    <div class="text-[11px] uppercase opacity-80">Harga Jual Disarankan</div>
+                    <div class="text-[11px] uppercase opacity-80">Estimasi Harga Jual</div>
                     <div class="font-medium text-lg sm:text-xl tabular-nums">@rupiah($latestCalculation->recommended_price_idr)</div>
                 </div>
             </div>
@@ -310,7 +310,7 @@
                         </div>
 
                         <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer shadow-xs">
-                            Buatkan Harga Jual
+                            Buatkan Estimasi Harga Jual
                         </button>
 
                         @if ($recentCalculations->isNotEmpty())
@@ -362,11 +362,11 @@
 
                         <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                             <div>
-                                <div class="text-xs text-[#C2410C]">Harga Jual Disarankan</div>
+                                <div class="text-xs text-[#C2410C]">Estimasi Harga Jual</div>
                                 <div class="text-xl sm:text-2xl font-medium tabular-nums text-[#C2410C] mt-0.5">@rupiah($latestCalculation->recommended_price_idr)</div>
                             </div>
                             <div class="sm:border-l sm:border-[#FED7AA] sm:pl-4">
-                                <div class="text-xs text-[#52525B]">Masuk Kantong</div>
+                                <div class="text-xs text-[#52525B]">Estimasi Uang yang Diterima</div>
                                 <div class="text-base sm:text-lg font-medium tabular-nums text-[#18181B] mt-0.5">@rupiah($latestCalculation->net_payout_idr)</div>
                                 <div class="text-xs text-[#71717A]">Harga Offline: @rupiah($latestCalculation->offline_price_snapshot_idr)</div>
                             </div>
@@ -375,7 +375,7 @@
                         {{-- Breakdown in Rupiah Only (NO %, skala rapi ala Shopee Partner) --}}
                         <div class="divide-y divide-[#E4E4E7] text-[13px]">
                             <div class="py-2.5 flex items-center justify-between">
-                                <span class="text-[#18181B]">Harga Jual Aplikasi</span>
+                                <span class="text-[#18181B]">Estimasi Harga Aplikasi</span>
                                 <span class="font-medium tabular-nums text-[#18181B]">@rupiah($latestCalculation->recommended_price_idr)</span>
                             </div>
                             <div class="py-2.5 flex items-center justify-between text-[#52525B]">
@@ -400,16 +400,18 @@
                                 <span class="font-normal tabular-nums text-[#52525B]">-@rupiah($latestCalculation->hpp_snapshot_idr)</span>
                             </div>
                             <div class="pt-3 pb-1 flex items-center justify-between font-medium text-[15px]">
-                                <span class="text-[#18181B]">Uang Bersih Masuk Kantong</span>
+                                <span class="text-[#18181B]">Estimasi Uang yang Diterima</span>
                                 <span class="tabular-nums text-[#EA580C]">@rupiah($latestCalculation->net_payout_idr)</span>
                             </div>
                         </div>
 
+                        <p class="text-[11px] text-[#71717A] leading-relaxed">Angka merupakan estimasi perhitungan sesuai pilihan promo saat ini; tetap cek rincian potongan aktual di aplikasi mitra.</p>
+
                         @if ($latestCalculation->is_loss_alert)
                             <div class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-4 text-[#DC2626] flex items-center justify-between gap-4">
                                 <div>
-                                    <div class="font-medium text-sm">Alarm Boncos · Rugi Per Porsi</div>
-                                    <div class="text-xs text-[#991B1B]">Uang masuk tidak menutup modal HPP</div>
+                                    <div class="font-medium text-sm">Alarm Boncos · Estimasi Rugi Per Porsi</div>
+                                    <div class="text-xs text-[#991B1B]">Estimasi uang yang diterima tidak menutup modal HPP</div>
                                 </div>
                                 <div class="text-base sm:text-lg font-medium tabular-nums">
                                     -Rp {{ number_format(abs($latestCalculation->net_profit_idr), 0, ',', '.') }}
@@ -418,8 +420,8 @@
                         @else
                             <div class="rinciin-orange-card rounded-xl p-4 text-white flex items-center justify-between gap-4">
                                 <div>
-                                    <div class="font-medium text-sm">Untung Bersih Per Porsi</div>
-                                    <div class="text-xs opacity-90">Setelah potongan &amp; voucher terpilih</div>
+                                    <div class="font-medium text-sm">Estimasi Untung Bersih Per Porsi</div>
+                                    <div class="text-xs opacity-90">Perkiraan setelah potongan &amp; voucher terpilih</div>
                                 </div>
                                 <div class="text-base sm:text-lg font-medium tabular-nums whitespace-nowrap shrink-0">+@rupiah($latestCalculation->net_profit_idr)</div>
                             </div>
@@ -433,12 +435,12 @@
                     <div class="hidden lg:block bg-white rounded-3xl border border-[#E4E4E7] p-8">
                         <x-empty-state
                             title="Pilih menu & 1 platform di sebelah kiri"
-                            description="Tekan Buatkan Harga Jual untuk melihat rekomendasi harga jual aplikasi, potongan platform, uang bersih masuk kantong, dan untung bersih dalam Rupiah." />
+                            description="Tekan Buatkan Estimasi Harga Jual untuk melihat perkiraan harga aplikasi, potongan platform, estimasi uang yang diterima, dan estimasi untung bersih dalam Rupiah." />
                     </div>
                 @endif
                 </div>
 
-                {{-- GAP-17: Riwayat Hitung Terakhir (Selalu tampil di Mobile & Desktop, gratis dibaca kapan saja) --}}
+                {{-- GAP-17: Riwayat Hitung Terakhir (Selalu tampil di Mobile & Desktop, gratis dibaca kapan saja, bisa dihapus tanpa reset kuota gratis) --}}
                 @if ($recentCalculations->isNotEmpty())
                     <div id="riwayat-hitungan" class="bg-white rounded-3xl border border-[#E4E4E7] p-4 sm:p-5 space-y-3 overflow-hidden">
                         <div class="flex items-center justify-between gap-2">
@@ -447,19 +449,33 @@
                         </div>
                         <div class="divide-y divide-[#E4E4E7]">
                             @foreach ($recentCalculations as $hist)
-                                <a href="{{ route('app.calculator.index', ['calc_id' => $hist->id]) }}"
-                                   class="py-3 flex items-center justify-between gap-3 hover:bg-[#FFF7ED]/60 px-2.5 rounded-xl transition overflow-hidden">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-normal text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</div>
-                                        <div class="text-xs text-[#71717A] truncate">{{ $hist->platform?->name }} · {{ $hist->created_at->translatedFormat('d M H:i') }}</div>
-                                    </div>
-                                    <div class="text-right shrink-0">
-                                        <div class="font-normal text-sm tabular-nums text-[#C2410C]">@rupiah($hist->recommended_price_idr)</div>
-                                        <div class="text-[11px] font-normal {{ $hist->is_loss_alert ? 'text-[#DC2626]' : 'text-[#52525B]' }}">
-                                            {{ $hist->is_loss_alert ? 'Boncos' : 'Untung +Rp '.number_format($hist->net_profit_idr, 0, ',', '.') }}
+                                <div class="py-3 flex items-center justify-between gap-2.5 hover:bg-[#FFF7ED]/60 px-2.5 rounded-xl transition overflow-hidden">
+                                    <a href="{{ route('app.calculator.index', ['calc_id' => $hist->id]) }}"
+                                       class="flex items-center justify-between gap-3 min-w-0 flex-1">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-normal text-sm text-[#18181B] truncate">{{ $hist->product_name_snapshot }}</div>
+                                            <div class="text-xs text-[#71717A] truncate">{{ $hist->platform?->name }} · {{ $hist->created_at->translatedFormat('d M H:i') }}</div>
                                         </div>
-                                    </div>
-                                </a>
+                                        <div class="text-right shrink-0">
+                                            <div class="font-normal text-sm tabular-nums text-[#C2410C]">@rupiah($hist->recommended_price_idr)</div>
+                                            <div class="text-[11px] font-normal {{ $hist->is_loss_alert ? 'text-[#DC2626]' : 'text-[#52525B]' }}">
+                                                {{ $hist->is_loss_alert ? 'Estimasi Boncos' : 'Estimasi +Rp '.number_format($hist->net_profit_idr, 0, ',', '.') }}
+                                            </div>
+                                        </div>
+                                    </a>
+                                    <button type="button"
+                                            data-swal-destroy-url="{{ route('app.calculator.destroy', $hist) }}"
+                                            data-swal-title="Hapus Riwayat Hitungan?"
+                                            data-swal-text="Riwayat {{ $hist->product_name_snapshot }} di {{ $hist->platform?->name }} akan dihapus. Sisa jatah hitung gratis tidak berubah."
+                                            data-swal-confirm-text="Ya, Hapus"
+                                            aria-label="Hapus riwayat {{ $hist->product_name_snapshot }}"
+                                            title="Hapus riwayat"
+                                            class="w-9 h-9 rounded-xl border border-[#E4E4E7] hover:border-[#FECACA] hover:bg-[#FEF2F2] text-[#71717A] hover:text-[#DC2626] flex items-center justify-center shrink-0 transition cursor-pointer">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                        </svg>
+                                    </button>
+                                </div>
                             @endforeach
                         </div>
                     </div>

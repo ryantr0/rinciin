@@ -38,7 +38,7 @@ class RinciinCoreFlowTest extends TestCase
         $landing = $this->get('/');
         $landing->assertOk()
             ->assertSee('Hitung harga jual tanpa nombok')
-            ->assertSee('Buatkan Harga Jual')
+            ->assertSee('Buatkan Estimasi Harga Jual')
             ->assertSee('hand-phone-cutout.png', false)
             ->assertSee('rel="icon"', false)
             ->assertSee('favicon-64.png', false)
@@ -601,6 +601,7 @@ class RinciinCoreFlowTest extends TestCase
         // Halaman Tambah Menu memakai baris 1-tap langsung ke Detail Menu tanpa teks Input HPP/Detail maupun pill kategori/Aman di list
         $this->actingAs($user)->get('/app/produk')
             ->assertOk()
+            ->assertSee('Estimasi Pendapatan Bersih Hari Ini')
             ->assertSee(route('app.products.show', $menu), false)
             ->assertDontSee('Input HPP')
             ->assertDontSee('>Aman<', false)
@@ -635,7 +636,7 @@ class RinciinCoreFlowTest extends TestCase
                 ['group_type' => 'kemasan', 'item_name' => 'Box ivory UK M', 'qty_amount' => '1', 'unit_name' => 'pcs', 'cost_idr' => 814],
                 ['group_type' => 'kemasan', 'item_name' => '', 'qty_amount' => '', 'unit_name' => '', 'cost_idr' => 0],
             ],
-        ])->assertRedirect("/app/produk/{$menu->id}/hpp");
+        ])->assertRedirect(route('app.products.show', $menu));
 
         $this->assertSame(3914, $menu->fresh()->cached_hpp_idr);
         $this->assertDatabaseHas('product_hpp_items', [
@@ -645,10 +646,14 @@ class RinciinCoreFlowTest extends TestCase
             'cost_idr' => 600,
         ]);
 
-        // Halaman Penjualan: label baru, kalender mobile & hapus bagian operasional non-bahan, ada tab Setting di bottom nav, dan bebas kelas bold
+        // Halaman Penjualan: semua KPI pakai kata Estimasi, kalender default ter-minimize (bisa dibuka + dipertahankan ?cal=1), ada tab Setting di bottom nav, dan bebas kelas bold
         $salesPage = $this->actingAs($user)->get('/app/penjualan');
         $salesPage->assertOk()
-            ->assertSee('Pendapatan Omzet Harian')
+            ->assertSee('Estimasi Terjual Hari Ini')
+            ->assertSee('Estimasi Omzet Masuk')
+            ->assertSee('Estimasi Pendapatan Omzet Harian')
+            ->assertSee('Kalender Penjualan')
+            ->assertSee('calendarOpen: false', false)
             ->assertSee('Catatan Omzet Terjual')
             ->assertSee('Menu Direfund')
             ->assertSee('Setting')
@@ -661,6 +666,10 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('font-bold')
             ->assertDontSee('font-extrabold')
             ->assertDontSee('font-semibold');
+
+        $this->actingAs($user)->get('/app/penjualan?cal=1')
+            ->assertOk()
+            ->assertSee('calendarOpen: true', false);
     }
 
     public function test_mayar_gateway_invoice_webhook_and_landing_login_button(): void
@@ -1878,5 +1887,134 @@ class RinciinCoreFlowTest extends TestCase
                 'campaign_ids' => [$paketStandard->id, $premiumPlus->id],
             ])
             ->assertStatus(422);
+    }
+
+    public function test_estimation_wording_history_deletion_without_quota_refund_and_detail_save_returns(): void
+    {
+        $freeUser = User::query()->create([
+            'whatsapp_number' => '628170001122',
+            'plan_status' => PlanStatus::Free,
+            'free_calc_used' => 0,
+            'free_hpp_used' => 0,
+            'free_sales_used' => 0,
+            'free_cashflow_used' => 0,
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $freeUser->id,
+            'business_name_optional' => 'Warung Estimasi',
+            'is_default' => true,
+        ]);
+        $product = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Bakso Urat',
+            'category' => 'Makanan',
+            'offline_price_idr' => 20000,
+            'cached_hpp_idr' => 12000,
+            'is_active' => true,
+        ]);
+
+        // 1. Pakai habis jatah 2x hitung gratis
+        $this->actingAs($freeUser)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'shopeefood',
+        ])->assertRedirect();
+
+        $this->actingAs($freeUser)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'grabfood',
+        ])->assertRedirect();
+
+        $freeUser->refresh();
+        $this->assertSame(2, $freeUser->free_calc_used);
+
+        $latestCalc = \App\Models\PriceCalculation::query()
+            ->where('business_profile_id', $profile->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        // 2. Cek tampilan Hitung Cepat pakai framing Estimasi, tombol hapus SweetAlert2, tanpa label fix, tanpa bold & %
+        $calcView = $this->actingAs($freeUser)
+            ->get(route('app.calculator.index', ['calc_id' => $latestCalc->id]))
+            ->assertOk()
+            ->assertSee('Buatkan Estimasi Harga Jual')
+            ->assertSee('Estimasi Harga Jual')
+            ->assertSee('Estimasi Harga Aplikasi')
+            ->assertSee('Estimasi Uang yang Diterima')
+            ->assertSee('Estimasi Untung Bersih Per Porsi')
+            ->assertSee('data-swal-destroy-url="'.route('app.calculator.destroy', $latestCalc).'"', false)
+            ->assertDontSee('Harga Jual Disarankan')
+            ->assertDontSee('Uang Bersih Masuk Kantong')
+            ->assertDontSee('font-bold', false)
+            ->assertDontSee('font-semibold', false);
+
+        $visibleCalcText = strip_tags(preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $calcView->getContent()) ?? '');
+        $this->assertStringNotContainsString('%', $visibleCalcText);
+
+        // 3. IDOR guard saat user lain coba hapus riwayat hitungan
+        $intruder = User::query()->create([
+            'whatsapp_number' => '628179998887',
+            'plan_status' => PlanStatus::Free,
+        ]);
+        BusinessProfile::query()->create([
+            'user_id' => $intruder->id,
+            'business_name_optional' => 'Warung Lain',
+            'is_default' => true,
+        ]);
+        $this->actingAs($intruder)
+            ->delete(route('app.calculator.destroy', $latestCalc))
+            ->assertForbidden();
+        $this->assertDatabaseHas('price_calculations', ['id' => $latestCalc->id]);
+
+        // 4. Hapus riwayat oleh pemilik sah -> row & pivot terhapus, TAPI kuota gratis tetap 2 (tidak balik lagi)
+        $this->actingAs($freeUser)
+            ->delete(route('app.calculator.destroy', $latestCalc))
+            ->assertRedirect(route('app.calculator.index'));
+
+        $this->assertDatabaseMissing('price_calculations', ['id' => $latestCalc->id]);
+        $this->assertDatabaseMissing('calculation_campaigns', ['calculation_id' => $latestCalc->id]);
+
+        $freeUser->refresh();
+        $this->assertSame(2, $freeUser->free_calc_used);
+
+        // Hitung ke-3 masih harus ditahan ke paywall walaupun riwayat sudah dihapus
+        $this->actingAs($freeUser)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'maxim',
+        ])->assertRedirect(route('app.billing.paywall', ['reason' => 'quota_exceeded', 'feature' => 'calculator']));
+
+        // 5. Halaman detail/edit HPP dan Catat Penjualan/Refund kembali ke halaman asalnya setelah simpan
+        $this->actingAs($freeUser)
+            ->get(route('app.products.hpp.edit', $product))
+            ->assertOk()
+            ->assertSee('href="'.route('app.products.show', $product).'"', false);
+
+        $this->actingAs($freeUser)
+            ->put(route('app.products.hpp.update', $product), [
+                'return_to' => 'index',
+                'items' => [
+                    ['group_type' => 'bahan_baku', 'item_name' => 'Daging sapi', 'qty_amount' => '100', 'unit_name' => 'gr', 'cost_idr' => 11000],
+                ],
+            ])
+            ->assertRedirect(route('app.products.index'));
+
+        $today = today()->toDateString();
+        $this->actingAs($freeUser)
+            ->post('/app/penjualan/terjual', [
+                'sale_date' => $today,
+                'product_id' => $product->id,
+                'qty' => 2,
+            ])
+            ->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $this->actingAs($freeUser)
+            ->post('/app/penjualan/refund', [
+                'sale_date' => $today,
+                'product_id' => $product->id,
+                'qty' => 1,
+                'customer_name' => 'Dodi',
+                'order_number' => '#REF-RET-01',
+                'manual_refund_idr' => 20000,
+            ])
+            ->assertRedirect(route('app.sales.index', ['date' => $today]));
     }
 }

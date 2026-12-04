@@ -184,4 +184,23 @@ class CalculatorController extends Controller
 
         return redirect()->route('app.calculator.index', ['calc_id' => $calculation->id]);
     }
+
+    public function destroy(Request $request, PriceCalculation $calculation): RedirectResponse|JsonResponse
+    {
+        /** @var BusinessProfile $profile */
+        $profile = $request->attributes->get('activeProfile');
+        abort_if($calculation->business_profile_id !== $profile->id, 403);
+
+        // Hapus riwayat tanpa mengembalikan jatah hitung gratis yang sudah terpakai.
+        $calculation->calculationCampaigns()->delete();
+        $calculation->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return redirect()
+            ->route('app.calculator.index')
+            ->with('success', 'Riwayat hitungan berhasil dihapus.');
+    }
 }

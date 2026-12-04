@@ -3,15 +3,15 @@
         {{-- 1. Top Hero Orange Summary Card --}}
         <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white grid grid-cols-1 sm:grid-cols-3 gap-3 items-center shadow-xs overflow-hidden">
             <div class="flex items-center justify-between sm:block">
-                <div class="text-[11px] uppercase opacity-80">Terjual Hari Ini</div>
+                <div class="text-[11px] uppercase opacity-80">Estimasi Terjual Hari Ini</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">{{ $summary['total_porsi'] }} Porsi</div>
             </div>
             <div class="flex items-center justify-between sm:block">
-                <div class="text-[11px] uppercase opacity-80">Omzet Masuk</div>
+                <div class="text-[11px] uppercase opacity-80">Estimasi Omzet Masuk</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">@rupiah($summary['omzet_masuk'])</div>
             </div>
             <div class="flex items-center justify-between sm:block sm:text-right">
-                <div class="text-[11px] uppercase opacity-80">Pendapatan Omzet Harian</div>
+                <div class="text-[11px] uppercase opacity-80">Estimasi Pendapatan Omzet Harian</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">
                     {{ $summary['pendapatan_bersih_usaha'] >= 0 ? '+Rp '.number_format($summary['pendapatan_bersih_usaha'], 0, ',', '.') : '-Rp '.number_format(abs($summary['pendapatan_bersih_usaha']), 0, ',', '.') }}
                 </div>
@@ -29,78 +29,104 @@
         {{-- 3. Grid Utama: Mobile (Kalender -> Catatan); Desktop Kiri (Kalender + Catatan) & Kanan (Form Terjual & Refund) --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div class="lg:col-span-6 space-y-5 min-w-0">
-                {{-- Kalender Interaktif Penjualan (Serasi di Mobile & Desktop) --}}
-                <div class="bg-white rounded-3xl border border-[#FED7AA] p-4 sm:p-5 space-y-3 overflow-hidden">
-                    <div class="flex items-center justify-between gap-2">
-                        <a href="{{ route('app.sales.index', ['date' => $calendar['prev_date']]) }}"
-                           class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
-                           aria-label="Bulan sebelumnya">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                        </a>
+                {{-- Kalender Interaktif Penjualan (Bisa di-minimize di Mobile & Desktop) --}}
+                <div x-data="{ calendarOpen: {{ request()->boolean('cal') ? 'true' : 'false' }} }"
+                     class="bg-white rounded-3xl border border-[#FED7AA] p-4 sm:p-5 space-y-3 overflow-hidden">
+                    <button type="button"
+                            @click="calendarOpen = !calendarOpen"
+                            :aria-expanded="calendarOpen.toString()"
+                            class="w-full flex items-center justify-between gap-2 text-left cursor-pointer">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-[11px] text-[#71717A] leading-none">Kalender Penjualan</div>
+                                <div class="text-sm font-normal text-[#18181B] truncate mt-1">{{ $date->translatedFormat('d M Y') }}</div>
+                            </div>
+                        </div>
+                        <span class="h-9 px-3 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-xs font-normal inline-flex items-center gap-1.5 shrink-0">
+                            <span x-text="calendarOpen ? 'Tutup' : 'Buka'"></span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="calendarOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </span>
+                    </button>
 
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="font-normal text-base text-[#18181B] truncate">{{ $calendar['month_label'] }}</span>
-                            @if (! $date->isToday())
-                                <a href="{{ route('app.sales.index', ['date' => $calendar['today_date']]) }}"
-                                   class="px-2.5 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] shrink-0">
-                                    Hari Ini
+                    <div x-show="calendarOpen" x-collapse x-cloak class="space-y-3 pt-2 border-t border-[#FED7AA]/60">
+                        <div class="flex items-center justify-between gap-2">
+                            <a href="{{ route('app.sales.index', ['date' => $calendar['prev_date'], 'cal' => 1]) }}"
+                               class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
+                               aria-label="Bulan sebelumnya">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                            </a>
+
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="font-normal text-base text-[#18181B] truncate">{{ $calendar['month_label'] }}</span>
+                                @if (! $date->isToday())
+                                    <a href="{{ route('app.sales.index', ['date' => $calendar['today_date'], 'cal' => 1]) }}"
+                                       class="px-2.5 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C] shrink-0">
+                                        Hari Ini
+                                    </a>
+                                @endif
+                            </div>
+
+                            @if ($calendar['next_date'])
+                                <a href="{{ route('app.sales.index', ['date' => $calendar['next_date'], 'cal' => 1]) }}"
+                                   class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
+                                   aria-label="Bulan berikutnya">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                                 </a>
+                            @else
+                                <span class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#F4F4F5] flex items-center justify-center text-[#D4D4D8]">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                </span>
                             @endif
                         </div>
 
-                        @if ($calendar['next_date'])
-                            <a href="{{ route('app.sales.index', ['date' => $calendar['next_date']]) }}"
-                               class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[#18181B]"
-                               aria-label="Bulan berikutnya">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                            </a>
-                        @else
-                            <span class="w-10 h-10 rounded-xl bg-[#FAFAFA] border border-[#F4F4F5] flex items-center justify-center text-[#D4D4D8]">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                            </span>
-                        @endif
-                    </div>
+                        <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-[#71717A] pt-1">
+                            <span>Min</span>
+                            <span>Sen</span>
+                            <span>Sel</span>
+                            <span>Rab</span>
+                            <span>Kam</span>
+                            <span>Jum</span>
+                            <span>Sab</span>
+                        </div>
 
-                    <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-[#71717A] pt-1">
-                        <span>Min</span>
-                        <span>Sen</span>
-                        <span>Sel</span>
-                        <span>Rab</span>
-                        <span>Kam</span>
-                        <span>Jum</span>
-                        <span>Sab</span>
-                    </div>
+                        <div class="grid grid-cols-7 gap-1.5">
+                            @for ($b = 0; $b < $calendar['leading_blanks']; $b++)
+                                <div class="min-h-[48px]"></div>
+                            @endfor
 
-                    <div class="grid grid-cols-7 gap-1.5">
-                        @for ($b = 0; $b < $calendar['leading_blanks']; $b++)
-                            <div class="min-h-[48px]"></div>
-                        @endfor
-
-                        @foreach ($calendar['days'] as $cell)
-                            @if ($cell['is_future'])
-                                <div class="min-h-[48px] rounded-2xl bg-[#FAFAFA] border border-[#F4F4F5] text-[#D4D4D8] flex flex-col items-center justify-center p-1 text-xs tabular-nums">
-                                    <span>{{ $cell['day'] }}</span>
-                                </div>
-                            @else
-                                <a href="{{ route('app.sales.index', ['date' => $cell['date']]) }}"
-                                   class="min-h-[48px] rounded-2xl border flex flex-col items-center justify-center gap-0.5 p-1 transition overflow-hidden
-                                       {{ $cell['is_selected']
-                                           ? 'bg-[#EA580C] border-[#EA580C] text-white shadow-xs'
-                                           : ($cell['has_activity']
-                                               ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]'
-                                               : 'bg-[#FAFAFA] border-[#E4E4E7] text-[#18181B]') }}">
-                                    <span class="text-xs sm:text-sm tabular-nums leading-none">{{ $cell['day'] }}</span>
-                                    @if ($cell['has_activity'])
-                                        <span class="inline-flex items-center gap-0.5 text-[9px] leading-none tabular-nums {{ $cell['is_selected'] ? 'text-white/95' : 'text-[#EA580C]' }}">
-                                            <span class="w-1.5 h-1.5 rounded-full {{ $cell['is_selected'] ? 'bg-white' : ($cell['refund_count'] > 0 && $cell['sales_count'] === 0 ? 'bg-[#DC2626]' : 'bg-[#EA580C]') }}"></span>
-                                            <span>{{ $cell['tx_count'] }}</span>
-                                        </span>
-                                    @elseif ($cell['is_today'])
-                                        <span class="text-[8px] leading-none {{ $cell['is_selected'] ? 'text-white/85' : 'text-[#EA580C]' }}">Kini</span>
-                                    @endif
-                                </a>
-                            @endif
-                        @endforeach
+                            @foreach ($calendar['days'] as $cell)
+                                @if ($cell['is_future'])
+                                    <div class="min-h-[48px] rounded-2xl bg-[#FAFAFA] border border-[#F4F4F5] text-[#D4D4D8] flex flex-col items-center justify-center p-1 text-xs tabular-nums">
+                                        <span>{{ $cell['day'] }}</span>
+                                    </div>
+                                @else
+                                    <a href="{{ route('app.sales.index', ['date' => $cell['date']]) }}"
+                                       class="min-h-[48px] rounded-2xl border flex flex-col items-center justify-center gap-0.5 p-1 transition overflow-hidden
+                                           {{ $cell['is_selected']
+                                               ? 'bg-[#EA580C] border-[#EA580C] text-white shadow-xs'
+                                               : ($cell['has_activity']
+                                                   ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]'
+                                                   : 'bg-[#FAFAFA] border-[#E4E4E7] text-[#18181B]') }}">
+                                        <span class="text-xs sm:text-sm tabular-nums leading-none">{{ $cell['day'] }}</span>
+                                        @if ($cell['has_activity'])
+                                            <span class="inline-flex items-center gap-0.5 text-[9px] leading-none tabular-nums {{ $cell['is_selected'] ? 'text-white/95' : 'text-[#EA580C]' }}">
+                                                <span class="w-1.5 h-1.5 rounded-full {{ $cell['is_selected'] ? 'bg-white' : ($cell['refund_count'] > 0 && $cell['sales_count'] === 0 ? 'bg-[#DC2626]' : 'bg-[#EA580C]') }}"></span>
+                                                <span>{{ $cell['tx_count'] }}</span>
+                                            </span>
+                                        @elseif ($cell['is_today'])
+                                            <span class="text-[8px] leading-none {{ $cell['is_selected'] ? 'text-white/85' : 'text-[#EA580C]' }}">Kini</span>
+                                        @endif
+                                    </a>
+                                @endif
+                            @endforeach
+                        </div>
                     </div>
                 </div>
 

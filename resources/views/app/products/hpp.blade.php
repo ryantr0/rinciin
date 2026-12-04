@@ -52,7 +52,7 @@
 
     $initialItems = array_merge($bahanSeed, $kemasanSeed);
 @endphp
-<x-layouts.app title="Rincian HPP Lengkap" activeMenu="products" headerTitle="Rincian HPP Lengkap" :backUrl="route('app.products.index')" :headerBadge="'Offline Rp '.number_format($product->offline_price_idr, 0, ',', '.')">
+<x-layouts.app title="Rincian HPP Lengkap" activeMenu="products" headerTitle="Rincian HPP Lengkap" :backUrl="$backUrl ?? route('app.products.show', $product)" :headerBadge="'Offline Rp '.number_format($product->offline_price_idr, 0, ',', '.')">
     <div x-data="{
             items: @js($initialItems),
             offlinePrice: {{ (int) $product->offline_price_idr }},
@@ -331,6 +331,7 @@
                   class="lg:col-span-7 space-y-5">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="return_to" value="{{ old('return_to', $returnTo ?? 'show') }}">
 
                 {{-- 1. Rincian Bahan per Porsi --}}
                 <div class="bg-white rounded-3xl border border-[#E4E4E7] p-4 sm:p-6 space-y-3.5">
@@ -505,7 +506,7 @@
 
                 <div class="space-y-2.5">
                     @foreach ($allProducts as $item)
-                        <a href="{{ route('app.products.hpp.edit', $item) }}"
+                        <a href="{{ route('app.products.hpp.edit', [$item, 'from' => $returnTo ?? 'show']) }}"
                            class="flex items-center justify-between p-3.5 rounded-2xl border {{ $item->id === $product->id ? 'border-[#EA580C] bg-[#FFF7ED]' : ($item->is_boncos ? 'border-[#FECACA] bg-[#FEF2F2]' : 'border-[#E4E4E7] bg-[#FAFAFA]') }}">
                             <div class="min-w-0">
                                 <div class="font-normal text-sm text-[#18181B] truncate">{{ $item->name }}</div>

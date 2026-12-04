@@ -209,8 +209,8 @@
                                             @click="calculateDemo()"
                                             :disabled="loading"
                                             class="rinciin-cta-sheen w-full h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.97] text-white text-xs font-medium transition cursor-pointer shadow-xs">
-                                        <span x-show="!loading">Buatkan Harga Jual</span>
-                                        <span x-show="loading" x-cloak>Menghitung harga...</span>
+                                        <span x-show="!loading">Buatkan Estimasi Harga Jual</span>
+                                        <span x-show="loading" x-cloak>Menghitung estimasi...</span>
                                     </button>
                                 </div>
 
@@ -226,11 +226,11 @@
 
                                     <div class="relative rounded-2xl border border-[#FED7AA] bg-[#FFF7ED] p-3.5 overflow-hidden space-y-2.5">
                                         <div class="select-none blur-md opacity-75 pointer-events-none space-y-2">
-                                            <div class="text-[11px] text-[#C2410C]">Harga Jual Disarankan</div>
+                                            <div class="text-[11px] text-[#C2410C]">Estimasi Harga Jual</div>
                                             <div class="text-2xl font-medium tabular-nums text-[#18181B]" x-text="preview?.masked_price || 'Rp 35.500'"></div>
                                             <div class="space-y-1 border-t border-[#FED7AA] pt-2 text-[11px] text-[#52525B]">
-                                                <div class="flex justify-between"><span>Masuk Kantong</span><span x-text="preview ? 'Rp ' + Number(preview.net_payout_idr || 0).toLocaleString('id-ID') : 'Rp 20.235'"></span></div>
-                                                <div class="flex justify-between"><span>Untung Bersih</span><span x-text="preview ? '+Rp ' + Number(preview.net_profit_idr || 0).toLocaleString('id-ID') : '+Rp 6.235'"></span></div>
+                                                <div class="flex justify-between"><span>Estimasi Uang Diterima</span><span x-text="preview ? 'Rp ' + Number(preview.net_payout_idr || 0).toLocaleString('id-ID') : 'Rp 20.235'"></span></div>
+                                                <div class="flex justify-between"><span>Estimasi Untung Bersih</span><span x-text="preview ? '+Rp ' + Number(preview.net_profit_idr || 0).toLocaleString('id-ID') : '+Rp 6.235'"></span></div>
                                             </div>
                                         </div>
 
@@ -255,11 +255,11 @@
                     <div data-fm-popout="right"
                          class="rounded-2xl bg-white/14 backdrop-blur-md border border-white/25 p-4 shadow-[0_20px_44px_-16px_rgba(124,45,18,0.45)] space-y-1.5">
                         <div class="flex items-center justify-between text-[11px] text-white/85">
-                            <span>Rekomendasi Harga Jual</span>
+                            <span>Estimasi Harga Jual</span>
                             <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
                         </div>
                         <div class="text-2xl font-bold tabular-nums tracking-tight">Rp 35.500</div>
-                        <div class="text-xs text-[#DCFCE7] tabular-nums">+Rp 6.235 untung bersih per porsi</div>
+                        <div class="text-xs text-[#DCFCE7] tabular-nums">+Rp 6.235 estimasi untung / porsi</div>
                     </div>
 
                     <div data-fm-hero-item class="space-y-2.5 pt-1">
@@ -450,11 +450,11 @@
 
                                     <div data-fm-phone-item class="rinciin-orange-card rounded-2xl p-4 text-white grid grid-cols-2 gap-3 shadow-xs">
                                         <div>
-                                            <div class="text-[10px] uppercase opacity-80">Terjual Hari Ini</div>
+                                            <div class="text-[10px] uppercase opacity-80">Estimasi Terjual Hari Ini</div>
                                             <div class="text-lg font-medium tabular-nums" data-fm-count="40" data-fm-suffix=" Porsi">40 Porsi</div>
                                         </div>
                                         <div class="text-right">
-                                            <div class="text-[10px] uppercase opacity-80">Pendapatan Bersih</div>
+                                            <div class="text-[10px] uppercase opacity-80">Estimasi Pendapatan Bersih</div>
                                             <div class="text-lg font-medium tabular-nums" data-fm-count="137500" data-fm-prefix="+Rp ">+Rp 137.500</div>
                                         </div>
                                     </div>
@@ -639,7 +639,7 @@
                     <div class="rounded-2xl bg-white border border-[#FED7AA]/70 p-5 sm:p-6 space-y-5 shadow-xs">
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
                             <div>
-                                <div class="text-xs text-[#71717A]">Harga Jual Aplikasi</div>
+                                <div class="text-xs text-[#71717A]">Estimasi Harga Aplikasi</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-[#18181B]"
                                      x-text="compareMode === 'rinciin' ? 'Rp 35.500' : 'Rp 22.000'"></div>
                             </div>
@@ -649,7 +649,7 @@
                                      x-text="compareMode === 'rinciin' ? '-Rp 15.265' : '-Rp 6.800'"></div>
                             </div>
                             <div class="col-span-2 sm:col-span-1">
-                                <div class="text-xs text-[#71717A]">Untung Masuk Kantong</div>
+                                <div class="text-xs text-[#71717A]">Estimasi Untung Diterima</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight transition-colors duration-300"
                                      :class="compareMode === 'rinciin' ? 'text-[#15803D]' : 'text-[#DC2626]'"
                                      x-text="compareMode === 'rinciin' ? '+Rp 6.235' : '-Rp 2.400'"></div>
@@ -668,7 +668,7 @@
                             <div class="flex flex-wrap items-center gap-5 text-[11px] text-[#52525B]">
                                 <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#18181B]"></span>Modal HPP</span>
                                 <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#EA580C]"></span>Komisi &amp; Promo</span>
-                                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#16A34A]"></span>Untung Bersih</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#16A34A]"></span>Estimasi Untung</span>
                             </div>
                         </div>
                     </div>

@@ -96,7 +96,7 @@
                 <div class="text-lg font-medium mt-0.5 text-[#18181B]">{{ $products->count() }} Menu</div>
             </div>
             <div class="rinciin-orange-card rounded-2xl p-4 text-white">
-                <div class="text-[11px] uppercase opacity-80">Pendapatan Bersih Hari Ini</div>
+                <div class="text-[11px] uppercase opacity-80">Estimasi Pendapatan Bersih Hari Ini</div>
                 <div class="text-lg font-medium tabular-nums mt-0.5">
                     {{ $todayNetProfit >= 0 ? '+Rp '.number_format($todayNetProfit, 0, ',', '.') : '-Rp '.number_format(abs($todayNetProfit), 0, ',', '.') }}
                 </div>
@@ -290,7 +290,7 @@
                         <div class="text-xs sm:text-sm text-[#DC2626] font-normal">
                             {{ $boncos->name }} rugi @rupiah($boncos->cached_hpp_idr - $boncos->offline_price_idr)/porsi (HPP @rupiah($boncos->cached_hpp_idr) &gt; Offline @rupiah($boncos->offline_price_idr))
                         </div>
-                        <a href="{{ route('app.products.hpp.edit', $boncos) }}" class="shrink-0 text-xs font-normal text-[#DC2626] underline">Cek HPP -&gt;</a>
+                        <a href="{{ route('app.products.hpp.edit', [$boncos, 'from' => 'index']) }}" class="shrink-0 text-xs font-normal text-[#DC2626] underline">Cek HPP -&gt;</a>
                     </div>
                 @endforeach
             </div>
