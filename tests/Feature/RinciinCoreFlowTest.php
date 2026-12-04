@@ -653,7 +653,7 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('Estimasi Omzet Masuk')
             ->assertSee('Estimasi Pendapatan Omzet Harian')
             ->assertSee('Kalender Penjualan')
-            ->assertSee('calendarOpen: false', false)
+            ->assertSee('calendarOpen: (window.innerWidth >= 1024)', false)
             ->assertSee('Catatan Omzet Terjual')
             ->assertSee('Menu Direfund')
             ->assertSee('Setting')
@@ -1941,6 +1941,13 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('Estimasi Harga Aplikasi')
             ->assertSee('Estimasi Uang yang Diterima')
             ->assertSee('Estimasi Untung Bersih Per Porsi')
+            ->assertSee('rinciin-desktop-ticker', false)
+            ->assertSee('rinciin-marquee-track', false)
+            ->assertSee('shopeefood_full.svg', false)
+            ->assertSee('grabfood_green.png', false)
+            ->assertSee('Gofood_logo.svg', false)
+            ->assertSee('maxim_clean.svg', false)
+            ->assertDontSee('Platform Didukung')
             ->assertSee('data-swal-destroy-url="'.route('app.calculator.destroy', $latestCalc).'"', false)
             ->assertDontSee('Harga Jual Disarankan')
             ->assertDontSee('Uang Bersih Masuk Kantong')
@@ -2016,5 +2023,92 @@ class RinciinCoreFlowTest extends TestCase
                 'manual_refund_idr' => 20000,
             ])
             ->assertRedirect(route('app.sales.index', ['date' => $today]));
+    }
+
+    public function test_image_auto_compression_offline_net_profit_label_profile_collapse_and_ui_fixes(): void
+    {
+        Storage::fake('public');
+
+        $user = User::query()->create([
+            'whatsapp_number' => '6281277788899',
+            'full_name_optional' => 'Pemilik Uji Kompresi',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung Uji Kompresi',
+            'is_default' => true,
+        ]);
+
+        // 1. Foto menu beresolusi besar (2400x1800) otomatis diperkecil & dikompres menjadi WebP ringan
+        $this->actingAs($user)
+            ->postJson('/app/produk/kategori', ['name' => 'Minuman'])
+            ->assertOk();
+
+        $bigMenuPhoto = UploadedFile::fake()->image('kamera-menu.jpg', 2400, 1800);
+        $this->actingAs($user)
+            ->post('/app/produk', [
+                'name' => 'Es Matcha Spesial',
+                'category' => 'Minuman',
+                'offline_price_idr' => 22000,
+                'photo' => $bigMenuPhoto,
+            ])
+            ->assertRedirect(route('app.products.index'));
+
+        $product = Product::query()->where('business_profile_id', $profile->id)->firstOrFail();
+        $this->assertNotNull($product->photo_path);
+        $this->assertStringEndsWith('.webp', $product->photo_path);
+        Storage::disk('public')->assertExists($product->photo_path);
+
+        $menuBytes = Storage::disk('public')->get($product->photo_path);
+        $menuInfo = @getimagesizefromstring($menuBytes);
+        $this->assertIsArray($menuInfo);
+        $this->assertLessThanOrEqual(1200, $menuInfo[0]);
+        $this->assertLessThanOrEqual(1200, $menuInfo[1]);
+
+        // 2. Detail produk menampilkan "Laba Bersih Offline" (bukan lagi "Laba Offline")
+        $this->actingAs($user)
+            ->get(route('app.products.show', $product))
+            ->assertOk()
+            ->assertSee('Laba Bersih Offline')
+            ->assertDontSee('Laba Offline');
+
+        // 3. Foto profil besar (1600x1600) juga otomatis dikompres <= 800px WebP
+        $bigAvatar = UploadedFile::fake()->image('kamera-avatar.png', 1600, 1600);
+        $this->actingAs($user)
+            ->put('/app/profil', [
+                'full_name_optional' => 'Pemilik Uji Kompresi',
+                'business_name_optional' => 'Warung Uji Kompresi',
+                'avatar' => $bigAvatar,
+            ])
+            ->assertRedirect(route('app.profile.edit'));
+
+        $user->refresh();
+        $this->assertNotNull($user->avatar_path);
+        $this->assertStringEndsWith('.webp', $user->avatar_path);
+        Storage::disk('public')->assertExists($user->avatar_path);
+
+        $avatarInfo = @getimagesizefromstring(Storage::disk('public')->get($user->avatar_path));
+        $this->assertIsArray($avatarInfo);
+        $this->assertLessThanOrEqual(800, $avatarInfo[0]);
+        $this->assertLessThanOrEqual(800, $avatarInfo[1]);
+
+        // 4. Setting profil: Data Akun & Bisnis collapsible by default + plain text toggle Buka/Tutup + dock kapsul aktif
+        $this->actingAs($user)
+            ->get(route('app.profile.edit'))
+            ->assertOk()
+            ->assertSee('accountEditOpen: (window.innerWidth >= 1024)', false)
+            ->assertSee("accountEditOpen ? 'Tutup' : 'Buka'", false)
+            ->assertSee('Data Akun &amp; Bisnis (Lengkapi Opsional)', false)
+            ->assertSee('data-rinciin-compress-image="avatar"', false)
+            ->assertSee('rinciin-dock-active', false)
+            ->assertSee('rinciin-liquid-bubble w-full h-full relative overflow-hidden rounded-full bg-white', false);
+
+        // 5. Landing Hero iPhone demo memakai no-scrollbar
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('overflow-y-auto no-scrollbar', false);
     }
 }

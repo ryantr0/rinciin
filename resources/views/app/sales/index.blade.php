@@ -30,7 +30,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div class="lg:col-span-6 space-y-5 min-w-0">
                 {{-- Kalender Interaktif Penjualan (Bisa di-minimize di Mobile & Desktop) --}}
-                <div x-data="{ calendarOpen: {{ request()->boolean('cal') ? 'true' : 'false' }} }"
+                <div x-data="{ @if (request()->boolean('cal')) calendarOpen: true @else calendarOpen: (window.innerWidth >= 1024) @endif }"
                      class="bg-white rounded-3xl border border-[#FED7AA] p-4 sm:p-5 space-y-3 overflow-hidden">
                     <button type="button"
                             @click="calendarOpen = !calendarOpen"

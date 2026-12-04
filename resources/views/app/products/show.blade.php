@@ -43,7 +43,7 @@
                 </div>
                 <div class="rounded-2xl p-4 border {{ $offlineProfit < 0 ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-[#FFF7ED] border-[#FED7AA]' }}">
                     <div class="text-xs {{ $offlineProfit < 0 ? 'text-[#DC2626]' : 'text-[#C2410C]' }}">
-                        {{ $offlineProfit < 0 ? 'Alarm Boncos Offline' : 'Laba Offline' }}
+                        {{ $offlineProfit < 0 ? 'Alarm Boncos Offline' : 'Laba Bersih Offline' }}
                     </div>
                     <div class="text-base sm:text-lg font-normal tabular-nums mt-1 {{ $offlineProfit < 0 ? 'text-[#DC2626]' : 'text-[#EA580C]' }}">
                         {{ $offlineProfit < 0 ? '-Rp '.number_format(abs($offlineProfit), 0, ',', '.') : '+Rp '.number_format($offlineProfit, 0, ',', '.') }}

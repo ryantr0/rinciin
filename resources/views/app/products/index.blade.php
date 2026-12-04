@@ -116,8 +116,9 @@
                     @csrf
                     <div>
                         <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Foto Menu (Opsional)</label>
-                        <input type="file" name="photo" accept="image/png,image/jpeg,image/webp"
+                        <input type="file" name="photo" accept="image/*" data-rinciin-compress-image="menu"
                                class="block w-full text-xs text-[#52525B] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border file:border-[#FED7AA] file:text-xs file:font-medium file:bg-[#FFF7ED] file:text-[#C2410C] hover:file:bg-[#FFEDD5] cursor-pointer">
+                        <p data-rinciin-compress-status class="text-[11px] text-[#71717A] mt-1">Foto ukuran besar otomatis diperkecil agar hemat penyimpanan.</p>
                     </div>
 
                     <div>

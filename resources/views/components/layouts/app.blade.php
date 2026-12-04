@@ -99,25 +99,6 @@
                     <span>Arus Kas</span>
                 </a>
             </nav>
-
-            {{-- Platform Didukung 2x2 rapat dengan background putih per logo agar jelas di sidebar orange --}}
-            <div class="px-1 pt-2 space-y-2.5">
-                <div class="text-xs font-medium text-white/85">Platform Didukung</div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div class="rinciin-logo-plate bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
-                        <img src="/images/platforms/shopeefood_full.svg" alt="ShopeeFood" class="h-7 w-auto object-contain">
-                    </div>
-                    <div class="rinciin-logo-plate bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
-                        <img src="/images/platforms/grabfood_green.png" alt="GrabFood" class="h-3.5 w-auto object-contain">
-                    </div>
-                    <div class="rinciin-logo-plate bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
-                        <img src="/images/platforms/Gofood_logo.svg" alt="GoFood" class="h-4 w-auto object-contain">
-                    </div>
-                    <div class="rinciin-logo-plate bg-white rounded-xl h-10 px-2.5 flex items-center justify-center shadow-xs">
-                        <img src="/images/platforms/maxim_full.png" alt="Maxim Food" class="h-4 w-auto object-contain">
-                    </div>
-                </div>
-            </div>
         </div>
 
         {{-- Sidebar Footer Profil bersih tanpa background kartu di atas sidebar orange --}}
@@ -141,8 +122,11 @@
     </aside>
 
     {{-- Inset Boxed Page Frame (Pesanvo desktop container) --}}
-    <div class="konten-utama lg:h-screen lg:pl-72 lg:pr-2.5 lg:py-2.5">
-        <div class="rinciin-main-frame min-h-screen lg:min-h-0 lg:flex lg:h-full lg:flex-col lg:rounded-2xl lg:border lg:border-white/20 lg:bg-white lg:overflow-y-auto lg:shadow-lg">
+    <div class="konten-utama lg:h-screen lg:pl-72 lg:pr-2.5 lg:pb-2.5 lg:pt-0 lg:flex lg:flex-col">
+        {{-- Desktop Running Supported Platform Strip di layer background tema (oranye/merah/hijau/kuning) di atas kotak putih --}}
+        <x-desktop-platform-ticker />
+
+        <div class="rinciin-main-frame min-h-screen lg:min-h-0 lg:flex-1 lg:flex lg:flex-col lg:rounded-2xl lg:border lg:border-white/20 lg:bg-white lg:overflow-y-auto lg:shadow-lg">
 
             {{-- GAP-02: Banner Mode Support Impersonation --}}
             @if (!empty($impersonatedByAdminName))
@@ -192,7 +176,7 @@
                             :aria-expanded="openProfileMenu.toString()"
                             class="inline-flex items-center gap-1 transition cursor-pointer shrink-0"
                             aria-label="Menu Profil">
-                        <span class="w-9 h-9 rounded-full overflow-hidden border {{ $activeMenu === 'profile' ? 'border-[#EA580C] ring-2 ring-[#EA580C]/25' : 'border-white/90 lg:border-[#E4E4E7]' }} bg-[#EA580C] text-white flex items-center justify-center shadow-xs shrink-0">
+                        <span class="rinciin-header-avatar w-9 h-9 rounded-full overflow-hidden border {{ $activeMenu === 'profile' ? 'border-[#EA580C] ring-2 ring-[#EA580C]/25' : 'border-white/90 lg:border-[#E4E4E7]' }} bg-[#EA580C] text-white flex items-center justify-center shadow-xs shrink-0">
                             @if ($user?->avatarUrl())
                                 <img src="{{ $user->avatarUrl() }}" alt="{{ $user?->displayName() }}" class="w-full h-full object-cover">
                             @else
@@ -325,80 +309,82 @@
              activeTab: {{ $dockActiveIndex }},
              hoverTab: null,
          }">
-        <nav class="rinciin-glass-dock rounded-full px-2 py-2 flex items-center relative w-full h-[80px] transition-all duration-300" aria-label="Navigasi utama">
-            {{-- Sliding Active Liquid Glass Bubble Indicator --}}
-            <div class="absolute inset-y-1.5 transition-all duration-500 rinciin-cubic-spring pointer-events-none z-0"
-                 :style="'width: 20%; left: ' + (activeTab >= 0 ? (activeTab * 20) : 0) + '%; opacity: ' + (activeTab >= 0 ? 1 : 0) + ';'">
-                <div class="rinciin-liquid-bubble w-full h-full relative overflow-hidden">
-                    <div class="rinciin-shimmer-beam"></div>
+        <nav class="rinciin-glass-dock rounded-full p-1.5 flex items-center relative w-full h-[80px] transition-all duration-300" aria-label="Navigasi utama">
+            <div class="relative flex items-center w-full h-full">
+                {{-- Sliding Active Liquid Glass Bubble Indicator --}}
+                <div class="absolute inset-y-0 transition-all duration-500 rinciin-cubic-spring pointer-events-none z-0"
+                     :style="'width: 20%; left: ' + (activeTab >= 0 ? (activeTab * 20) : 0) + '%; opacity: ' + (activeTab >= 0 ? 1 : 0) + ';'">
+                    <div class="rinciin-liquid-bubble w-full h-full relative overflow-hidden rounded-full bg-white">
+                        <div class="rinciin-shimmer-beam"></div>
+                    </div>
                 </div>
+
+                {{-- Ghost Hover Pill Indicator --}}
+                <div class="absolute inset-y-0 transition-all duration-300 ease-out pointer-events-none z-0"
+                     :style="'width: 20%; left: ' + (hoverTab !== null && hoverTab !== activeTab ? (hoverTab * 20) : 0) + '%; opacity: ' + (hoverTab !== null && hoverTab !== activeTab ? 1 : 0) + ';'">
+                    <div class="rinciin-ghost-bubble w-full h-full rounded-full"></div>
+                </div>
+
+                {{-- 1: Hitung Cepat --}}
+                <a href="{{ route('app.calculator.index') }}"
+                   @click="activeTab = 0"
+                   @mouseenter="hoverTab = 0"
+                   @mouseleave="hoverTab = null"
+                   class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-20 group px-0.5">
+                    <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'calculator' ? 'rinciin-dock-active text-[#EA580C] scale-[1.03]' : 'rinciin-dock-idle text-[#52525B] hover:text-[#18181B]' }}">
+                        <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'calculator' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                        <span class="text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Hitung Cepat</span>
+                    </div>
+                </a>
+
+                {{-- 2: Tambah Menu --}}
+                <a href="{{ route('app.products.index') }}"
+                   @click="activeTab = 1"
+                   @mouseenter="hoverTab = 1"
+                   @mouseleave="hoverTab = null"
+                   class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-20 group px-0.5">
+                    <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'products' ? 'rinciin-dock-active text-[#EA580C] scale-[1.03]' : 'rinciin-dock-idle text-[#52525B] hover:text-[#18181B]' }}">
+                        <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'products' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                        <span class="text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Tambah Menu</span>
+                    </div>
+                </a>
+
+                {{-- 3: Penjualan --}}
+                <a href="{{ route('app.sales.index') }}"
+                   @click="activeTab = 2"
+                   @mouseenter="hoverTab = 2"
+                   @mouseleave="hoverTab = null"
+                   class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-20 group px-0.5">
+                    <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'sales' ? 'rinciin-dock-active text-[#EA580C] scale-[1.03]' : 'rinciin-dock-idle text-[#52525B] hover:text-[#18181B]' }}">
+                        <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'sales' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                        <span class="text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Penjualan</span>
+                    </div>
+                </a>
+
+                {{-- 4: Arus Kas --}}
+                <a href="{{ route('app.cashflow.index') }}"
+                   @click="activeTab = 3"
+                   @mouseenter="hoverTab = 3"
+                   @mouseleave="hoverTab = null"
+                   class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-20 group px-0.5">
+                    <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'cashflow' ? 'rinciin-dock-active text-[#EA580C] scale-[1.03]' : 'rinciin-dock-idle text-[#52525B] hover:text-[#18181B]' }}">
+                        <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'cashflow' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                        <span class="text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Arus Kas</span>
+                    </div>
+                </a>
+
+                {{-- 5: Setting (Profil & Usaha) --}}
+                <a href="{{ route('app.profile.edit') }}"
+                   @click="activeTab = 4"
+                   @mouseenter="hoverTab = 4"
+                   @mouseleave="hoverTab = null"
+                   class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-20 group px-0.5">
+                    <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'profile' ? 'rinciin-dock-active text-[#EA580C] scale-[1.03]' : 'rinciin-dock-idle text-[#52525B] hover:text-[#18181B]' }}">
+                        <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'profile' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span class="text-[10px] font-normal tracking-tight leading-none whitespace-nowrap">Setting</span>
+                    </div>
+                </a>
             </div>
-
-            {{-- Ghost Hover Pill Indicator --}}
-            <div class="absolute inset-y-1.5 transition-all duration-300 ease-out pointer-events-none z-0"
-                 :style="'width: 20%; left: ' + (hoverTab !== null && hoverTab !== activeTab ? (hoverTab * 20) : 0) + '%; opacity: ' + (hoverTab !== null && hoverTab !== activeTab ? 1 : 0) + ';'">
-                <div class="rinciin-ghost-bubble w-full h-full"></div>
-            </div>
-
-            {{-- 1: Hitung Cepat --}}
-            <a href="{{ route('app.calculator.index') }}"
-               @click="activeTab = 0"
-               @mouseenter="hoverTab = 0"
-               @mouseleave="hoverTab = null"
-               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
-                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'calculator' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'calculator' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                    <span class="text-[11px] font-normal tracking-tight leading-none whitespace-nowrap">Hitung Cepat</span>
-                </div>
-            </a>
-
-            {{-- 2: Tambah Menu --}}
-            <a href="{{ route('app.products.index') }}"
-               @click="activeTab = 1"
-               @mouseenter="hoverTab = 1"
-               @mouseleave="hoverTab = null"
-               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
-                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'products' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'products' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    <span class="text-[11px] font-normal tracking-tight leading-none whitespace-nowrap">Tambah Menu</span>
-                </div>
-            </a>
-
-            {{-- 3: Penjualan --}}
-            <a href="{{ route('app.sales.index') }}"
-               @click="activeTab = 2"
-               @mouseenter="hoverTab = 2"
-               @mouseleave="hoverTab = null"
-               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
-                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'sales' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'sales' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                    <span class="text-[11px] font-normal tracking-tight leading-none whitespace-nowrap">Penjualan</span>
-                </div>
-            </a>
-
-            {{-- 4: Arus Kas --}}
-            <a href="{{ route('app.cashflow.index') }}"
-               @click="activeTab = 3"
-               @mouseenter="hoverTab = 3"
-               @mouseleave="hoverTab = null"
-               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
-                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'cashflow' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'cashflow' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                    <span class="text-[11px] font-normal tracking-tight leading-none whitespace-nowrap">Arus Kas</span>
-                </div>
-            </a>
-
-            {{-- 5: Setting (Profil & Usaha) --}}
-            <a href="{{ route('app.profile.edit') }}"
-               @click="activeTab = 4"
-               @mouseenter="hoverTab = 4"
-               @mouseleave="hoverTab = null"
-               class="flex-1 min-w-0 inline-flex flex-col items-center justify-center h-full relative z-10 group px-0.5">
-                <div class="flex flex-col items-center justify-center transition-all duration-300 transform group-active:scale-90 {{ $activeMenu === 'profile' ? 'text-[#EA580C] scale-[1.03]' : 'text-[#52525B] hover:text-[#18181B]' }}">
-                    <svg class="w-6 h-6 mb-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" stroke-width="{{ $activeMenu === 'profile' ? '2.2' : '1.8' }}" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
-                    <span class="text-[11px] font-normal tracking-tight leading-none whitespace-nowrap">Setting</span>
-                </div>
-            </a>
         </nav>
     </div>
 </body>

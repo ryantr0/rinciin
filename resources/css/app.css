@@ -92,8 +92,68 @@
   display: none !important;
 }
 
-/* Mobile: tanpa scrollbar terlihat + cegah zoom otomatis saat input teks/angka diklik */
-@media (max-width: 1023px) {
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Mobile Floating Bottom Dock base geometry (dock menggunakan lg:hidden di Blade) */
+.rinciin-glass-dock {
+  background: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 14px 32px -6px rgba(24, 24, 27, 0.24),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.34);
+}
+
+.rinciin-liquid-bubble {
+  border-radius: 9999px;
+  position: relative;
+  background-color: #FFFFFF;
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #FAFAFA 100%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.16);
+}
+
+.rinciin-ghost-bubble {
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+.rinciin-cubic-spring {
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rinciin-shimmer-beam {
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+  animation: rinciinShimmerSweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@supports (bottom: env(safe-area-inset-bottom)) {
+  .rinciin-dock-safe {
+    bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes rinciinShimmerSweep {
+  0% { transform: translateX(-100%) rotate(15deg); }
+  35%, 100% { transform: translateX(100%) rotate(15deg); }
+}
+
+/* Mobile (<1024px): tanpa scrollbar terlihat + cegah zoom otomatis saat input teks/angka diklik */
+@media (max-width: 1023.98px) {
   html,
   body {
     overflow-x: clip;
@@ -116,74 +176,14 @@
     font-size: 16px !important;
   }
 
-  /* Clear Liquid Glass Pill Header & Floating Bottom Dock (gaya Flustra mobile) */
   .rinciin-glass-pill {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.54) 100%);
-    backdrop-filter: blur(26px) saturate(185%);
-    -webkit-backdrop-filter: blur(26px) saturate(185%);
-    border: 1px solid rgba(255, 255, 255, 0.92);
+    background: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
     box-shadow:
-      0 10px 28px -6px rgba(24, 24, 27, 0.11),
-      inset 0 1.5px 2px rgba(255, 255, 255, 0.98),
-      inset 0 -1px 2px rgba(24, 24, 27, 0.04);
-  }
-
-  .rinciin-glass-dock {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.52) 100%);
-    backdrop-filter: blur(28px) saturate(195%);
-    -webkit-backdrop-filter: blur(28px) saturate(195%);
-    border: 1px solid rgba(255, 255, 255, 0.94);
-    box-shadow:
-      0 14px 32px -6px rgba(24, 24, 27, 0.14),
-      inset 0 1.5px 2px rgba(255, 255, 255, 0.98),
-      inset 0 -1.5px 2px rgba(24, 24, 27, 0.05);
-  }
-
-  .rinciin-liquid-bubble {
-    inset: 3px 4px;
-    border-radius: 9999px;
-    position: relative;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 247, 237, 0.88) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
-    box-shadow:
-      0 4px 14px rgba(234, 88, 12, 0.18),
-      inset 0 1.5px 2px rgba(255, 255, 255, 0.98);
-  }
-
-  .rinciin-ghost-bubble {
-    inset: 3px 4px;
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.45);
-    backdrop-filter: blur(12px) saturate(160%);
-    -webkit-backdrop-filter: blur(12px) saturate(160%);
-    box-shadow:
-      0 4px 12px rgba(24, 24, 27, 0.05),
-      inset 0 1px 1.5px rgba(255, 255, 255, 0.8);
-  }
-
-  .rinciin-cubic-spring {
-    transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
-  .rinciin-shimmer-beam {
-    position: absolute;
-    inset: -50%;
-    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.72) 50%, transparent 65%);
-    animation: rinciinShimmerSweep 3.8s ease-in-out infinite;
-    pointer-events: none;
-  }
-
-  @supports (bottom: env(safe-area-inset-bottom)) {
-    .rinciin-dock-safe {
-      bottom: calc(2rem + env(safe-area-inset-bottom));
-    }
-  }
-
-  @keyframes rinciinShimmerSweep {
-    0% { transform: translateX(-100%) rotate(15deg); }
-    35%, 100% { transform: translateX(100%) rotate(15deg); }
+      0 10px 26px -6px rgba(24, 24, 27, 0.22),
+      inset 0 1px 1.5px rgba(255, 255, 255, 0.34);
   }
 
   /* Responsive stage untuk mockup tangan + iPhone Hero di layar mobile tanpa overflow */
@@ -481,6 +481,22 @@
   display: flex;
   width: max-content;
   animation: rinciinMarqueeScroll 32s linear infinite;
+}
+
+.rinciin-desktop-ticker {
+  background: transparent;
+}
+
+.rinciin-desktop-ticker .rinciin-marquee-track {
+  animation-duration: 28s;
+}
+
+.rinciin-desktop-ticker .rinciin-ticker-logo {
+  filter:
+    drop-shadow(0 0 1px rgba(255, 255, 255, 1))
+    drop-shadow(0 0 2px rgba(255, 255, 255, 0.96))
+    drop-shadow(0 0 4.5px rgba(255, 255, 255, 0.88))
+    drop-shadow(0 1px 2px rgba(24, 24, 27, 0.16));
 }
 
 .rinciin-marquee-mask:hover .rinciin-marquee-track {
@@ -833,11 +849,6 @@ html[data-rinciin-theme] [data-rinciin-app] .file\:text-\[\#C2410C\]::file-selec
   color: var(--rinciin-brand-text-strong);
 }
 
-html[data-rinciin-theme] [data-rinciin-app] .rinciin-liquid-bubble {
-  background: var(--rinciin-brand-bubble) !important;
-  border: 1px solid var(--rinciin-brand-bubble-border) !important;
-}
-
 @media (min-width: 1024px) {
   html[data-rinciin-theme] body.rinciin-app-shell.lg\:bg-\[\#EA580C\] {
     background-color: var(--rinciin-brand);
@@ -1187,27 +1198,113 @@ html[data-rinciin-mode="dark"] [data-rinciin-app] button > span.rounded-full.bg-
   border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-/* Dark Mode Floating Glass Pill, Bottom Dock & Liquid Bubble */
-html[data-rinciin-mode="dark"] [data-rinciin-app] .rinciin-glass-pill,
-html[data-rinciin-mode="dark"] [data-rinciin-app] .rinciin-glass-dock {
-  background: linear-gradient(135deg, rgba(16, 16, 20, 0.90) 0%, rgba(10, 10, 13, 0.86) 100%) !important;
-  backdrop-filter: blur(22px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  box-shadow: 0 18px 44px -8px rgba(0, 0, 0, 0.80), inset 0 1px 1px rgba(255, 255, 255, 0.08) !important;
+/* Canonical Mobile Theme-Synced Floating Header Pill, Bottom Dock & Liquid Bubble (Light & Dark Mode) */
+@media (max-width: 1023.98px) {
+  html[data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill {
+    background: linear-gradient(135deg, var(--rinciin-brand) 0%, var(--rinciin-brand-end) 100%) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+    color: var(--rinciin-brand-fg);
+  }
+
+  html[data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill h1,
+  html[data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill button[aria-label="Menu Profil"] > svg {
+    color: var(--rinciin-brand-fg) !important;
+  }
+
+  html[data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-avatar {
+    background-color: #FFFFFF !important;
+    color: var(--rinciin-brand-text-strong) !important;
+    border-color: rgba(255, 255, 255, 0.92) !important;
+  }
+
+  html[data-rinciin-theme="maximfood"] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-avatar {
+    color: #18181B !important;
+  }
+
+  html[data-rinciin-theme="maximfood"] [data-rinciin-app] header.rinciin-glass-pill {
+    border-color: rgba(24, 24, 27, 0.18) !important;
+  }
+
+  html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill {
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 18px 44px -8px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
+  }
+
+  html[data-rinciin-mode="dark"][data-rinciin-theme="maximfood"] [data-rinciin-app] header.rinciin-glass-pill {
+    border-color: rgba(24, 24, 27, 0.22) !important;
+  }
+
+  html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-avatar {
+    background-color: #0E0E11 !important;
+    color: var(--rinciin-brand-text) !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+  }
 }
 
-html[data-rinciin-mode="dark"] [data-rinciin-app] .rinciin-liquid-bubble {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.14) !important;
+/* Mobile Floating Bottom Dock (unconditional, karena sudah lg:hidden — aman terhadap DPI/zoom boundary) */
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock {
+  background: linear-gradient(135deg, var(--rinciin-brand) 0%, var(--rinciin-brand-end) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+html[data-rinciin-theme="maximfood"] [data-rinciin-app] .rinciin-glass-dock {
+  border-color: rgba(24, 24, 27, 0.18) !important;
+}
+
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock .rinciin-dock-idle,
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock a .text-\[\#52525B\] {
+  color: var(--rinciin-brand-fg-muted) !important;
+}
+
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock a:hover .rinciin-dock-idle,
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock a:hover .text-\[\#52525B\] {
+  color: var(--rinciin-brand-fg) !important;
+}
+
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-ghost-bubble {
+  background: var(--rinciin-brand-fg-soft) !important;
+}
+
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-liquid-bubble {
+  background-color: #FFFFFF !important;
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 6px 18px rgba(24, 24, 27, 0.16) !important;
+}
+
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock .rinciin-dock-active,
+html[data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock a .text-\[\#EA580C\] {
+  color: var(--rinciin-brand-text-strong) !important;
+}
+
+html[data-rinciin-theme="maximfood"] [data-rinciin-app] .rinciin-glass-dock .rinciin-dock-active,
+html[data-rinciin-theme="maximfood"] [data-rinciin-app] .rinciin-glass-dock a .text-\[\#EA580C\] {
+  color: #18181B !important;
+}
+
+html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 18px 44px -8px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
+}
+
+html[data-rinciin-mode="dark"][data-rinciin-theme="maximfood"] [data-rinciin-app] .rinciin-glass-dock {
+  border-color: rgba(24, 24, 27, 0.22) !important;
+}
+
+html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] .rinciin-liquid-bubble {
+  background-color: #09090B !important;
+  background-image: linear-gradient(180deg, #09090B 0%, #09090B 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.10) !important;
+}
+
+html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock .rinciin-dock-active,
+html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] .rinciin-glass-dock a .text-\[\#EA580C\] {
+  color: var(--rinciin-brand-text) !important;
 }
 
 html[data-rinciin-mode="dark"] [data-rinciin-app] .rinciin-shimmer-beam {
   background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.18) 50%, transparent 65%);
-}
-
-html[data-rinciin-mode="dark"] [data-rinciin-app] .rinciin-ghost-bubble {
-  background: rgba(255, 255, 255, 0.08) !important;
-  box-shadow: none !important;
 }
 
 /* Theme & Dark Mode Synced SweetAlert2 Modals */

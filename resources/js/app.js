@@ -157,6 +157,20 @@ document.addEventListener('submit', async (event) => {
     if (!(form instanceof HTMLFormElement)) {
         return;
     }
+
+    if (form.__rinciinCompressingPromise) {
+        event.preventDefault();
+        event.stopPropagation();
+        await form.__rinciinCompressingPromise;
+        form.__rinciinCompressingPromise = null;
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+        return;
+    }
+
     if (form.dataset.swalConfirmed === '1') {
         return;
     }
@@ -257,5 +271,178 @@ window.downloadRinciinQrPng = function (canvasId, filename = 'rinciin-qris-12000
     link.click();
 };
 
+function formatFileSizeId(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 1024) {
+        return `${Math.max(1, Math.round(bytes || 0))} B`;
+    }
+    if (bytes < 1024 * 1024) {
+        return `${Math.round(bytes / 1024)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function canvasToBlob(canvas, mime, quality) {
+    return new Promise((resolve) => {
+        canvas.toBlob((blob) => resolve(blob), mime, quality);
+    });
+}
+
+async function decodeImageSource(file) {
+    if (typeof createImageBitmap === 'function') {
+        try {
+            return await createImageBitmap(file);
+        } catch (e) {
+            // Fallback to HTMLImageElement below
+        }
+    }
+
+    return await new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            resolve(img);
+        };
+        img.onerror = (err) => {
+            URL.revokeObjectURL(url);
+            reject(err);
+        };
+        img.src = url;
+    });
+}
+
+async function compressImageFile(file, maxDimension = 1200) {
+    if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+        return { file, originalSize: file?.size || 0, finalSize: file?.size || 0, compressed: false };
+    }
+
+    let source;
+    try {
+        source = await decodeImageSource(file);
+    } catch (e) {
+        return { file, originalSize: file.size, finalSize: file.size, compressed: false };
+    }
+
+    const origW = source.width || source.naturalWidth || 0;
+    const origH = source.height || source.naturalHeight || 0;
+    if (!origW || !origH) {
+        if (typeof source.close === 'function') source.close();
+        return { file, originalSize: file.size, finalSize: file.size, compressed: false };
+    }
+
+    const ratio = origW > maxDimension || origH > maxDimension
+        ? Math.min(maxDimension / origW, maxDimension / origH)
+        : 1;
+    const targetW = Math.max(1, Math.round(origW * ratio));
+    const targetH = Math.max(1, Math.round(origH * ratio));
+
+    if (ratio === 1 && file.size <= 180 * 1024) {
+        if (typeof source.close === 'function') source.close();
+        return { file, originalSize: file.size, finalSize: file.size, compressed: false };
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        if (typeof source.close === 'function') source.close();
+        return { file, originalSize: file.size, finalSize: file.size, compressed: false };
+    }
+
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+    if (typeof source.close === 'function') {
+        source.close();
+    }
+
+    const maxBytes = 380 * 1024;
+    const qualities = [0.82, 0.72, 0.6];
+    let bestBlob = null;
+
+    for (const q of qualities) {
+        let blob = await canvasToBlob(canvas, 'image/webp', q);
+        if (!blob || blob.type !== 'image/webp') {
+            blob = await canvasToBlob(canvas, 'image/jpeg', q);
+        }
+        if (blob) {
+            bestBlob = blob;
+            if (blob.size <= maxBytes) {
+                break;
+            }
+        }
+    }
+
+    if (!bestBlob || (ratio === 1 && bestBlob.size >= file.size)) {
+        return { file, originalSize: file.size, finalSize: file.size, compressed: false };
+    }
+
+    const ext = bestBlob.type === 'image/webp' ? 'webp' : 'jpg';
+    const baseName = (file.name || 'foto').replace(/\.[^.]+$/, '') || 'foto';
+    const compressedFile = new File([bestBlob], `${baseName}.${ext}`, {
+        type: bestBlob.type,
+        lastModified: Date.now(),
+    });
+
+    return {
+        file: compressedFile,
+        originalSize: file.size,
+        finalSize: compressedFile.size,
+        compressed: true,
+    };
+}
+
+function initRinciinAutoImageCompression() {
+    document.addEventListener('change', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.hasAttribute('data-rinciin-compress-image')) {
+            return;
+        }
+
+        const rawFile = input.files?.[0];
+        const statusEl = input.closest('div')?.parentElement?.querySelector('[data-rinciin-compress-status]')
+            || input.parentElement?.querySelector('[data-rinciin-compress-status]');
+        if (!rawFile) {
+            if (statusEl) {
+                statusEl.textContent = 'Foto ukuran besar otomatis diperkecil agar hemat penyimpanan.';
+            }
+            return;
+        }
+
+        const mode = input.getAttribute('data-rinciin-compress-image');
+        const maxDim = mode === 'avatar' ? 800 : 1200;
+        const form = input.form;
+
+        if (statusEl) {
+            statusEl.textContent = `Mengompres foto (${formatFileSizeId(rawFile.size)})...`;
+        }
+
+        const task = compressImageFile(rawFile, maxDim).then((res) => {
+            if (res.compressed && typeof DataTransfer === 'function') {
+                const dt = new DataTransfer();
+                dt.items.add(res.file);
+                input.files = dt.files;
+                if (statusEl) {
+                    statusEl.textContent = `Foto dikompres otomatis: ${formatFileSizeId(res.originalSize)} -> ${formatFileSizeId(res.finalSize)}`;
+                }
+            } else if (statusEl) {
+                statusEl.textContent = `Foto siap disimpan (${formatFileSizeId(res.finalSize)}).`;
+            }
+        }).catch(() => {
+            if (statusEl) {
+                statusEl.textContent = `Foto siap diproses otomatis di server (${formatFileSizeId(rawFile.size)}).`;
+            }
+        }).finally(() => {
+            if (form && form.__rinciinCompressingPromise === task) {
+                form.__rinciinCompressingPromise = null;
+            }
+        });
+
+        if (form) {
+            form.__rinciinCompressingPromise = task;
+        }
+    });
+}
+
 Alpine.start();
 initLandingMotion();
+initRinciinAutoImageCompression();

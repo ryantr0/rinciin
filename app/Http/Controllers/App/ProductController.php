@@ -8,6 +8,7 @@ use App\Models\MenuCategory;
 use App\Models\Product;
 use App\Services\Ledger\DailyLedgerService;
 use App\Services\Ledger\HppService;
+use App\Services\Media\ImageUploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class ProductController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, ImageUploadService $imageUpload): RedirectResponse
     {
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
@@ -40,20 +41,20 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'string', 'min:1', 'max:60'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => ['nullable', 'file', 'image', 'max:30720'],
         ], [
             'name.required' => 'Nama menu wajib diisi.',
             'category.required' => 'Buat dan pilih minimal 1 kategori menu terlebih dahulu.',
             'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
             'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
-            'photo.image' => 'Foto menu harus berupa file gambar (JPG, PNG, atau WebP).',
-            'photo.max' => 'Ukuran foto menu maksimal 2 MB.',
+            'photo.image' => 'Foto menu harus berupa file gambar.',
+            'photo.max' => 'Ukuran foto menu maksimal 30 MB.',
         ]);
 
         $category = $this->resolveCategory($profile, $validated['category']);
 
         $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('products', 'public')
+            ? $imageUpload->storeCompressed($request->file('photo'), 'products', 1200, 80)
             : null;
 
         Product::query()->create([
@@ -137,7 +138,7 @@ class ProductController extends Controller
         ]);
     }
 
-    public function update(Request $request, Product $product, HppService $hppService): RedirectResponse
+    public function update(Request $request, Product $product, HppService $hppService, ImageUploadService $imageUpload): RedirectResponse
     {
         /** @var BusinessProfile $profile */
         $profile = $request->attributes->get('activeProfile');
@@ -147,13 +148,15 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'string', 'min:1', 'max:60'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => ['nullable', 'file', 'image', 'max:30720'],
             'remove_photo' => ['nullable', 'boolean'],
         ], [
             'name.required' => 'Nama menu wajib diisi.',
             'category.required' => 'Buat dan pilih minimal 1 kategori menu terlebih dahulu.',
             'offline_price_idr.required' => 'Harga offline warung wajib diisi.',
             'offline_price_idr.min' => 'Harga offline minimal Rp 500.',
+            'photo.image' => 'Foto menu harus berupa file gambar.',
+            'photo.max' => 'Ukuran foto menu maksimal 30 MB.',
         ]);
 
         $category = $this->resolveCategory($profile, $validated['category']);
@@ -167,7 +170,7 @@ class ProductController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
-            $photoPath = $request->file('photo')->store('products', 'public');
+            $photoPath = $imageUpload->storeCompressed($request->file('photo'), 'products', 1200, 80);
         }
 
         $product->update([

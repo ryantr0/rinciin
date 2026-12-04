@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
 use App\Models\User;
+use App\Services\Media\ImageUploadService;
 use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -33,7 +34,7 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request, ImageUploadService $imageUpload): RedirectResponse
     {
         $user = $request->user();
         /** @var BusinessProfile $activeProfile */
@@ -48,14 +49,14 @@ class ProfileController extends Controller
                 Rule::unique('users', 'email_optional')->ignore($user->id),
             ],
             'business_name_optional' => ['required', 'string', 'max:120'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'avatar' => ['nullable', 'file', 'image', 'max:30720'],
             'remove_avatar' => ['nullable', 'boolean'],
         ], [
             'email_optional.email' => 'Format email kurang tepat.',
             'email_optional.unique' => 'Email ini sudah dipakai akun lain.',
             'business_name_optional.required' => 'Nama bisnis / usaha tidak boleh kosong.',
-            'avatar.image' => 'Foto profil harus berupa file gambar (JPG, PNG, atau WebP).',
-            'avatar.max' => 'Ukuran foto profil maksimal 2 MB.',
+            'avatar.image' => 'Foto profil harus berupa file gambar.',
+            'avatar.max' => 'Ukuran foto profil maksimal 30 MB.',
         ]);
 
         $avatarPath = $user->avatar_path;
@@ -67,7 +68,7 @@ class ProfileController extends Controller
             if ($avatarPath) {
                 Storage::disk('public')->delete($avatarPath);
             }
-            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+            $avatarPath = $imageUpload->storeCompressed($request->file('avatar'), 'avatars', 800, 82);
         }
 
         $user->update([

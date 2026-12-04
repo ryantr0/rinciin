@@ -68,9 +68,10 @@
                         @if ($product->photoUrl())
                             <img src="{{ $product->photoUrl() }}" alt="{{ $product->name }}" class="w-14 h-14 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
                         @endif
-                        <input type="file" name="photo" accept="image/png,image/jpeg,image/webp"
+                        <input type="file" name="photo" accept="image/*" data-rinciin-compress-image="menu"
                                class="block w-full text-xs text-[#52525B] file:mr-2.5 file:py-2 file:px-3 file:rounded-xl file:border file:border-[#FED7AA] file:text-xs file:font-medium file:bg-[#FFF7ED] file:text-[#C2410C] cursor-pointer">
                     </div>
+                    <p data-rinciin-compress-status class="text-[11px] text-[#71717A]">Foto ukuran besar otomatis diperkecil agar hemat penyimpanan.</p>
                     @if ($product->photoUrl())
                         <label class="inline-flex items-center gap-1.5 text-xs text-[#71717A] cursor-pointer">
                             <input type="checkbox" name="remove_photo" value="1" class="rounded border-[#E4E4E7] text-[#EA580C]">
