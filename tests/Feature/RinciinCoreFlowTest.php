@@ -66,7 +66,7 @@ class RinciinCoreFlowTest extends TestCase
     public function test_landing_demo_unlocks_via_direct_whatsapp_login_without_otp_and_without_consuming_free_quota(): void
     {
         $shopee = Platform::query()->where('code', 'shopeefood')->firstOrFail();
-        $voucher = Campaign::query()->where('code', 'voucher_standar')->firstOrFail();
+        $voucher = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
 
         $this->postJson('/demo/hitung', [
             'product_name' => 'Ayam Geprek Sambal Matah',
@@ -86,7 +86,7 @@ class RinciinCoreFlowTest extends TestCase
 
         // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
         $res = $this->actingAs($user)->get('/app/hitung-cepat');
-        $res->assertOk()->assertSee('Rp 28.500')->assertSee('+Rp 6.200');
+        $res->assertOk()->assertSee('Rp 35.500')->assertSee('+Rp 6.235');
         $this->assertDatabaseHas('products', [
             'business_profile_id' => $user->businessProfiles()->firstOrFail()->id,
             'is_sample' => true,
@@ -529,15 +529,16 @@ class RinciinCoreFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Pudding Mangga');
 
-        // ShopeeFood hanya boleh pilih salah satu Voucher Eksklusif (Standar ATAU Premium+)
-        $standar = Campaign::query()->where('code', 'voucher_standar')->firstOrFail();
+        // ShopeeFood hanya boleh pilih salah satu dalam exclusive_group (misal Paket Standard ATAU Premium+)
+        $this->assertSame(0, Campaign::query()->where('is_active', true)->where('code', 'voucher_standar')->count());
+        $paketStandard = Campaign::query()->where('code', 'shopee_paket_standard')->firstOrFail();
         $premium = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
-        $flash = Campaign::query()->where('code', 'flash_sale')->firstOrFail();
+        $flash = Campaign::query()->where('code', 'shopee_flash_sale')->firstOrFail();
 
         $this->actingAs($user)->post('/app/hitung-cepat', [
             'product_id' => $menu->id,
             'platform_code' => 'shopeefood',
-            'campaign_ids' => [$standar->id, $premium->id],
+            'campaign_ids' => [$paketStandard->id, $premium->id],
         ])->assertSessionHas('error');
 
         $this->postJson('/demo/hitung', [
@@ -545,15 +546,37 @@ class RinciinCoreFlowTest extends TestCase
             'hpp_idr' => 7000,
             'offline_idr' => 15000,
             'platform_code' => 'shopeefood',
-            'campaign_ids' => [$standar->id, $premium->id],
+            'campaign_ids' => [$paketStandard->id, $premium->id],
         ])->assertStatus(422);
 
         // Salah satu Voucher Eksklusif + Flash Sale tetap valid di ShopeeFood
+        $grabOngkir = Campaign::query()->where('code', 'grab_ongkir')->firstOrFail();
         $this->actingAs($user)->post('/app/hitung-cepat', [
             'product_id' => $menu->id,
             'platform_code' => 'shopeefood',
-            'campaign_ids' => [$premium->id, $flash->id],
+            'campaign_ids' => [$premium->id, $flash->id, $grabOngkir->id],
         ])->assertRedirect();
+
+        // Campaign khusus GrabFood otomatis terfilter dan tidak masuk rincian perhitungan ShopeeFood
+        $latestCalc = \App\Models\PriceCalculation::query()->latest('id')->firstOrFail();
+        $this->assertDatabaseMissing('calculation_campaigns', [
+            'calculation_id' => $latestCalc->id,
+            'campaign_id' => $grabOngkir->id,
+        ]);
+
+        // Perhitungan GrabFood valid memakai Diskon Ongkir GrabFood
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $menu->id,
+            'platform_code' => 'grabfood',
+            'campaign_ids' => [$grabOngkir->id],
+        ])->assertRedirect();
+
+        $grabCalc = \App\Models\PriceCalculation::query()->latest('id')->firstOrFail();
+        $this->assertDatabaseHas('calculation_campaigns', [
+            'calculation_id' => $grabCalc->id,
+            'campaign_id' => $grabOngkir->id,
+            'deduction_idr' => 3000,
+        ]);
     }
 
     public function test_three_column_hpp_units_sales_labels_setting_nav_and_no_bold_classes(): void
@@ -1723,5 +1746,137 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('aria-label="Bulan sebelumnya"', false)
             ->assertDontSee('type="date"', false)
             ->assertDontSee('lg:hidden bg-white rounded-3xl border border-[#FED7AA]', false);
+    }
+
+    public function test_four_platform_campaigns_ux_no_percent_and_admin_grouped_pricing(): void
+    {
+        // 1. Landing demo default pakai Premium+ tanpa Standard+ dan nol simbol % di teks merchant
+        $landing = $this->get('/')->assertOk();
+        $landing
+            ->assertSee('Paket Subsidi Eksklusif Premium+')
+            ->assertSee('Rp 35.500')
+            ->assertDontSee('voucher_standar')
+            ->assertDontSee('Standard+');
+
+        $visibleLandingText = strip_tags(preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $landing->getContent()) ?? '');
+        $this->assertStringNotContainsString('%', $visibleLandingText);
+
+        // 2. Hitung Cepat merchant rapi terkelompok per platform, tanpa Standard+, nol bold & nol % di teks tampilan
+        $user = User::query()->create([
+            'whatsapp_number' => '6281599887766',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addDays(30),
+        ]);
+        $profile = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Warung 4 Platform',
+            'is_default' => true,
+        ]);
+        $product = Product::query()->create([
+            'business_profile_id' => $profile->id,
+            'name' => 'Ayam Geprek Sambal Matah',
+            'category' => 'Makanan',
+            'offline_price_idr' => 20000,
+            'cached_hpp_idr' => 14000,
+            'is_active' => true,
+        ]);
+
+        $calcPage = $this->actingAs($user)->get(route('app.calculator.index'))->assertOk();
+        $calcPage
+            ->assertSee('Paket Subsidi Eksklusif Premium+')
+            ->assertSee('Promo Mandiri, Iklan &amp; Lainnya', false)
+            ->assertSee('Promo Maksimal / Mega Promo GoFood')
+            ->assertSee('Harga Coret / Diskon Menu Mandiri')
+            ->assertDontSee('voucher_standar')
+            ->assertDontSee('Standard+')
+            ->assertDontSee('font-bold', false)
+            ->assertDontSee('font-semibold', false);
+
+        $visibleCalcText = strip_tags(preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $calcPage->getContent()) ?? '');
+        $this->assertStringNotContainsString('%', $visibleCalcText);
+
+        // Hitung GoFood kalibrasi resmi (20% + Rp 1.000 + PPN 11% = 22.2% + Rp 1.110)
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'gofood',
+        ])->assertRedirect();
+
+        $goCalc = \App\Models\PriceCalculation::query()
+            ->where('business_profile_id', $profile->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame(27500, $goCalc->recommended_price_idr);
+        $this->assertSame(7215, $goCalc->platform_cut_idr);
+        $this->assertSame(20285, $goCalc->net_payout_idr);
+
+        // Hitung Maxim Food (0% bebas komisi) + Harga Coret Mandiri Rp 2.000
+        $maximDiskon = Campaign::query()->where('code', 'maxim_diskon_mandiri')->firstOrFail();
+        $this->actingAs($user)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'maxim',
+            'campaign_ids' => [$maximDiskon->id],
+        ])->assertRedirect();
+
+        $maximCalc = \App\Models\PriceCalculation::query()
+            ->where('business_profile_id', $profile->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame(22000, $maximCalc->recommended_price_idr);
+        $this->assertSame(0, $maximCalc->platform_cut_idr);
+        $this->assertSame(2000, $maximCalc->campaign_cut_idr);
+        $this->assertSame(20000, $maximCalc->net_payout_idr);
+
+        // 3. Admin /admin/harga menampilkan promo terkelompok per platform, edit atribut baru & jaga sandbox konflik
+        $admin = Admin::query()->create([
+            'name' => 'Super Admin',
+            'email' => 'pricing-admin@rinciin.test',
+            'password' => bcrypt('secret123'),
+            'role' => 'superadmin',
+        ]);
+
+        $this->actingAs($admin, 'admin')->get(route('admin.pricing.index'))
+            ->assertOk()
+            ->assertSee('Daftar Campaign, Voucher &amp; Promo per Platform', false)
+            ->assertSee('40 Item Aktif', false)
+            ->assertSee('Efektif 22.2% + Rp 1.110')
+            ->assertSee('Bebas Komisi 0%');
+
+        $diskonPuas = Campaign::query()->where('code', 'grab_diskon_puas')->firstOrFail();
+        $this->actingAs($admin, 'admin')
+            ->get(route('admin.pricing.campaign.edit', $diskonPuas))
+            ->assertOk()
+            ->assertSee('Tambahan Komisi (desimal)')
+            ->assertSee('PPN Iklan/Layanan (desimal)');
+
+        $this->actingAs($admin, 'admin')
+            ->put(route('admin.pricing.campaign.update', $diskonPuas), [
+                'label' => 'Diskon Puas Prioritas',
+                'description' => 'Tambahan penyesuaian komisi layanan selama masa promo',
+                'campaign_group' => Campaign::GROUP_CO_FUNDING,
+                'exclusive_group' => '',
+                'subsidy_idr' => 0,
+                'promo_rate' => 0,
+                'extra_commission_rate' => 0.06,
+                'ad_vat_rate' => 0,
+                'deduct_before_commission' => 1,
+                'is_separate_ad_fee' => 0,
+                'is_active' => 1,
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $diskonPuas->refresh();
+        $this->assertSame('Diskon Puas Prioritas', $diskonPuas->label);
+        $this->assertEqualsWithDelta(0.06, (float) $diskonPuas->extra_commission_rate, 0.0001);
+
+        $paketStandard = Campaign::query()->where('code', 'shopee_paket_standard')->firstOrFail();
+        $premiumPlus = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.pricing.simulate'), [
+                'hpp_idr' => 14000,
+                'offline_idr' => 20000,
+                'platform_code' => 'shopeefood',
+                'campaign_ids' => [$paketStandard->id, $premiumPlus->id],
+            ])
+            ->assertStatus(422);
     }
 }

@@ -61,9 +61,9 @@
                  demoProducts: @js($demoProducts),
                  selectedDemoId: '{{ $demoProducts[0]['id'] }}',
                  platformCode: @js($demoConfig['platform'] ?? 'shopeefood'),
-                 campaignIds: @js($campaigns->whereIn('code', ['platform_mandatory', 'voucher_standar'])->pluck('id')->values()),
-                 mandatoryIds: @js($campaigns->where('is_mandatory', true)->pluck('id')->values()),
-                 exclusiveIds: @js($campaigns->whereIn('code', ['voucher_standar', 'voucher_premium'])->pluck('id')->values()),
+                 campaignIds: @js($campaigns->where('is_active', true)->filter(fn ($c) => $c->platform?->code === ($demoConfig['platform'] ?? 'shopeefood'))->filter(fn ($c) => $c->is_mandatory || $c->code === 'voucher_premium')->pluck('id')->values()),
+                 mandatoryIds: @js($campaigns->where('is_active', true)->where('is_mandatory', true)->pluck('id')->values()),
+                 campaignMeta: @js($campaigns->where('is_active', true)->map(fn ($c) => ['id' => (int) $c->id, 'code' => $c->code, 'platform' => $c->platform?->code, 'campaign_group' => $c->campaign_group ?? 'co_funding', 'exclusive_group' => $c->exclusive_group, 'is_mandatory' => (bool) $c->is_mandatory])->values()),
              })">
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center lg:items-end">
@@ -152,23 +152,56 @@
                                     </div>
 
                                     <div>
-                                        <label class="block text-[11px] font-medium text-[#18181B] mb-1">Campaign / Voucher / Promo</label>
+                                        <div class="flex items-center justify-between gap-1 mb-1">
+                                            <label class="text-[11px] font-medium text-[#18181B]">Campaign / Voucher / Promo</label>
+                                            <span x-show="platformCode === 'shopeefood'" x-cloak class="text-[9px] text-[#C2410C] bg-[#FFF7ED] px-1.5 py-0.5 rounded-full">Eksklusif pilih 1</span>
+                                        </div>
                                         <div class="space-y-1">
-                                            @foreach ($campaigns as $camp)
-                                                <label class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border text-[11px] font-normal cursor-pointer {{ $camp->is_mandatory ? 'bg-[#F4F4F5] border-[#E4E4E7]' : 'bg-white border-[#E4E4E7] hover:border-[#FED7AA]' }} transition">
+                                            @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => $c->is_mandatory || $c->campaign_group === 'co_funding') as $camp)
+                                                @php $campPlatformCode = $camp->platform?->code ?? ''; @endphp
+                                                <label x-show="isCampaignForPlatform('{{ $campPlatformCode }}')"
+                                                       x-cloak
+                                                       class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border text-[11px] font-normal cursor-pointer {{ $camp->is_mandatory ? 'bg-[#F4F4F5] border-[#E4E4E7]' : 'bg-white border-[#E4E4E7] hover:border-[#FED7AA]' }} transition">
                                                     <span class="flex items-center gap-2 min-w-0">
                                                         @if ($camp->is_mandatory)
                                                             <input type="checkbox" value="{{ $camp->id }}" checked disabled class="rounded border-[#E4E4E7] text-[#EA580C] shrink-0">
                                                         @else
-                                                            <input type="checkbox" :checked="campaignIds.includes({{ $camp->id }})" @change="toggleDemoCampaign({{ $camp->id }}, '{{ $camp->code }}')" class="rounded border-[#E4E4E7] text-[#EA580C] shrink-0">
+                                                            <input type="checkbox" :checked="campaignIds.includes({{ $camp->id }})" @change="toggleDemoCampaign({{ $camp->id }})" class="rounded border-[#E4E4E7] text-[#EA580C] shrink-0">
                                                         @endif
                                                         <span class="truncate">{{ $camp->label }}</span>
                                                     </span>
                                                     @if ($camp->is_mandatory)
                                                         <span class="px-1.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[9px] font-medium shrink-0">Wajib</span>
+                                                    @elseif ($camp->exclusive_group)
+                                                        <span class="px-1.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] text-[9px] font-medium shrink-0">Pilih 1</span>
                                                     @endif
                                                 </label>
                                             @endforeach
+                                        </div>
+
+                                        <div x-show="hasExtendedForPlatform()" x-cloak class="mt-1.5 space-y-1">
+                                            <button type="button"
+                                                    @click="showExtendedPromos = !showExtendedPromos"
+                                                    class="w-full h-8 px-2.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] flex items-center justify-between text-[10px] font-medium text-[#52525B] cursor-pointer">
+                                                <span class="flex items-center gap-1.5 min-w-0">
+                                                    <span class="truncate">Promo Mandiri, Iklan &amp; Lainnya</span>
+                                                    <span x-show="extendedCount > 0" class="px-1.5 py-0.2 rounded-full bg-[#FFF7ED] text-[#C2410C]" x-text="extendedCount"></span>
+                                                </span>
+                                                <span x-text="showExtendedPromos ? '−' : '+'"></span>
+                                            </button>
+                                            <div x-show="showExtendedPromos" x-cloak class="space-y-1 pt-0.5">
+                                                @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => ! $c->is_mandatory && $c->campaign_group !== 'co_funding') as $camp)
+                                                    @php $campPlatformCode = $camp->platform?->code ?? ''; @endphp
+                                                    <label x-show="isCampaignForPlatform('{{ $campPlatformCode }}')"
+                                                           x-cloak
+                                                           class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border bg-white border-[#E4E4E7] hover:border-[#FED7AA] text-[11px] font-normal cursor-pointer transition">
+                                                        <span class="flex items-center gap-2 min-w-0">
+                                                            <input type="checkbox" :checked="campaignIds.includes({{ $camp->id }})" @change="toggleDemoCampaign({{ $camp->id }})" class="rounded border-[#E4E4E7] text-[#EA580C] shrink-0">
+                                                            <span class="truncate">{{ $camp->label }}</span>
+                                                        </span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
                                         </div>
                                     </div>
 
@@ -194,10 +227,10 @@
                                     <div class="relative rounded-2xl border border-[#FED7AA] bg-[#FFF7ED] p-3.5 overflow-hidden space-y-2.5">
                                         <div class="select-none blur-md opacity-75 pointer-events-none space-y-2">
                                             <div class="text-[11px] text-[#C2410C]">Harga Jual Disarankan</div>
-                                            <div class="text-2xl font-medium tabular-nums text-[#18181B]" x-text="preview?.masked_price || 'Rp 28.500'"></div>
+                                            <div class="text-2xl font-medium tabular-nums text-[#18181B]" x-text="preview?.masked_price || 'Rp 35.500'"></div>
                                             <div class="space-y-1 border-t border-[#FED7AA] pt-2 text-[11px] text-[#52525B]">
-                                                <div class="flex justify-between"><span>Masuk Kantong</span><span x-text="preview ? 'Rp ' + Number(preview.net_payout_idr || 0).toLocaleString('id-ID') : 'Rp 20.200'"></span></div>
-                                                <div class="flex justify-between"><span>Untung Bersih</span><span x-text="preview ? '+Rp ' + Number(preview.net_profit_idr || 0).toLocaleString('id-ID') : '+Rp 6.200'"></span></div>
+                                                <div class="flex justify-between"><span>Masuk Kantong</span><span x-text="preview ? 'Rp ' + Number(preview.net_payout_idr || 0).toLocaleString('id-ID') : 'Rp 20.235'"></span></div>
+                                                <div class="flex justify-between"><span>Untung Bersih</span><span x-text="preview ? '+Rp ' + Number(preview.net_profit_idr || 0).toLocaleString('id-ID') : '+Rp 6.235'"></span></div>
                                             </div>
                                         </div>
 
@@ -225,8 +258,8 @@
                             <span>Rekomendasi Harga Jual</span>
                             <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
                         </div>
-                        <div class="text-2xl font-bold tabular-nums tracking-tight">Rp 28.500</div>
-                        <div class="text-xs text-[#DCFCE7] tabular-nums">+Rp 6.200 untung bersih per porsi</div>
+                        <div class="text-2xl font-bold tabular-nums tracking-tight">Rp 35.500</div>
+                        <div class="text-xs text-[#DCFCE7] tabular-nums">+Rp 6.235 untung bersih per porsi</div>
                     </div>
 
                     <div data-fm-hero-item class="space-y-2.5 pt-1">
@@ -608,29 +641,29 @@
                             <div>
                                 <div class="text-xs text-[#71717A]">Harga Jual Aplikasi</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-[#18181B]"
-                                     x-text="compareMode === 'rinciin' ? 'Rp 28.500' : 'Rp 22.000'"></div>
+                                     x-text="compareMode === 'rinciin' ? 'Rp 35.500' : 'Rp 22.000'"></div>
                             </div>
                             <div>
                                 <div class="text-xs text-[#71717A]">Potongan Channel</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-[#EA580C]"
-                                     x-text="compareMode === 'rinciin' ? '-Rp 8.300' : '-Rp 6.800'"></div>
+                                     x-text="compareMode === 'rinciin' ? '-Rp 15.265' : '-Rp 6.800'"></div>
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <div class="text-xs text-[#71717A]">Untung Masuk Kantong</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight transition-colors duration-300"
                                      :class="compareMode === 'rinciin' ? 'text-[#15803D]' : 'text-[#DC2626]'"
-                                     x-text="compareMode === 'rinciin' ? '+Rp 6.200' : '-Rp 2.400'"></div>
+                                     x-text="compareMode === 'rinciin' ? '+Rp 6.235' : '-Rp 2.400'"></div>
                             </div>
                         </div>
 
                         <div class="space-y-2.5">
                             <div class="h-3.5 rounded-full bg-[#F4F4F5] overflow-hidden flex">
                                 <div class="h-full bg-[#18181B] transition-all duration-700"
-                                     :style="`width: ${compareMode === 'rinciin' ? 49 : 64}%`"></div>
+                                     :style="`width: ${compareMode === 'rinciin' ? 39 : 64}%`"></div>
                                 <div class="h-full bg-[#EA580C] transition-all duration-700"
-                                     :style="`width: ${compareMode === 'rinciin' ? 29 : 36}%`"></div>
+                                     :style="`width: ${compareMode === 'rinciin' ? 43 : 36}%`"></div>
                                 <div class="h-full bg-[#16A34A] transition-all duration-700"
-                                     :style="`width: ${compareMode === 'rinciin' ? 22 : 0}%`"></div>
+                                     :style="`width: ${compareMode === 'rinciin' ? 18 : 0}%`"></div>
                             </div>
                             <div class="flex flex-wrap items-center gap-5 text-[11px] text-[#52525B]">
                                 <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#18181B]"></span>Modal HPP</span>
@@ -864,11 +897,11 @@
                                     <div data-fm-phone-item class="rinciin-orange-card rounded-xl p-2.5 sm:p-3.5 text-white grid grid-cols-3 gap-1.5 sm:gap-2">
                                         <div>
                                             <div class="text-[8px] sm:text-[10px] opacity-80 truncate">SHOPEEFOOD</div>
-                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="28500" data-fm-prefix="Rp ">Rp 28.500</div>
+                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="35500" data-fm-prefix="Rp ">Rp 35.500</div>
                                         </div>
                                         <div>
                                             <div class="text-[8px] sm:text-[10px] opacity-80 truncate">UNTUNG</div>
-                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="6200" data-fm-prefix="+Rp ">+Rp 6.200</div>
+                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="6235" data-fm-prefix="+Rp ">+Rp 6.235</div>
                                         </div>
                                         <div>
                                             <div class="text-[8px] sm:text-[10px] opacity-80 truncate">SALDO KAS</div>
@@ -1138,16 +1171,46 @@
             platformCode: initial.platformCode,
             campaignIds: (initial.campaignIds || []).map(Number),
             mandatoryIds: (initial.mandatoryIds || []).map(Number),
-            exclusiveIds: (initial.exclusiveIds || []).map(Number),
+            campaignMeta: initial.campaignMeta || [],
+            showExtendedPromos: false,
             hasCalculated: false,
             loading: false,
             preview: null,
             loginUrl: '{{ route('login') }}',
             islandIdx: 0,
-            islandLabels: ['4 Channel', 'ShopeeFood Rp 28.500', 'Hitung Akurat'],
+            islandLabels: ['4 Channel', 'ShopeeFood Rp 35.500', 'Hitung Akurat'],
             get islandTicker() {
                 if (this.hasCalculated) return 'Hasil Siap';
                 return this.islandLabels[this.islandIdx] || '4 Channel';
+            },
+            isCampaignForPlatform(campPlatform) {
+                return !campPlatform || campPlatform === this.platformCode;
+            },
+            hasExtendedForPlatform() {
+                return this.campaignMeta.some(c =>
+                    !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform)
+                );
+            },
+            get extendedCount() {
+                const extIds = new Set(
+                    this.campaignMeta
+                        .filter(c => !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform))
+                        .map(c => c.id)
+                );
+                return this.campaignIds.filter(id => extIds.has(id)).length;
+            },
+            enforceExclusiveGroups() {
+                const seen = new Set();
+                const cleaned = [];
+                for (const id of this.campaignIds) {
+                    const meta = this.campaignMeta.find(c => c.id === id);
+                    if (meta && meta.exclusive_group) {
+                        if (seen.has(meta.exclusive_group)) continue;
+                        seen.add(meta.exclusive_group);
+                    }
+                    cleaned.push(id);
+                }
+                this.campaignIds = cleaned;
             },
             init() {
                 setInterval(() => {
@@ -1156,28 +1219,34 @@
                     }
                 }, 3000);
                 this.$watch('platformCode', (plat) => {
-                    if (plat === 'shopeefood') {
-                        const picked = this.campaignIds.filter(id => this.exclusiveIds.includes(id));
-                        if (picked.length > 1) {
-                            const keep = picked[0];
-                            this.campaignIds = this.campaignIds.filter(id => !this.exclusiveIds.includes(id) || id === keep);
-                        }
-                    }
+                    const allowed = new Set(
+                        this.campaignMeta
+                            .filter(c => !c.is_mandatory && (!c.platform || c.platform === plat))
+                            .map(c => c.id)
+                    );
+                    this.campaignIds = this.campaignIds.filter(id => allowed.has(id));
+                    this.enforceExclusiveGroups();
+                    this.showExtendedPromos = false;
                 });
+                this.enforceExclusiveGroups();
             },
             backToStep1() {
                 this.hasCalculated = false;
                 this.$nextTick(() => window.rinciinAnimateSwap?.(this.$refs.demoStep1, -1));
             },
-            toggleDemoCampaign(id, code) {
+            toggleDemoCampaign(id) {
                 id = Number(id);
                 if (this.campaignIds.includes(id)) {
                     this.campaignIds = this.campaignIds.filter(cid => cid !== id);
                     return;
                 }
+                const meta = this.campaignMeta.find(c => c.id === id);
                 let next = [...this.campaignIds];
-                if (this.platformCode === 'shopeefood' && (code === 'voucher_standar' || code === 'voucher_premium')) {
-                    next = next.filter(cid => !this.exclusiveIds.includes(cid));
+                if (meta && meta.exclusive_group) {
+                    const siblings = this.campaignMeta
+                        .filter(c => c.exclusive_group === meta.exclusive_group)
+                        .map(c => c.id);
+                    next = next.filter(cid => !siblings.includes(cid));
                 }
                 next.push(id);
                 this.campaignIds = next;
@@ -1193,7 +1262,13 @@
                 this.loading = true;
                 try {
                     const p = this.currentProduct;
-                    const selected = Array.from(new Set([...this.mandatoryIds, ...this.campaignIds.map(Number)]));
+                    const allowed = new Set(
+                        this.campaignMeta
+                            .filter(c => !c.platform || c.platform === this.platformCode)
+                            .map(c => c.id)
+                    );
+                    const selected = Array.from(new Set([...this.mandatoryIds, ...this.campaignIds.map(Number)]))
+                        .filter(id => allowed.has(id));
                     const res = await fetch('{{ route('landing.demo') }}', {
                         method: 'POST',
                         headers: {

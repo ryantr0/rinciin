@@ -4,9 +4,17 @@
         $initialSelectedProduct = $latestCalculation->product_id;
     }
 
-    $standarId = $campaigns->firstWhere('code', 'voucher_standar')?->id;
+    $initialPlatformCode = old('platform_code', $latestCalculation?->platform?->code ?? $platforms->first()?->code);
     $premiumId = $campaigns->firstWhere('code', 'voucher_premium')?->id;
-    $exclusiveIds = array_values(array_filter([(int) $standarId, (int) $premiumId]));
+
+    $campaignMeta = $campaigns->map(fn ($camp) => [
+        'id' => (int) $camp->id,
+        'code' => $camp->code,
+        'platform' => $camp->platform?->code,
+        'campaign_group' => $camp->campaign_group ?? 'co_funding',
+        'exclusive_group' => $camp->exclusive_group,
+        'is_mandatory' => (bool) $camp->is_mandatory,
+    ])->values()->all();
 
     if (is_array(old('campaign_ids'))) {
         $initialOptionalCampaignIds = collect(old('campaign_ids'))
@@ -21,8 +29,12 @@
             ->values()
             ->all();
     } else {
-        $initialOptionalCampaignIds = $standarId ? [(int) $standarId] : [];
+        $initialOptionalCampaignIds = ($premiumId && $initialPlatformCode === 'shopeefood') ? [(int) $premiumId] : [];
     }
+
+    $initialShowMorePromos = $campaigns
+        ->whereIn('id', $initialOptionalCampaignIds)
+        ->contains(fn ($camp) => ! $camp->is_mandatory && ! in_array($camp->campaign_group, ['mandatory', 'co_funding'], true));
 @endphp
 <x-layouts.app title="Hitung Cepat Harga Jual"
                activeMenu="calculator"
@@ -31,39 +43,86 @@
                :headerBadge="$latestCalculation ? 'Menu: '.$latestCalculation->product_name_snapshot : null">
     <div x-data="{
             selectedProduct: '{{ $initialSelectedProduct ?? '' }}',
-            selectedPlatform: '{{ old('platform_code', $latestCalculation?->platform?->code ?? $platforms->first()?->code) }}',
+            selectedPlatform: '{{ $initialPlatformCode }}',
             productPrices: @js($products->pluck('offline_price_idr', 'id')),
+            campaignMeta: @js($campaignMeta),
             selectedCampaignIds: @js($initialOptionalCampaignIds),
-            exclusiveIds: @js($exclusiveIds),
+            showMorePromos: @js($initialShowMorePromos),
             showFormOnMobile: {{ $latestCalculation ? 'false' : 'true' }},
             init() {
                 this.$watch('selectedPlatform', (plat) => {
-                    if (plat === 'shopeefood') {
-                        this.enforceSingleShopeeVoucher();
-                    }
+                    this.prunePlatformCampaigns(plat);
+                    this.enforceExclusiveGroups();
+                    this.showMorePromos = this.extendedSelectedCount > 0;
                 });
-                if (this.selectedPlatform === 'shopeefood') {
-                    this.enforceSingleShopeeVoucher();
-                }
+                this.prunePlatformCampaigns(this.selectedPlatform);
+                this.enforceExclusiveGroups();
             },
-            enforceSingleShopeeVoucher() {
-                const pickedExclusive = this.selectedCampaignIds.filter(id => this.exclusiveIds.includes(id));
-                if (pickedExclusive.length > 1) {
-                    const keep = pickedExclusive[0];
-                    this.selectedCampaignIds = this.selectedCampaignIds.filter(id => !this.exclusiveIds.includes(id) || id === keep);
+            isCampaignForPlatform(campPlatform) {
+                return !campPlatform || campPlatform === this.selectedPlatform;
+            },
+            isCampaignGroupForPlatform(campPlatform, groupName) {
+                return this.isCampaignForPlatform(campPlatform) && this.campaignMeta.some(c =>
+                    !c.is_mandatory && c.campaign_group === groupName && this.isCampaignForPlatform(c.platform)
+                );
+            },
+            hasExtendedCampaignsForPlatform() {
+                return this.campaignMeta.some(c =>
+                    !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform)
+                );
+            },
+            get extendedSelectedCount() {
+                const extIds = new Set(
+                    this.campaignMeta
+                        .filter(c => !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform))
+                        .map(c => c.id)
+                );
+                return this.selectedCampaignIds.filter(id => extIds.has(id)).length;
+            },
+            prunePlatformCampaigns(plat = this.selectedPlatform) {
+                const allowed = new Set(
+                    this.campaignMeta
+                        .filter(c => !c.is_mandatory && (!c.platform || c.platform === plat))
+                        .map(c => c.id)
+                );
+                this.selectedCampaignIds = this.selectedCampaignIds.filter(id => allowed.has(id));
+            },
+            get visibleSelectedCampaignIds() {
+                const allowed = new Set(
+                    this.campaignMeta
+                        .filter(c => !c.is_mandatory && this.isCampaignForPlatform(c.platform))
+                        .map(c => c.id)
+                );
+                return this.selectedCampaignIds.filter(id => allowed.has(id));
+            },
+            enforceExclusiveGroups() {
+                const seenGroups = new Set();
+                const cleaned = [];
+                for (const id of this.selectedCampaignIds) {
+                    const meta = this.campaignMeta.find(c => c.id === id);
+                    if (meta && meta.exclusive_group) {
+                        if (seenGroups.has(meta.exclusive_group)) continue;
+                        seenGroups.add(meta.exclusive_group);
+                    }
+                    cleaned.push(id);
                 }
+                this.selectedCampaignIds = cleaned;
             },
             isCampaignSelected(id) {
                 return this.selectedCampaignIds.includes(id);
             },
-            toggleCampaign(id, code) {
+            toggleCampaign(id) {
                 if (this.isCampaignSelected(id)) {
                     this.selectedCampaignIds = this.selectedCampaignIds.filter(cid => cid !== id);
                     return;
                 }
+                const meta = this.campaignMeta.find(c => c.id === id);
                 let next = [...this.selectedCampaignIds];
-                if (this.selectedPlatform === 'shopeefood' && (code === 'voucher_standar' || code === 'voucher_premium')) {
-                    next = next.filter(cid => !this.exclusiveIds.includes(cid));
+                if (meta && meta.exclusive_group) {
+                    const siblingIds = this.campaignMeta
+                        .filter(c => c.exclusive_group === meta.exclusive_group)
+                        .map(c => c.id);
+                    next = next.filter(cid => !siblingIds.includes(cid));
                 }
                 next.push(id);
                 this.selectedCampaignIds = next;
@@ -161,31 +220,92 @@
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-1.5">
                                 <label class="text-[13px] font-medium text-[#18181B]">Campaign / Voucher / Promo</label>
-                                <span x-show="selectedPlatform === 'shopeefood'" x-cloak class="text-[11px] text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] px-2 py-0.5 rounded-full">Voucher Eksklusif pilih 1</span>
+                                <span x-show="selectedPlatform === 'shopeefood'" x-cloak class="text-[11px] text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] px-2 py-0.5 rounded-full">Subsidi Eksklusif pilih 1</span>
                             </div>
-                            <template x-for="cid in selectedCampaignIds" :key="'camp-hidden-' + cid">
+                            <template x-for="cid in visibleSelectedCampaignIds" :key="'camp-hidden-' + cid">
                                 <input type="hidden" name="campaign_ids[]" :value="cid">
                             </template>
+
+                            {{-- Grup Utama: Potongan Wajib & Co-Funding --}}
                             <div class="space-y-1.5">
-                                @foreach ($campaigns as $camp)
-                                    <label class="flex items-center justify-between px-3 min-h-[44px] rounded-xl border cursor-pointer {{ $camp->is_mandatory ? 'bg-[#F4F4F5] border-[#E4E4E7]' : 'bg-white border-[#E4E4E7] hover:border-[#EA580C]' }}">
-                                        <span class="flex items-center gap-2.5">
+                                @foreach ($campaigns->filter(fn ($c) => $c->is_mandatory || $c->campaign_group === 'co_funding') as $camp)
+                                    @php $campPlatformCode = $camp->platform?->code ?? ''; @endphp
+                                    <label x-show="isCampaignForPlatform('{{ $campPlatformCode }}')"
+                                           x-cloak
+                                           class="flex items-center justify-between gap-2 px-3 py-2 min-h-[44px] rounded-xl border cursor-pointer {{ $camp->is_mandatory ? 'bg-[#F4F4F5] border-[#E4E4E7]' : 'bg-white border-[#E4E4E7] hover:border-[#EA580C]' }}">
+                                        <span class="flex items-start gap-2.5 min-w-0">
                                             @if ($camp->is_mandatory)
-                                                <input type="hidden" name="campaign_ids[]" value="{{ $camp->id }}">
-                                                <input type="checkbox" checked disabled class="w-4 h-4 rounded text-[#EA580C]">
+                                                <input type="hidden"
+                                                       name="campaign_ids[]"
+                                                       value="{{ $camp->id }}"
+                                                       :disabled="!isCampaignForPlatform('{{ $campPlatformCode }}')">
+                                                <input type="checkbox" checked disabled class="mt-0.5 w-4 h-4 rounded text-[#EA580C] shrink-0">
                                             @else
                                                 <input type="checkbox"
                                                        :checked="isCampaignSelected({{ $camp->id }})"
-                                                       @change="toggleCampaign({{ $camp->id }}, '{{ $camp->code }}')"
-                                                       class="w-4 h-4 rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C]">
+                                                       @change="toggleCampaign({{ $camp->id }})"
+                                                       class="mt-0.5 w-4 h-4 rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C] shrink-0">
                                             @endif
-                                            <span class="text-[13px] font-normal text-[#18181B]">{{ $camp->label }}</span>
+                                            <span class="min-w-0">
+                                                <span class="block text-[13px] font-normal text-[#18181B]">{{ $camp->label }}</span>
+                                                @if ($camp->description)
+                                                    <span class="block text-[11px] font-normal text-[#71717A] leading-snug">{{ $camp->description }}</span>
+                                                @endif
+                                            </span>
                                         </span>
                                         @if ($camp->is_mandatory)
-                                            <span class="px-2 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-medium">Wajib</span>
+                                            <span class="px-2 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-medium shrink-0">Wajib</span>
+                                        @elseif ($camp->exclusive_group)
+                                            <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] text-[10px] font-normal shrink-0">Pilih 1</span>
                                         @endif
                                     </label>
                                 @endforeach
+                            </div>
+
+                            {{-- Grup Tambahan: Promo Mandiri, Iklan & Layanan Lainnya --}}
+                            <div x-show="hasExtendedCampaignsForPlatform()" x-cloak class="mt-2.5 space-y-2">
+                                <button type="button"
+                                        @click="showMorePromos = !showMorePromos"
+                                        class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FED7AA] flex items-center justify-between text-xs font-medium text-[#18181B] cursor-pointer transition">
+                                    <span class="flex items-center gap-2 min-w-0">
+                                        <span class="truncate">Promo Mandiri, Iklan &amp; Lainnya</span>
+                                        <span x-show="extendedSelectedCount > 0"
+                                              class="px-2 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] text-[10px] font-normal shrink-0"
+                                              x-text="extendedSelectedCount + ' dipilih'"></span>
+                                    </span>
+                                    <span class="text-[#71717A] text-sm shrink-0" x-text="showMorePromos ? '−' : '+'"></span>
+                                </button>
+
+                                <div x-show="showMorePromos" x-cloak x-transition class="space-y-3 pt-1">
+                                    @foreach (['merchant_promo' => 'Promo Mandiri Toko', 'ads' => 'Iklan & Biaya Promosi', 'other' => 'Layanan Lainnya'] as $groupKey => $groupTitle)
+                                        @php $groupItems = $campaigns->filter(fn ($c) => ! $c->is_mandatory && $c->campaign_group === $groupKey); @endphp
+                                        @if ($groupItems->isNotEmpty())
+                                            <div x-show="campaignMeta.some(c => !c.is_mandatory && c.campaign_group === '{{ $groupKey }}' && isCampaignForPlatform(c.platform))"
+                                                 class="space-y-1.5">
+                                                <div class="text-[11px] font-medium text-[#71717A] px-1">{{ $groupTitle }}</div>
+                                                @foreach ($groupItems as $camp)
+                                                    @php $campPlatformCode = $camp->platform?->code ?? ''; @endphp
+                                                    <label x-show="isCampaignForPlatform('{{ $campPlatformCode }}')"
+                                                           x-cloak
+                                                           class="flex items-center justify-between gap-2 px-3 py-2 min-h-[44px] rounded-xl border bg-white border-[#E4E4E7] hover:border-[#EA580C] cursor-pointer">
+                                                        <span class="flex items-start gap-2.5 min-w-0">
+                                                            <input type="checkbox"
+                                                                   :checked="isCampaignSelected({{ $camp->id }})"
+                                                                   @change="toggleCampaign({{ $camp->id }})"
+                                                                   class="mt-0.5 w-4 h-4 rounded border-[#D4D4D8] text-[#EA580C] focus:ring-[#EA580C] shrink-0">
+                                                            <span class="min-w-0">
+                                                                <span class="block text-[13px] font-normal text-[#18181B]">{{ $camp->label }}</span>
+                                                                @if ($camp->description)
+                                                                    <span class="block text-[11px] font-normal text-[#71717A] leading-snug">{{ $camp->description }}</span>
+                                                                @endif
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    @endforeach
+                                </div>
                             </div>
                         </div>
 
@@ -264,9 +384,14 @@
                             </div>
                             @foreach ($latestCalculation->calculationCampaigns->where('deduction_idr', '>', 0) as $campRow)
                                 @if ($campRow->campaign?->is_mandatory === false)
-                                    <div class="py-2.5 flex items-center justify-between text-[#71717A]">
-                                        <span>{{ $campRow->label_snapshot }}</span>
-                                        <span class="font-normal tabular-nums text-[#52525B]">-@rupiah($campRow->deduction_idr)</span>
+                                    <div class="py-2.5 flex items-center justify-between gap-2 text-[#71717A]">
+                                        <span class="min-w-0">
+                                            <span>{{ $campRow->label_snapshot }}</span>
+                                            @if ($campRow->campaign?->is_separate_ad_fee)
+                                                <span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[10px] text-[#71717A]">Iklan Terpisah</span>
+                                            @endif
+                                        </span>
+                                        <span class="font-normal tabular-nums text-[#52525B] shrink-0">-@rupiah($campRow->deduction_idr)</span>
                                     </div>
                                 @endif
                             @endforeach

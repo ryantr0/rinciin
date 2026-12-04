@@ -291,33 +291,81 @@ Menggunakan daftar **15 Harga Offline** dari Ryan, dibandingkan dengan harga akt
 
 ### Catatan Audit Menu Yudhis & Gap Engine Rinciin
 1. **Audit Menu ShopeeFood Yudhis:** Paket `Hemat 1`, `Hemat 2`, `Hemat 3`, dan `Mie Ayam Komplit` hampir identik dengan rumus `(Offline + 1.250) / 0,57`. Menu satuan `Pangsit Chili Oil Kuah Keju` (25.500), `Mie Ayam Polos` (18.000), dan `Pangsit Chili Oil` (23.500) berisiko minus Rp 855 - Rp 1.715 vs offline jika dibeli satuan sendirian dengan promo + ongkir Rp 5.000.
-2. **Audit Engine Rinciin V1 Saat Ini:**
-   - [`database/seeders/RinciinCoreSeeder.php`](../database/seeders/RinciinCoreSeeder.php) saat ini:
-     - Semua 4 campaign masih memakai `platform_id = null` (global, memakai istilah ShopeeFood untuk semua platform) dengan subsidi nominal datar (`Rp 2.000`, `Rp 4.000`, `Rp 3.000`) dan `promo_rate = 0`.
-     - `maxim` masih diset `commission_rate = 0.1500` (seharusnya `0.0000`).
-     - `gofood` masih diset `fixed_fee_idr = 0` dan `vat_on_commission_rate = 0` (seharusnya `fixed_fee_idr = 1000`, `vat_on_commission_rate = 0.1100`, `commission_rate = 0.2000`).
-     - `shopeefood` masih diset `0.2200` (akun Yudhis terbukti `0.2500` inkl. PPN) dan `grabfood` `0.2350` (akun Yudhis terbukti `0.2000` untuk order tanpa promo).
-   - [`app/Services/Pricing/PricingEngineService.php`](../app/Services/Pricing/PricingEngineService.php) saat ini:
-     - Menghitung `platformCut` selalu dari `$recommendedPrice` kotor sebelum promo. Pada realita ShopeeFood, GrabFood, dan GoFood, **diskon menu / voucher makanan tanggungan merchant mengurangi dasar pengenaan komisi**, sedangkan **subsidi ongkir ShopeeFood tidak mengurangi dasar komisi**.
-   - [`app/Http/Controllers/App/CalculatorController.php`](../app/Http/Controllers/App/CalculatorController.php) & [`resources/views/app/calculator/index.blade.php`](../resources/views/app/calculator/index.blade.php):
-     - UI checklist `Campaign / Voucher / Promo` belum memfilter opsi campaign secara dinamis mengikuti radio button `selectedPlatform`.
+2. **Status Kalibrasi Engine Rinciin:**
+   - **ShopeeFood & GrabFood (Sudah Diterapkan per 4 Des 2026):**
+     - `RinciinCoreSeeder.php` & migrasi `deduct_before_commission`: `shopeefood` dikalibrasi ke `25%` (inklusif PPN), `grabfood` ke `20%` (inklusif PPN), dan campaign dipisahkan per `platform_id`.
+     - `PricingEngineService.php`: sudah mendukung `deduct_before_commission` (`Voucher Makanan`, `Flash Sale`, `Promo Co-Funding` dipotong sebelum komisi) serta pasangan ShopeeFood `Premium+` + `Voucher Pengiriman` (`24%` cap + komisi `25% * (P - Vm)` -> `Net = 0.57*P - 0.25*Vo`).
+     - UI Kalkulator (`app/calculator`), Demo Landing, & Admin `A03` sudah memfilter opsi campaign secara dinamis mengikuti platform yang dipilih.
+   - **GoFood & Maxim Food (Menunggu Struk Mitra Yudhis):**
+     - Nilai `gofood` (`0.2250`, fixed fee `0`) dan `maxim` (`0.1500`) di `RinciinCoreSeeder.php` sengaja dibiarkan dulu sambil menunggu verifikasi struk mitra atau keputusan penyesuaian tahap berikutnya (`GoFood 20% + Rp 1.000 + PPN 11%` & `Maxim 0%`).
 
 ---
 
 ## 7. Checklist Update Engine Rinciin & Data Tambahan yang Masih Dibutuhkan
 
-### Upgrade Teknis untuk Rinciin (Tanpa Mengubah Kesederhanaan UX Orang Tua)
-1. **Pisahkan Campaign per Platform (`platform_id`):**
-   - **ShopeeFood:** *Potongan Wajib* (25% / opsi 20%), *Subsidi Promo Standar* (`Standard+`), *Subsidi Promo Premium+* (`24%` cap / `49%` share), *Flash Sale / Diskon Menu*.
-   - **GrabFood:** *Potongan Wajib* (20% / opsi 25% / 30%), *Diskon Ongkir Min. Belanja* (mis. Rp 3.000), *Promo Co-Funding / Diskon Puas*, *Iklan GrabAds (CPO)*.
-   - **GoFood:** *Potongan Wajib* (20% + Rp 1.000 + PPN 11% = 22,2% + Rp 1.110), *Promo Maksimal / Co-Funding*, *Diskon Menu / Flash Sale*, *GoFood Ads*.
-   - **Maxim Food:** *Potongan Wajib (Rp 0 / Gratis Komisi)*, *Diskon Menu Mandiri (Opsional)*.
-2. **Dukung Mode Perhitungan Komisi setelah Promo (`deduct_before_commission` flag per campaign):**
-   - Promo makanan / harga coret (`deduct_before_commission = true`): komisi dikali $(P - V_m)$.
-   - Subsidi ongkir ShopeeFood (`deduct_before_commission = false`): dipotong dari payout tanpa mengurangi dasar komisi.
-3. **Tetap Jaga Aturan UX Rinciin:** Di sisi merchant tetap **nol simbol `%`** dan tetap memakai bahasa sehari-hari; semua persentase (`0.25`, `0.24`, `0.11`) tetap berada di belakang layar & tabel Admin `A03`.
+### Status Upgrade Teknis di Rinciin
+1. **Selesai - Pemisahan Campaign per Platform (`platform_id`):**
+   - **ShopeeFood:** *Potongan Wajib* (`25%`), *Voucher Standar* (`Rp 2.000`, pre-komisi), *Voucher Premium+* (`24%` cap, pre-komisi), *Voucher Pengiriman* (`Rp 5.000`, pasca-komisi dalam cap), plus *Flash Sale* global.
+   - **GrabFood:** *Potongan Wajib* (`20%`), *Diskon Ongkir Min. Belanja* (`Rp 3.000`, pasca-komisi), *Promo Co-Funding / Iklan Grab* (`15%`, pre-komisi), plus *Flash Sale* global.
+2. **Selesai - Mode `deduct_before_commission` & Guardrail UX Orang Tua:**
+   - Di sisi merchant tetap **nol simbol `%`** dengan bahasa sehari-hari; angka desimal hanya berada di backend & Admin `A03`.
+3. **Tahap Lanjutan (Setelah Struk GoFood/GrabFinance Masuk):**
+   - Kalibrasi **GoFood** (`20% + Rp 1.000 + PPN 11%` efektif `22,2% + Rp 1.110` + Promo Maksimal) dan **Maxim Food** (`0%` commission-free).
 
 ### Data Lapangan yang Masih Perlu Dilengkapi dari Yudhis (Jika Ada)
 1. **GrabFood:** 1 screenshot `GrabMerchant > Finance > Transactions` tanggal **22 November 2026** (`Payout 23 11 2026` Rp 47.320) untuk memastikan sumber pos `Rp 8.880` (apakah GrabAds CPO/harian atau campaign fee lain).
 2. **ShopeeFood:** 1 struk order kecil satuan (`< Rp 25.000`) dan 1 struk tanpa voucher ongkir untuk memastikan batas bawah aturan `24%` cap.
 3. **GoFood:** 1-2 struk rincian settlement GoBiz asli jika sudah aktif beroperasi di GoFood.
+
+---
+
+## 8. Sumber & Link Dokumentasi Resmi per Platform
+
+Seluruh aturan komisi, skema co-funding, PPN, dan definisi laporan finansial di atas diambil dari portal bantuan resmi dan halaman pengembang masing-masing platform (link langsung terverifikasi):
+
+### ShopeeFood (`help.shopee.co.id` & `shopeefood.co.id`)
+- **Jenis-jenis Promo Merchant ShopeeFood:** https://help.shopee.co.id/portal/4/article/206049-[Merchant-ShopeeFood]-Apa-Saja-Jenis-Promo-yang-Dapat-Diikuti-Merchant-di-ShopeeFood
+- **Promo Subsidi Eksklusif (`Standard` / `Premium+`):** https://help.shopee.co.id/portal/4/article/136300-[Merchant-ShopeeFood]-Apa-itu-Promo-Subsidi-Eksklusif
+- **Program Flash Sale ShopeeFood:** https://help.shopee.co.id/portal/1/article/163740-[Merchant-ShopeeFood]-Apa-Itu-Program-Flash-Sale-ShopeeFood
+- **Program Checkout Murah:** https://help.shopee.co.id/portal/4/article/180643-[Merchant-ShopeeFood]-Apa-Itu-Program-Checkout-Murah
+- **Cara Membuat Promo Diskon di Aplikasi Shopee Partner:** https://help.shopee.co.id/portal/4/article/72289-[Merchant-ShopeeFood]-Bagaimana-Cara-Membuat-Promo-Diskon-Melalui-Aplikasi-Shopee-Partner
+- **Program ShopeeFood Deals:** https://help.shopee.co.id/portal/4/article/175012-%5BMerchant-ShopeeFood%5D-Apa-Itu-Program-ShopeeFood-Deals
+- **Cara Mengetahui Biaya Komisi Toko:** https://help.shopee.co.id/portal/1/article/209123-%5BMerchant-ShopeeFood%5D-Bagaimana-Cara-Mengetahui-Biaya-Komisi
+- **Syarat & Ketentuan Merchant (Settlement, Penarikan, PPN):** https://www.shopeefood.co.id/merchants/terms
+- **Portal Resmi ShopeeFood Indonesia:** https://shopee.co.id/m/shopeefood
+
+### GrabFood (`help.grab.com`, `merchant.grab.com` & GitHub Resmi)
+- **Cara Menggunakan Manajemen Promosi & Iklan:** https://help.grab.com/merchant/id-id/22998510705561-Cara-menggunakan-manajemen-promosi
+- **Apa Itu Diskon Puas:** https://help.grab.com/merchant/id-id/4402687395225-Apa-itu-Diskon-Puas
+- **Rekomendasi Promosi Co-Funding (GrabAcademy):** https://merchant.grab.com/id-id/grabacademy/default/mau-omzet-naik-gabung-rekomendasi-promosi
+- **Biaya Promo, GrabAds CPO & Dine Out:** https://help.grab.com/merchant/id-id/22998666166041
+- **Cara Buat Diskon Dine Out:** https://help.grab.com/merchant/id-id/35142052348697
+- **Menu GrabFood Mandiri (Aturan Selesai Co-Funding):** https://help.grab.com/merchant/id-id/40001061-Apa-itu-Menu-GrabFood-Mandiri
+- **Perhitungan Biaya Jasa GrabFood & Komponen Pajaknya (PPN):** https://help.grab.com/merchant/id-id/11002139459737-Perhitungan-Biaya-Jasa-GrabFood%2FGrabMart-dan-Komponen-Pajaknya
+- **Skema Komisi Baru / Tiering:** https://help.grab.com/merchant/id-id/11654633490841-Skema-komisi-baru
+- **Istilah Laporan Finansial GrabMerchant:** https://help.grab.com/merchant/id-id/4406026028057
+- **PDF Resmi Definisi Laporan GrabMerchant (GMR Definition):** https://hodor-assets.grab.com/attachments/merchant/id-id/articles/28623/rc-upload-1763015397424-2-GMR%20Definition%20-%20Definisi%20Laporan%20GrabMerchant.pdf?grab_external=true
+- **Grab Adjustment Categories (`Co-Fund - Commission Adjustment`):** https://help.grab.com/merchant/en-ph/4407754505369-I-want-to-understand-Grab's-adjustment-categories
+- **Pesanan Ambil Sendiri (Self Pick-Up):** https://merchant.grab.com/id-id/guides/default/pesanan-ambil-sendiri-self-pick-up
+- **GrabUnlimited Indonesia:** https://www.grab.com/id/grabunlimited/
+- **GrabFood POS API SDK (PHP) Resmi:** https://github.com/grab/grabfood-api-sdk-php
+
+### GoFood / GoBiz (`gojek.com` & `biztips-cdn.gojek.com`)
+- **PDF Resmi Panduan Promo GoFood:** https://biztips-cdn.gojek.com/uploads/Promo_Go_Food_untuk_Dapatkan_Lebih_Banyak_Pelanggan_05575726e3.pdf
+- **PDF Resmi Layanan di Aplikasi GoBiz:** https://biztips-cdn.gojek.com/uploads/Kenali_Layanan_Layanan_Di_Gobiz_Untuk_Membantu_Usaha_Anda_5d6abd7170.pdf
+- **Promo Maksimal GoFood Diskon 50%:** https://www.gojek.com/blog/gofood/promo-maksimal-gofood-menu-diskon-50-persen
+- **GoFood Pickup (Ambil Sendiri):** https://www.gojek.com/blog/gofood/gofood-pickup
+- **GoFood Ads (PPC & Combo):** https://www.gojek.com/blog/gofood/category-ad
+- **Paket Langganan GoFood PLUS:** https://www.gojek.com/blog/gofood/paket-langganan-gojek
+- **Program Super Partner GoFood:** https://www.gojek.com/blog/gofood/super-partner-gofood
+- **Portal Resmi GoBiz Indonesia:** https://gojek.com/id-id/gobiz
+- **Katalog API Gojek (Partner Integrator):** https://apis.io/providers/gojek/
+
+### Maxim Food (`merchant-id.taximaxim.com`)
+- **Portal Resmi MaximMerchant (Commission-Free):** https://merchant-id.taximaxim.com/
+- **Panduan Menambah Produk & Pengiriman Maxim:** https://merchant-id.taximaxim.com/guides/addingproduct
+
+### Referensi Komparasi Ekosistem Delivery Indonesia
+- **ShopeeFood Commission Guide (Menuthere):** https://menuthere.com/id/delivery-app-commission/shopeefood-indonesia
+- **Komparasi Potongan Komisi Aplikasi Pesan Antar (Ideku):** https://www.ideku.io/id/resources/potongan-komisi-aplikasi-pesan-antar-makanan
+- **Panduan Markup Menu Delivery Indonesia (Tarekit):** https://tarekit.com/blog/potongan-gofood-grabfood-shopeefood-harga-menu-delivery

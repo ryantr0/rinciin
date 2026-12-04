@@ -28,7 +28,7 @@ class CalculatorController extends Controller
 
         $products = $profile->products()->active()->orderByDesc('id')->get();
         $platforms = Platform::query()->where('is_active', true)->orderBy('sort_order')->get();
-        $campaigns = Campaign::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $campaigns = Campaign::query()->with('platform')->where('is_active', true)->orderBy('sort_order')->get();
 
         $latestCalculation = null;
 
@@ -146,8 +146,17 @@ class CalculatorController extends Controller
 
         $platform = Platform::query()->where('code', $validated['platform_code'])->where('is_active', true)->firstOrFail();
 
-        if ($pricing->hasConflictingShopeeVouchers($platform, $validated['campaign_ids'] ?? [])) {
-            $msg = 'Untuk ShopeeFood, pilih salah satu antara Subsidi Voucher Eksklusif Standar atau Subsidi Voucher Eksklusif Premium+.';
+        $allowedCampaignIds = Campaign::query()
+            ->where('is_active', true)
+            ->whereIn('id', $validated['campaign_ids'] ?? [])
+            ->where(function ($query) use ($platform) {
+                $query->whereNull('platform_id')->orWhere('platform_id', $platform->id);
+            })
+            ->pluck('id')
+            ->all();
+
+        if ($pricing->hasConflictingCampaigns($platform, $allowedCampaignIds)) {
+            $msg = 'Untuk ShopeeFood, cukup pilih salah satu Paket Subsidi Eksklusif atau Checkout Murah karena promo eksklusif tidak dapat digabung bersamaan.';
             if ($request->expectsJson()) {
                 return response()->json(['message' => $msg], 422);
             }
@@ -159,7 +168,7 @@ class CalculatorController extends Controller
             $profile,
             $product,
             $platform,
-            $validated['campaign_ids'] ?? [],
+            $allowedCampaignIds,
             isDemoUnlock: false
         );
 

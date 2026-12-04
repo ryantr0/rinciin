@@ -136,7 +136,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">CONTOH HITUNGAN RUPIAH</span>
-                        <span class="text-xs sm:text-sm font-bold text-[#18181B]">Ayam Geprek Sambal Matah · ShopeeFood (Potongan Wajib + Voucher Standar)</span>
+                        <span class="text-xs sm:text-sm font-bold text-[#18181B]">Ayam Geprek Sambal Matah · ShopeeFood (Potongan Wajib + Paket Subsidi Premium+)</span>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]">Tanpa Persen</span>
                 </div>
@@ -147,18 +147,18 @@
                         <div class="text-xs text-[#52525B] mt-1">Bahan Rp 12.000 + Kemasan Rp 2.000</div>
                     </div>
                     <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7]">
-                        <div class="text-[11px] font-bold text-[#71717A]">2. TARGET MASUK KANTONG</div>
-                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 20.200</div>
-                        <div class="text-xs text-[#52525B] mt-1">Menyamai harga jual offline warung</div>
+                        <div class="text-[11px] font-bold text-[#71717A]">2. MASUK KANTONG</div>
+                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 20.235</div>
+                        <div class="text-xs text-[#52525B] mt-1">Menjaga target harga offline warung</div>
                     </div>
                     <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7]">
                         <div class="text-[11px] font-bold text-[#71717A]">3. HARGA JUAL SHOPEEFOOD</div>
-                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 28.500</div>
-                        <div class="text-xs text-[#52525B] mt-1">Potongan Rp 6.300 + Voucher Rp 2.000</div>
+                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 35.500</div>
+                        <div class="text-xs text-[#52525B] mt-1">Potongan Rp 6.745 + Voucher Rp 8.520</div>
                     </div>
                     <div class="p-4 rounded-2xl rinciin-orange-card text-white">
                         <div class="text-[11px] font-bold opacity-85">4. UNTUNG BERSIH / PORSI</div>
-                        <div class="text-xl font-extrabold tabular-nums mt-1">+Rp 6.200</div>
+                        <div class="text-xl font-extrabold tabular-nums mt-1">+Rp 6.235</div>
                         <div class="text-xs opacity-90 mt-1">Aman Untung · Tidak memicu Boncos</div>
                     </div>
                 </div>

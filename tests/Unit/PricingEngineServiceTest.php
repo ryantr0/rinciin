@@ -13,22 +13,88 @@ class PricingEngineServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_pricing_engine_matches_mockup_numbers_exactly(): void
+    public function test_pricing_engine_matches_shopeefood_premium_plus_mockup_numbers(): void
     {
         $this->seed(RinciinCoreSeeder::class);
 
         $pricing = app(PricingEngineService::class);
         $shopee = Platform::query()->where('code', 'shopeefood')->firstOrFail();
-        $campaigns = Campaign::query()->whereIn('code', ['platform_mandatory', 'voucher_standar'])->get();
+        $campaigns = Campaign::query()->whereIn('code', ['shopee_mandatory', 'voucher_premium'])->get();
 
         $result = $pricing->simulate(20000, 14000, $shopee, $campaigns);
 
-        $this->assertSame(28500, $result['recommended_price_idr']);
-        $this->assertSame(6300, $result['platform_cut_idr']);
-        $this->assertSame(2000, $result['campaign_cut_idr']);
-        $this->assertSame(20200, $result['net_payout_idr']);
-        $this->assertSame(6200, $result['net_profit_idr']);
+        $this->assertSame(35500, $result['recommended_price_idr']);
+        $this->assertSame(6745, $result['platform_cut_idr']);
+        $this->assertSame(8520, $result['campaign_cut_idr']);
+        $this->assertSame(20235, $result['net_payout_idr']);
+        $this->assertSame(6235, $result['net_profit_idr']);
         $this->assertFalse($result['is_loss_alert']);
+    }
+
+    public function test_voucher_standar_and_legacy_global_rows_are_excluded_from_active_catalog(): void
+    {
+        $this->seed(RinciinCoreSeeder::class);
+
+        $this->assertSame(0, Campaign::query()->where('is_active', true)->whereIn('code', ['voucher_standar', 'platform_mandatory', 'flash_sale'])->count());
+        $this->assertSame(0, Campaign::query()->where('is_active', true)->whereNull('platform_id')->count());
+        $this->assertSame(40, Campaign::query()->where('is_active', true)->count());
+
+        $activeCampaigns = Campaign::query()->where('is_active', true)->get();
+        foreach ($activeCampaigns as $camp) {
+            $this->assertNotNull($camp->platform_id);
+            $this->assertStringNotContainsString('%', $camp->label);
+            $this->assertStringNotContainsString('%', (string) $camp->description);
+            $this->assertStringNotContainsString('Standard+', $camp->label);
+        }
+    }
+
+    public function test_pricing_engine_matches_verified_yudhis_shopeefood_and_grabfood_receipts(): void
+    {
+        $this->seed(RinciinCoreSeeder::class);
+
+        $pricing = app(PricingEngineService::class);
+        $shopee = Platform::query()->where('code', 'shopeefood')->firstOrFail();
+        $grab = Platform::query()->where('code', 'grabfood')->firstOrFail();
+
+        $shopeePremium = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
+        $shopeeOngkir = Campaign::query()->where('code', 'shopee_ongkir')->firstOrFail();
+        $grabOngkir = Campaign::query()->where('code', 'grab_ongkir')->firstOrFail();
+        $grabCofund = Campaign::query()->where('code', 'grab_cofund_promo')->firstOrFail();
+
+        // ShopeeFood Order #3371004941339136531: Subtotal 78.000, Premium+ 24% cap (Vo 5.000 + Vm 13.720), Komisi 16.070 -> Net 43.210
+        $order3371 = $pricing->evaluatePrice(78000, 0, $shopee, collect([$shopeePremium, $shopeeOngkir]));
+        $this->assertSame(16070, $order3371['platform_cut_idr']);
+        $this->assertSame(18720, $order3371['campaign_cut_idr']);
+        $this->assertSame(43210, $order3371['net_payout_idr']);
+
+        // ShopeeFood Order #146: Subtotal 58.000, Vo 6.000, Vm 7.920, Komisi 12.520 -> Net 31.560
+        $shopeeOngkir6k = clone $shopeeOngkir;
+        $shopeeOngkir6k->subsidy_idr = 6000;
+        $order146 = $pricing->evaluatePrice(58000, 0, $shopee, collect([$shopeePremium, $shopeeOngkir6k]));
+        $this->assertSame(12520, $order146['platform_cut_idr']);
+        $this->assertSame(13920, $order146['campaign_cut_idr']);
+        $this->assertSame(31560, $order146['net_payout_idr']);
+
+        // Simulasi Hemat 1 (Offline 28.500) + Premium+ + Voucher Pengiriman 5.000 -> Harga Jual 52.500
+        $hemat1 = $pricing->simulate(28500, 17000, $shopee, collect([$shopeePremium, $shopeeOngkir]));
+        $this->assertSame(52500, $hemat1['recommended_price_idr']);
+        $this->assertGreaterThanOrEqual(28500, $hemat1['net_payout_idr']);
+
+        // GrabFood GF-780: Subtotal 28.500 tanpa promo -> Komisi 20% = 5.700, Net 22.800
+        $gf780 = $pricing->evaluatePrice(28500, 0, $grab, collect());
+        $this->assertSame(5700, $gf780['platform_cut_idr']);
+        $this->assertSame(0, $gf780['campaign_cut_idr']);
+        $this->assertSame(22800, $gf780['net_payout_idr']);
+
+        // GrabFood GF-192: Subtotal 74.000 + Diskon Ongkir 3.000 + Promo Co-Funding 15% -> Net 47.320
+        $gf192 = $pricing->evaluatePrice(74000, 0, $grab, collect([$grabOngkir, $grabCofund]));
+        $this->assertSame(12580, $gf192['platform_cut_idr']);
+        $this->assertSame(14100, $gf192['campaign_cut_idr']);
+        $this->assertSame(47320, $gf192['net_payout_idr']);
+
+        // Cross-platform guard: campaign GrabFood tidak ikut memotong simulasi ShopeeFood
+        $shopeeClean = $pricing->simulate(20000, 14000, $shopee, collect([$grabOngkir]));
+        $this->assertSame(0, $shopeeClean['campaign_cut_idr']);
     }
 
     public function test_pricing_engine_triggers_alarm_boncos_when_hpp_exceeds_payout(): void
@@ -37,12 +103,99 @@ class PricingEngineServiceTest extends TestCase
 
         $pricing = app(PricingEngineService::class);
         $shopee = Platform::query()->where('code', 'shopeefood')->firstOrFail();
-        $campaigns = Campaign::query()->whereIn('code', ['platform_mandatory', 'voucher_premium'])->get();
+        $campaigns = Campaign::query()->whereIn('code', ['shopee_mandatory', 'voucher_premium'])->get();
 
-        // Offline 12.500 vs HPP 14.000 + Voucher 4.000 -> untung bersih <= 0
+        // Offline 12.500 vs HPP 14.000 + Premium+ 24% -> untung bersih <= 0
         $result = $pricing->simulate(12500, 14000, $shopee, $campaigns);
 
         $this->assertTrue($result['is_loss_alert']);
         $this->assertLessThanOrEqual(0, $result['net_profit_idr']);
+    }
+
+    public function test_gofood_calibrated_tariff_and_maxim_commission_free_calibration(): void
+    {
+        $this->seed(RinciinCoreSeeder::class);
+
+        $pricing = app(PricingEngineService::class);
+        $gofood = Platform::query()->where('code', 'gofood')->firstOrFail();
+        $maxim = Platform::query()->where('code', 'maxim')->firstOrFail();
+
+        // GoFood 20% + Rp 1.000 + PPN 11% = 22.2% + Rp 1.110
+        $goBase = $pricing->evaluatePrice(25000, 14000, $gofood, collect());
+        $this->assertSame(6660, $goBase['platform_cut_idr']);
+        $this->assertSame(18340, $goBase['net_payout_idr']);
+
+        // GoFood Diskon Menu 10% mengurangi dasar komisi sebelum 22.2% + Rp 1.110
+        $goDiskonMenu = Campaign::query()->where('code', 'gofood_diskon_menu')->firstOrFail();
+        $goPromo = $pricing->evaluatePrice(25000, 14000, $gofood, collect([$goDiskonMenu]));
+        $this->assertSame(2500, $goPromo['campaign_cut_idr']);
+        $this->assertSame(6105, $goPromo['platform_cut_idr']);
+        $this->assertSame(16395, $goPromo['net_payout_idr']);
+
+        // GoFood simulasi target offline Rp 20.000 -> ceil(21110 / 0.778 / 500)*500 = Rp 27.500
+        $goSim = $pricing->simulate(20000, 14000, $gofood, collect());
+        $this->assertSame(27500, $goSim['recommended_price_idr']);
+        $this->assertGreaterThanOrEqual(20000, $goSim['net_payout_idr']);
+
+        // Maxim Food 0% commission-free tanpa promo -> harga sama dengan target offline
+        $maximSim = $pricing->simulate(20000, 14000, $maxim, collect());
+        $this->assertSame(20000, $maximSim['recommended_price_idr']);
+        $this->assertSame(0, $maximSim['platform_cut_idr']);
+        $this->assertSame(20000, $maximSim['net_payout_idr']);
+
+        // Maxim Food dengan Harga Coret Mandiri Rp 2.000 -> jual Rp 22.000, potongan platform tetap Rp 0
+        $maximDiskon = Campaign::query()->where('code', 'maxim_diskon_mandiri')->firstOrFail();
+        $maximDiskonSim = $pricing->simulate(20000, 14000, $maxim, collect([$maximDiskon]));
+        $this->assertSame(22000, $maximDiskonSim['recommended_price_idr']);
+        $this->assertSame(0, $maximDiskonSim['platform_cut_idr']);
+        $this->assertSame(2000, $maximDiskonSim['campaign_cut_idr']);
+        $this->assertSame(20000, $maximDiskonSim['net_payout_idr']);
+    }
+
+    public function test_grabfood_diskon_puas_extra_commission_and_grabads_separate_vat_cut(): void
+    {
+        $this->seed(RinciinCoreSeeder::class);
+
+        $pricing = app(PricingEngineService::class);
+        $grab = Platform::query()->where('code', 'grabfood')->firstOrFail();
+
+        $diskonPuas = Campaign::query()->where('code', 'grab_diskon_puas')->firstOrFail();
+        $puasEval = $pricing->evaluatePrice(30000, 15000, $grab, collect([$diskonPuas]));
+        $this->assertSame(6000, $puasEval['platform_cut_idr']);
+        $this->assertSame(1500, $puasEval['campaign_cut_idr']);
+        $this->assertSame(22500, $puasEval['net_payout_idr']);
+
+        // Pola GF-192: Subtotal 74.000 - Komisi 20% (14.800) - Ongkir (3.000) - GrabAds 8.000+PPN 11% (8.880) = 47.320
+        $grabOngkir = Campaign::query()->where('code', 'grab_ongkir')->firstOrFail();
+        $grabAds = Campaign::query()->where('code', 'grab_ads_cpo')->firstOrFail();
+        $gf192Ads = $pricing->evaluatePrice(74000, 30000, $grab, collect([$grabOngkir, $grabAds]));
+        $this->assertSame(14800, $gf192Ads['platform_cut_idr']);
+        $this->assertSame(11880, $gf192Ads['campaign_cut_idr']);
+        $this->assertSame(8880, $gf192Ads['separate_ad_cut_idr']);
+        $this->assertSame(47320, $gf192Ads['net_payout_idr']);
+    }
+
+    public function test_deduct_before_commission_distinction_and_exclusive_group_conflict_guard(): void
+    {
+        $this->seed(RinciinCoreSeeder::class);
+
+        $pricing = app(PricingEngineService::class);
+        $shopee = Platform::query()->where('code', 'shopeefood')->firstOrFail();
+
+        $paketPremium = Campaign::query()->where('code', 'shopee_paket_premium')->firstOrFail(); // 3500 pre-komisi
+        $ongkir = Campaign::query()->where('code', 'shopee_ongkir')->firstOrFail(); // 5000 post-komisi
+        $paketStandard = Campaign::query()->where('code', 'shopee_paket_standard')->firstOrFail();
+        $premiumPlus = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
+        $checkoutMurah = Campaign::query()->where('code', 'shopee_checkout_murah')->firstOrFail();
+
+        $pre = $pricing->evaluatePrice(40000, 0, $shopee, collect([$paketPremium]));
+        $post = $pricing->evaluatePrice(40000, 0, $shopee, collect([$ongkir]));
+
+        $this->assertSame(9125, $pre['platform_cut_idr']);
+        $this->assertSame(10000, $post['platform_cut_idr']);
+
+        $this->assertTrue($pricing->hasConflictingCampaigns($shopee, [$paketStandard->id, $premiumPlus->id]));
+        $this->assertTrue($pricing->hasConflictingCampaigns($shopee, [$checkoutMurah->id, $premiumPlus->id]));
+        $this->assertFalse($pricing->hasConflictingCampaigns($shopee, [$premiumPlus->id, $ongkir->id]));
     }
 }

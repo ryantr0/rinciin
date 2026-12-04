@@ -27,10 +27,12 @@ class LandingController extends Controller
         ]);
 
         $platforms = Platform::query()->where('is_active', true)->orderBy('sort_order')->get();
-        $campaigns = Campaign::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $campaigns = Campaign::query()->with('platform')->where('is_active', true)->orderBy('sort_order')->get();
 
         $defaultPlatform = $platforms->firstWhere('code', $demoConfig['platform'] ?? 'shopeefood') ?? $platforms->first();
-        $defaultSelected = $campaigns->whereIn('code', ['platform_mandatory', 'voucher_standar']);
+        $defaultSelected = $campaigns
+            ->filter(fn (Campaign $c) => $defaultPlatform && (int) $c->platform_id === (int) $defaultPlatform->id)
+            ->filter(fn (Campaign $c) => $c->is_mandatory || $c->code === 'voucher_premium');
 
         $initialDemo = $defaultPlatform
             ? $pricing->simulate((int) ($demoConfig['offline_idr'] ?? 20000), (int) ($demoConfig['hpp_idr'] ?? 14000), $defaultPlatform, $defaultSelected)
@@ -85,16 +87,25 @@ class LandingController extends Controller
 
         $platform = Platform::query()->where('code', $validated['platform_code'])->firstOrFail();
 
-        if ($pricing->hasConflictingShopeeVouchers($platform, $validated['campaign_ids'] ?? [])) {
+        $allowedCampaignIds = Campaign::query()
+            ->where('is_active', true)
+            ->whereIn('id', $validated['campaign_ids'] ?? [])
+            ->where(function ($query) use ($platform) {
+                $query->whereNull('platform_id')->orWhere('platform_id', $platform->id);
+            })
+            ->pluck('id')
+            ->all();
+
+        if ($pricing->hasConflictingCampaigns($platform, $allowedCampaignIds)) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Untuk ShopeeFood, pilih salah satu antara Subsidi Voucher Eksklusif Standar atau Subsidi Voucher Eksklusif Premium+.',
+                'message' => 'Untuk ShopeeFood, cukup pilih salah satu Paket Subsidi Eksklusif atau Checkout Murah karena tidak dapat digabung bersamaan.',
             ], 422);
         }
 
         $selectedCampaigns = Campaign::query()
             ->where('is_active', true)
-            ->whereIn('id', $validated['campaign_ids'] ?? [])
+            ->whereIn('id', $allowedCampaignIds)
             ->get();
 
         $sim = $pricing->simulate(
