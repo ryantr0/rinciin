@@ -12,6 +12,7 @@ use App\Services\Ledger\DailyLedgerService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SalesController extends Controller
@@ -88,53 +89,101 @@ class SalesController extends Controller
 
         $validated = $request->validate([
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
-            'product_id' => ['required', 'integer'],
             'order_number' => ['nullable', 'string', 'max:60'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
-            'qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'items' => ['required_without:product_id', 'array', 'min:1', 'max:100'],
+            'items.*.product_id' => ['required_with:items', 'integer'],
+            'items.*.qty' => ['required_with:items', 'integer', 'min:1', 'max:100000'],
+            'product_id' => ['required_without:items', 'nullable', 'integer'],
+            'qty' => ['required_without:items', 'nullable', 'integer', 'min:1', 'max:100000'],
         ], [
-            'product_id.required' => 'Pilih menu yang terjual.',
+            'items.required_without' => 'Pilih minimal 1 menu yang terjual.',
+            'product_id.required_without' => 'Pilih menu yang terjual.',
+            'qty.required_without' => 'Jumlah porsi wajib diisi.',
             'qty.min' => 'Jumlah porsi minimal 1.',
+            'items.*.qty.min' => 'Jumlah porsi minimal 1.',
         ]);
 
-        /** @var Product|null $product */
-        $product = Product::query()
+        $requestedItems = [];
+        if (! empty($validated['items']) && is_array($validated['items'])) {
+            foreach ($validated['items'] as $row) {
+                $pid = (int) ($row['product_id'] ?? 0);
+                $rowQty = (int) ($row['qty'] ?? 0);
+                if ($pid > 0 && $rowQty > 0) {
+                    $requestedItems[$pid] = ($requestedItems[$pid] ?? 0) + $rowQty;
+                }
+            }
+        } elseif (! empty($validated['product_id']) && ! empty($validated['qty'])) {
+            $pid = (int) $validated['product_id'];
+            $requestedItems[$pid] = (int) $validated['qty'];
+        }
+
+        if ($requestedItems === []) {
+            return back()->with('error', 'Pilih minimal 1 menu yang terjual.')->withInput();
+        }
+
+        $ownedProducts = Product::query()
             ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
-            ->find($validated['product_id']);
+            ->whereIn('id', array_keys($requestedItems))
+            ->get()
+            ->keyBy('id');
 
-        if (! $product) {
-            return back()->with('error', 'Menu tidak ditemukan di akun Anda.');
+        if ($ownedProducts->count() !== count($requestedItems)) {
+            return back()->with('error', 'Menu tidak ditemukan di akun Anda.')->withInput();
         }
 
-        if (! $product->is_active) {
-            return back()->with('error', 'Menu sedang nonaktif. Aktifkan lagi di Tambah Menu jika ingin mencatat penjualan.');
+        foreach ($ownedProducts as $ownedProduct) {
+            if (! $ownedProduct->is_active) {
+                return back()->with('error', 'Menu sedang nonaktif. Aktifkan lagi di Tambah Menu jika ingin mencatat penjualan.')->withInput();
+            }
         }
 
-        $qty = (int) $validated['qty'];
-        $unitPrice = (int) $product->offline_price_idr;
-        $unitHpp = (int) $product->cached_hpp_idr;
-        $totalOmzet = $qty * $unitPrice;
-        $totalProfit = $totalOmzet - ($qty * $unitHpp);
+        $orderNumber = filled($validated['order_number'] ?? null)
+            ? trim((string) $validated['order_number'])
+            : null;
+        $platformCode = $validated['platform_code'] ?? 'offline';
+        $totalQty = 0;
 
-        DailySale::query()->create([
-            'business_profile_id' => $product->business_profile_id,
-            'product_id' => $product->id,
-            'product_name_snapshot' => $product->name,
-            'order_number' => filled($validated['order_number'] ?? null) ? trim((string) $validated['order_number']) : null,
-            'platform_code' => $validated['platform_code'] ?? 'offline',
-            'sale_date' => $validated['sale_date'],
-            'qty' => $qty,
-            'unit_offline_price_idr' => $unitPrice,
-            'unit_hpp_idr' => $unitHpp,
-            'total_omzet_idr' => $totalOmzet,
-            'total_profit_idr' => $totalProfit,
-        ]);
+        DB::transaction(function () use ($requestedItems, $ownedProducts, $validated, $orderNumber, $platformCode, $user, $entitlement, &$totalQty): void {
+            foreach ($requestedItems as $pid => $qty) {
+                /** @var Product $product */
+                $product = $ownedProducts->get($pid);
+                $unitPrice = (int) $product->offline_price_idr;
+                $unitHpp = (int) $product->cached_hpp_idr;
+                $totalOmzet = $qty * $unitPrice;
+                $totalProfit = $totalOmzet - ($qty * $unitHpp);
+                $totalQty += $qty;
 
-        $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+                DailySale::query()->create([
+                    'business_profile_id' => $product->business_profile_id,
+                    'product_id' => $product->id,
+                    'product_name_snapshot' => $product->name,
+                    'order_number' => $orderNumber,
+                    'platform_code' => $platformCode,
+                    'sale_date' => $validated['sale_date'],
+                    'qty' => $qty,
+                    'unit_offline_price_idr' => $unitPrice,
+                    'unit_hpp_idr' => $unitHpp,
+                    'total_omzet_idr' => $totalOmzet,
+                    'total_profit_idr' => $totalProfit,
+                ]);
+            }
+
+            $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+        });
+
+        $menuCount = count($requestedItems);
+        if ($menuCount === 1) {
+            $firstProduct = $ownedProducts->first();
+            $successMessage = "Berhasil catat {$totalQty} porsi {$firstProduct->name}.";
+        } else {
+            $orderSuffix = $orderNumber ? " ({$orderNumber})" : '';
+            $successMessage = "Berhasil catat {$menuCount} menu ({$totalQty} porsi){$orderSuffix}.";
+        }
 
         return redirect()
             ->route('app.sales.index', ['date' => $validated['sale_date']])
-            ->with('success', "Berhasil catat {$qty} porsi {$product->name}.");
+            ->with('success', $successMessage);
     }
 
     public function editSale(Request $request, DailySale $sale): View

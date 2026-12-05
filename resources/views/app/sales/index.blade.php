@@ -171,39 +171,97 @@
                     <x-empty-state title="Belum ada transaksi di tanggal ini" description="Pilih tanggal lain di kalender atau catat porsi terjual dari tombol di atas." />
                 @else
                     @if ($summary['sales']->isNotEmpty())
+                        @php
+                            $saleGroups = $summary['sales']
+                                ->groupBy(function ($saleItem) {
+                                    $order = trim((string) ($saleItem->order_number ?? ''));
+                                    if ($order === '') {
+                                        return 'single-'.$saleItem->id;
+                                    }
+
+                                    return 'order-'.($saleItem->business_profile_id ?? 0).'-'.($saleItem->platform_code ?? 'offline').'-'.mb_strtolower($order);
+                                })
+                                ->values();
+                        @endphp
                         <div class="space-y-2">
-                            @foreach ($summary['sales'] as $sale)
-                                <a href="{{ route('app.sales.edit', $sale) }}"
-                                   class="block w-full px-3 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#FFF7ED]/70 border border-[#E4E4E7] hover:border-[#FED7AA] transition overflow-hidden space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                            @if ($sale->order_number)
-                                                <span class="font-normal text-[17px] text-[#18181B] tracking-tight tabular-nums leading-none">{{ $sale->order_number }}</span>
-                                            @endif
-                                            @include('app.sales.partials.origin-badges', ['entry' => $sale, 'tone' => 'sale', 'compact' => true])
+                            @foreach ($saleGroups as $group)
+                                @if ($group->count() === 1)
+                                    @php $sale = $group->first(); @endphp
+                                    <a href="{{ route('app.sales.edit', $sale) }}"
+                                       class="block w-full px-3 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#FED7AA] transition overflow-hidden space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                @if ($sale->order_number)
+                                                    <span class="font-normal text-[17px] text-[#18181B] tracking-tight tabular-nums leading-none">{{ $sale->order_number }}</span>
+                                                @endif
+                                                @include('app.sales.partials.origin-badges', ['entry' => $sale, 'tone' => 'sale', 'compact' => true])
+                                            </div>
+                                            <span class="text-[11px] text-[#EA580C] shrink-0 leading-none">Detail ›</span>
                                         </div>
-                                        <span class="text-[11px] text-[#EA580C] shrink-0 leading-none">Detail ›</span>
-                                    </div>
-                                    <div class="flex items-center justify-between gap-2.5">
-                                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                                            @if ($sale->product?->photoUrl())
-                                                <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-8 h-8 rounded-lg object-cover border border-[#E4E4E7] shrink-0">
-                                            @endif
-                                            <div class="min-w-0 flex-1">
-                                                <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $sale->product_name_snapshot }}</div>
-                                                <div class="text-[11px] text-[#71717A] truncate leading-tight mt-0.5">
-                                                    {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
+                                        <div class="flex items-center justify-between gap-2.5">
+                                            <div class="flex items-center gap-2 min-w-0 flex-1">
+                                                @if ($sale->product?->photoUrl())
+                                                    <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-8 h-8 rounded-lg object-cover border border-[#E4E4E7] shrink-0">
+                                                @endif
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $sale->product_name_snapshot }}</div>
+                                                    <div class="text-[11px] text-[#71717A] truncate leading-tight mt-0.5">
+                                                        {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <div class="font-normal text-[13px] tabular-nums text-[#18181B] leading-tight whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</div>
+                                                <div class="text-[11px] font-normal text-[#C2410C] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                                                    Laba {{ $sale->total_profit_idr >= 0 ? '+Rp '.number_format($sale->total_profit_idr, 0, ',', '.') : '-Rp '.number_format(abs($sale->total_profit_idr), 0, ',', '.') }}
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="text-right shrink-0">
-                                            <div class="font-normal text-[13px] tabular-nums text-[#18181B] leading-tight whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</div>
-                                            <div class="text-[11px] font-normal text-[#C2410C] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
-                                                Laba {{ $sale->total_profit_idr >= 0 ? '+Rp '.number_format($sale->total_profit_idr, 0, ',', '.') : '-Rp '.number_format(abs($sale->total_profit_idr), 0, ',', '.') }}
+                                    </a>
+                                @else
+                                    @php
+                                        $first = $group->first();
+                                        $groupOmzet = (int) $group->sum('total_omzet_idr');
+                                        $groupProfit = (int) $group->sum('total_profit_idr');
+                                    @endphp
+                                    <div class="block w-full px-3 py-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] overflow-hidden space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#E4E4E7]">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                <span class="font-normal text-[17px] text-[#18181B] tracking-tight tabular-nums leading-none">{{ $first->order_number }}</span>
+                                                @include('app.sales.partials.origin-badges', ['entry' => $first, 'tone' => 'sale', 'compact' => true])
+                                                <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] font-normal text-[#52525B] leading-none shrink-0">{{ $group->count() }} menu · {{ $group->sum('qty') }} porsi</span>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <div class="font-normal text-[13px] tabular-nums text-[#18181B] leading-tight whitespace-nowrap">+@rupiah($groupOmzet)</div>
+                                                <div class="text-[11px] font-normal text-[#C2410C] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                                                    Laba {{ $groupProfit >= 0 ? '+Rp '.number_format($groupProfit, 0, ',', '.') : '-Rp '.number_format(abs($groupProfit), 0, ',', '.') }}
+                                                </div>
                                             </div>
                                         </div>
+                                        <div class="space-y-1">
+                                            @foreach ($group as $sale)
+                                                <a href="{{ route('app.sales.edit', $sale) }}"
+                                                   class="flex items-center justify-between gap-2.5 px-2 py-1.5 -mx-1 rounded-lg hover:bg-[#FFF7ED] transition">
+                                                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                                                        @if ($sale->product?->photoUrl())
+                                                            <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-7 h-7 rounded-md object-cover border border-[#E4E4E7] shrink-0">
+                                                        @endif
+                                                        <div class="min-w-0 flex-1">
+                                                            <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $sale->product_name_snapshot }}</div>
+                                                            <div class="text-[11px] text-[#71717A] truncate leading-tight mt-0.5">
+                                                                {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="text-right shrink-0 flex items-center gap-2">
+                                                        <span class="font-normal text-xs tabular-nums text-[#18181B] whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</span>
+                                                        <span class="text-[11px] text-[#EA580C] leading-none">Detail ›</span>
+                                                    </div>
+                                                </a>
+                                            @endforeach
+                                        </div>
                                     </div>
-                                </a>
+                                @endif
                             @endforeach
                         </div>
                     @endif

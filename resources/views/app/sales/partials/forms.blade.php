@@ -4,8 +4,29 @@
     $platformOptions = $platformOptions ?? \App\Models\DailySale::salesPlatformOptions();
     $oldProductId = old('product_id');
     $inferredStoreId = '';
+    $initialSaleQtys = [];
+    if (old('form_scope') === 'sale') {
+        $oldItems = old('items');
+        if (is_array($oldItems)) {
+            foreach ($oldItems as $oldItem) {
+                $pid = (int) ($oldItem['product_id'] ?? 0);
+                $pQty = max(0, (int) ($oldItem['qty'] ?? 0));
+                if ($pid > 0 && $pQty > 0) {
+                    $initialSaleQtys[(string) $pid] = ($initialSaleQtys[(string) $pid] ?? 0) + $pQty;
+                }
+            }
+        } elseif ($oldProductId) {
+            $initialSaleQtys[(string) ((int) $oldProductId)] = max(1, (int) old('qty', 1));
+        }
+    }
     if ($oldProductId) {
         $matchedOldProduct = $products->firstWhere('id', (int) $oldProductId);
+        if ($matchedOldProduct) {
+            $inferredStoreId = (string) $matchedOldProduct->business_profile_id;
+        }
+    } elseif ($initialSaleQtys !== []) {
+        $firstOldPid = (int) array_key_first($initialSaleQtys);
+        $matchedOldProduct = $products->firstWhere('id', $firstOldPid);
         if ($matchedOldProduct) {
             $inferredStoreId = (string) $matchedOldProduct->business_profile_id;
         }
@@ -24,7 +45,6 @@
         ],
     ]);
 
-    $initialSaleProductId = (string) old('product_id', '');
     $initialRefundProductId = (string) old('product_id', '');
     $initialRefundQty = max(1, (int) old('qty', 1));
     $initialRefundDefault = old('manual_refund_idr');
@@ -40,8 +60,7 @@
          refundStoreTab: @js($initialStoreTab),
          salePlatformCode: @js(old('form_scope') === 'sale' ? old('platform_code', 'offline') : 'offline'),
          refundPlatformCode: @js(old('form_scope') === 'refund' ? old('platform_code', 'offline') : 'offline'),
-         saleProductId: @js($initialSaleProductId),
-         saleQty: {{ (int) old('qty', 1) }},
+         saleQtys: @js((object) $initialSaleQtys),
          saleError: '',
          refundProductId: @js($initialRefundProductId),
          refundQty: {{ $initialRefundQty }},
@@ -49,14 +68,27 @@
          selectSaleStore(val) {
              this.saleStoreTab = String(val);
              this.saleError = '';
-             const visible = this.saleProducts;
-             if (!visible.some(p => String(p.id) === String(this.saleProductId))) {
-                 this.saleProductId = '';
-             }
          },
-         selectSaleProduct(id) {
-             this.saleProductId = String(id);
+         saleQtyFor(id) {
+             return Math.max(0, parseInt(this.saleQtys[String(id)] ?? 0, 10) || 0);
+         },
+         toggleSaleProduct(id) {
+             const key = String(id);
+             const nextQty = this.saleQtyFor(key) > 0 ? 0 : 1;
+             this.saleQtys = { ...this.saleQtys, [key]: nextQty };
              this.saleError = '';
+         },
+         setSaleProductQty(id, nextVal) {
+             const key = String(id);
+             const safeQty = Math.max(0, Math.min(100000, parseInt(nextVal || 0, 10) || 0));
+             this.saleQtys = { ...this.saleQtys, [key]: safeQty };
+             this.saleError = '';
+         },
+         incrementSaleProduct(id) {
+             this.setSaleProductQty(id, this.saleQtyFor(id) + 1);
+         },
+         decrementSaleProduct(id) {
+             this.setSaleProductQty(id, Math.max(0, this.saleQtyFor(id) - 1));
          },
          selectRefundStore(val) {
              this.refundStoreTab = String(val);
@@ -74,6 +106,17 @@
              if (!this.saleStoreTab) return [];
              const tid = Number(this.saleStoreTab);
              return this.productsList.filter(p => Number(p.store_id) === tid);
+         },
+         get selectedSaleItems() {
+             return this.saleProducts
+                 .map(p => ({ id: p.id, name: p.name, price: p.price, qty: this.saleQtyFor(p.id) }))
+                 .filter(item => item.qty > 0);
+         },
+         get totalSaleQty() {
+             return this.selectedSaleItems.reduce((sum, item) => sum + item.qty, 0);
+         },
+         get estimasiOmzet() {
+             return this.selectedSaleItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
          },
          get refundProducts() {
              if (!this.refundStoreTab) return [];
@@ -93,14 +136,6 @@
              this.$watch('refundProductId', syncRefundNominal);
              this.$watch('refundQty', syncRefundNominal);
          },
-         get estimasiOmzet() {
-             const p = this.products[this.saleProductId];
-             return p ? (p.price * Math.max(1, parseInt(this.saleQty || 1, 10))) : 0;
-         },
-         get selectedUnitPrice() {
-             const p = this.products[this.saleProductId];
-             return p ? p.price : 0;
-         },
          get selectedRefundUnitPrice() {
              const p = this.products[this.refundProductId];
              return p ? p.price : 0;
@@ -110,14 +145,14 @@
          }
      }">
 
-    {{-- 1. Tambah Menu Terjual --}}
+    {{-- 1. Tambah Menu Terjual (Bisa Pilih Banyak Menu + Porsi di Samping Tiap Menu) --}}
     <div class="bg-white rounded-2xl border border-[#FED7AA] p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <span class="w-6 h-6 rounded-full bg-[#EA580C] text-white text-xs font-normal flex items-center justify-center shrink-0">1</span>
                 <h3 class="font-normal text-[15px] text-[#18181B]">Tambah Menu Terjual</h3>
             </div>
-            <span class="text-xs text-[#71717A] shrink-0" x-show="selectedUnitPrice > 0">Rp <span x-text="fmt(selectedUnitPrice)"></span>/porsi</span>
+            <span class="text-xs text-[#C2410C] shrink-0" x-show="selectedSaleItems.length > 0" x-cloak x-text="selectedSaleItems.length + ' menu · ' + totalSaleQty + ' porsi'"></span>
         </div>
 
         @if ($products->isEmpty())
@@ -125,14 +160,19 @@
         @else
             <form method="POST"
                   action="{{ route('app.sales.store') }}"
-                  @submit="if (!saleProductId) { $event.preventDefault(); saleError = saleStoreTab ? 'Pilih menu yang terjual terlebih dahulu.' : 'Pilih toko dulu untuk memunculkan menu.'; }"
+                  @submit="if (selectedSaleItems.length === 0) { $event.preventDefault(); saleError = saleStoreTab ? 'Pilih minimal 1 menu yang terjual dan atur porsinya.' : 'Pilih toko dulu untuk memunculkan menu.'; }"
                   class="space-y-4">
                 @csrf
                 <input type="hidden" name="form_scope" value="sale">
                 <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
                 <input type="hidden" name="business_profile_id" :value="saleStoreTab">
-                <input type="hidden" name="product_id" :value="saleProductId">
                 <input type="hidden" name="platform_code" :value="salePlatformCode">
+                <template x-for="(item, idx) in selectedSaleItems" :key="'sale-item-' + item.id">
+                    <div>
+                        <input type="hidden" :name="'items[' + idx + '][product_id]'" :value="item.id">
+                        <input type="hidden" :name="'items[' + idx + '][qty]'" :value="item.qty">
+                    </div>
+                </template>
 
                 <div>
                     <label for="sale-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Order ID (Opsional)</label>
@@ -170,8 +210,8 @@
 
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <label class="block text-[13px] font-normal text-[#18181B]">2. Pilih Menu</label>
-                        <span x-show="saleStoreTab !== ''" class="text-[11px] text-[#71717A]" x-text="saleProducts.length + ' menu'"></span>
+                        <label class="block text-[13px] font-normal text-[#18181B]">2. Pilih Menu <span class="text-[#71717A]">(Bisa lebih dari 1)</span></label>
+                        <span x-show="saleStoreTab !== ''" class="text-[11px] text-[#71717A]" x-text="selectedSaleItems.length > 0 ? (selectedSaleItems.length + ' dipilih · ' + totalSaleQty + ' porsi') : (saleProducts.length + ' menu')"></span>
                     </div>
 
                     <div x-show="saleStoreTab === ''" x-cloak class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] px-3.5 py-3 text-xs text-[#71717A]">
@@ -184,21 +224,47 @@
                     </div>
 
                     <div x-show="saleStoreTab !== '' && saleProducts.length > 0"
-                         class="grid grid-cols-1 sm:grid-cols-2 gap-2"
-                         role="radiogroup"
+                         class="space-y-2"
+                         role="group"
                          aria-label="Pilih Menu Terjual">
                         <template x-for="prodItem in saleProducts" :key="'sale-tab-' + prodItem.id">
-                            <button type="button"
-                                    role="radio"
-                                    :aria-checked="(String(saleProductId) === String(prodItem.id)).toString()"
-                                    @click="selectSaleProduct(prodItem.id)"
-                                    :class="String(saleProductId) === String(prodItem.id)
-                                        ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
-                                        : 'border border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:border-[#FED7AA]'"
-                                    class="px-3.5 py-2.5 rounded-xl text-left transition cursor-pointer flex items-center justify-between gap-2">
-                                <span class="text-xs sm:text-sm font-normal truncate" x-text="prodItem.name"></span>
-                                <span class="text-[11px] font-normal tabular-nums shrink-0 opacity-85" x-text="'Rp ' + fmt(prodItem.price)"></span>
-                            </button>
+                            <div @click="toggleSaleProduct(prodItem.id)"
+                                 :class="saleQtyFor(prodItem.id) > 0
+                                     ? 'border-2 border-[#EA580C] bg-[#FFF7ED]'
+                                     : 'border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FED7AA]'"
+                                 class="px-3 py-2.5 rounded-xl transition cursor-pointer flex items-center justify-between gap-2.5">
+                                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition"
+                                          :class="saleQtyFor(prodItem.id) > 0 ? 'bg-[#EA580C] border-[#EA580C] text-white' : 'bg-white border-[#D4D4D8] text-transparent'">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs sm:text-sm font-normal text-[#18181B] truncate" x-text="prodItem.name"></div>
+                                        <div class="text-[11px] font-normal tabular-nums text-[#71717A]" x-text="'Rp ' + fmt(prodItem.price) + ' / porsi'"></div>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-1 shrink-0" @click.stop>
+                                    <button type="button"
+                                            @click="decrementSaleProduct(prodItem.id)"
+                                            aria-label="Kurangi porsi"
+                                            class="w-7 h-7 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#EA580C] font-normal text-sm text-[#18181B] flex items-center justify-center cursor-pointer transition">-</button>
+                                    <input type="number"
+                                           min="0"
+                                           max="100000"
+                                           aria-label="Jumlah porsi menu"
+                                           :value="saleQtyFor(prodItem.id)"
+                                           @input="setSaleProductQty(prodItem.id, $event.target.value)"
+                                           :class="saleQtyFor(prodItem.id) > 0 ? 'text-[#C2410C]' : 'text-[#71717A]'"
+                                           class="w-10 h-7 text-center font-normal text-xs sm:text-sm tabular-nums bg-white border border-[#E4E4E7] rounded-lg outline-none focus:border-[#EA580C]">
+                                    <button type="button"
+                                            @click="incrementSaleProduct(prodItem.id)"
+                                            aria-label="Tambah porsi"
+                                            class="w-7 h-7 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] hover:bg-[#FFEDD5] font-normal text-sm text-[#C2410C] flex items-center justify-center cursor-pointer transition">+</button>
+                                </div>
+                            </div>
                         </template>
                     </div>
 
@@ -222,25 +288,13 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Jumlah Porsi</label>
-                        <div class="rinciin-input-group flex items-center justify-between h-11 rounded-xl border border-[#E4E4E7] bg-white px-2">
-                            <button type="button" @click="saleQty = Math.max(1, saleQty - 1)" class="w-8 h-8 rounded-lg bg-[#F4F4F5] font-normal text-base text-[#18181B] cursor-pointer">-</button>
-                            <div class="flex items-center gap-1">
-                                <input type="number" name="qty" x-model.number="saleQty" min="1" class="w-14 text-center font-normal text-sm tabular-nums outline-none">
-                                <span class="text-xs text-[#71717A]">porsi</span>
-                            </div>
-                            <button type="button" @click="saleQty = saleQty + 1" class="w-8 h-8 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] font-normal text-base text-[#C2410C] cursor-pointer">+</button>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Estimasi Omzet</label>
-                        <div class="h-11 px-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center font-normal text-sm sm:text-[15px] text-[#C2410C] tabular-nums">
-                            Rp <span x-text="fmt(estimasiOmzet)"></span>
-                        </div>
-                    </div>
+                <div class="h-11 px-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-[13px] font-normal text-[#18181B]">
+                        Estimasi Omzet <span class="text-[11px] text-[#71717A]" x-show="totalSaleQty > 0" x-cloak x-text="'(' + selectedSaleItems.length + ' menu · ' + totalSaleQty + ' porsi)'"></span>
+                    </span>
+                    <span class="font-normal text-sm sm:text-[15px] text-[#C2410C] tabular-nums">
+                        Rp <span x-text="fmt(estimasiOmzet)"></span>
+                    </span>
                 </div>
 
                 <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">

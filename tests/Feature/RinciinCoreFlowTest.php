@@ -1370,7 +1370,10 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('Unduh Rekap Harian (PDF)')
             ->assertDontSee('Unduh Tabel (CSV)')
             ->assertDontSee('Info Modal HPP Terpakai')
-            ->assertDontSee('Saldo Kas Akhir')
+            ->assertSee('Saldo Kas Akhir')
+            ->assertSee('Masuk:')
+            ->assertSee('Keluar:')
+            ->assertDontSee('Bersih:')
             ->assertDontSee('Total Pemasukan')
             ->assertDontSee('Total Pengeluaran')
             ->assertSee('Setoran Modal Tambahan')
@@ -2536,21 +2539,45 @@ class RinciinCoreFlowTest extends TestCase
 
         // Bila toko cabang punya logo foto, toko cabang tampil sebagai logo (sedangkan Toko Pusat tanpa foto tetap nama toko)
         $cabang->update(['photo_path' => 'store-photos/toko-cabang.webp']);
+        $menuCabang2 = Product::query()->create([
+            'business_profile_id' => $cabang->id,
+            'name' => 'Pisang Goreng Cabang',
+            'category' => 'Camilan',
+            'offline_price_idr' => 12000,
+            'cached_hpp_idr' => 5000,
+        ]);
+
+        // Input >1 menu sekaligus dalam 1 Order ID (#154) dengan porsi per menu di samping masing-masing menu
         $this->actingAs($user)->post(route('app.sales.store'), [
             'sale_date' => $backdate,
-            'product_id' => $menuCabang->id,
-            'order_number' => '#153',
-            'platform_code' => 'gofood',
-            'qty' => 1,
+            'order_number' => '#154',
+            'platform_code' => 'shopeefood',
+            'items' => [
+                ['product_id' => $menuCabang->id, 'qty' => 2],
+                ['product_id' => $menuCabang2->id, 'qty' => 1],
+            ],
         ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $multiOrderRows = \App\Models\DailySale::query()->where('order_number', '#154')->orderBy('id')->get();
+        $this->assertCount(2, $multiOrderRows);
+        $this->assertSame(2, $multiOrderRows[0]->qty);
+        $this->assertSame(1, $multiOrderRows[1]->qty);
+        $this->assertSame('shopeefood', $multiOrderRows[0]->platform_code);
+        $this->assertSame('shopeefood', $multiOrderRows[1]->platform_code);
 
         $this->actingAs($user)->get(route('app.sales.index', ['date' => $backdate]))
             ->assertOk()
             ->assertSee('/storage/store-photos/toko-cabang.webp', false)
-            ->assertSee('/images/platforms/gofood_icon.svg', false)
+            ->assertSee('/images/platforms/shopeefood_icon.svg', false)
+            ->assertSee('#154')
+            ->assertSee('2 menu · 3 porsi')
+            ->assertSee('Pisang Goreng Cabang')
+            ->assertSee('incrementSaleProduct')
+            ->assertSee('decrementSaleProduct')
+            ->assertSee('Bisa lebih dari 1')
             ->assertSee('Toko Pusat');
 
-        // 3. Arus Kas: input bisa pilih tanggal bebas (backdate 2 hari lalu), & tidak ada HPP/pendapatan Menu 3/total
+        // 3. Arus Kas: input bisa pilih tanggal bebas, card Saldo Kas Akhir tampil lengkap TANPA Bersih, & tanpa list HPP/pendapatan/total
         $this->actingAs($user)->post(route('app.cashflow.store'), [
             'business_profile_id' => $cabang->id,
             'cash_date' => $backdate,
@@ -2568,10 +2595,13 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('type="date"', false)
             ->assertSee('name="cash_date"', false)
             ->assertSee('Beli Es Kristal Backdate')
+            ->assertSee('Saldo Kas Akhir')
+            ->assertSee('Masuk:')
+            ->assertSee('Keluar:')
+            ->assertDontSee('Bersih:')
             ->assertDontSee('Ayam Bakar Pusat (2 Porsi)')
             ->assertDontSee('Estimasi Pendapatan')
             ->assertDontSee('Info Modal HPP Terpakai')
-            ->assertDontSee('Saldo Kas Akhir')
             ->assertDontSee('Total Pemasukan')
             ->assertDontSee('Total Pengeluaran');
     }

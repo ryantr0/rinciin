@@ -120,8 +120,35 @@
         </form>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {{-- Left Column: Pure Pemasukan & Pengeluaran Kas List --}}
+            {{-- Left Column: Hero Saldo Kas Akhir (tanpa Bersih) + Pure Pemasukan & Pengeluaran Kas List --}}
             <div class="lg:col-span-6 bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4">
+                <div class="rinciin-orange-card rounded-2xl p-4 sm:p-5 text-white space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-[11px] uppercase opacity-80">
+                                {{ $summary['is_single_day'] ? 'Saldo Kas Akhir Hari Ini' : 'Saldo Kas Akhir Periode' }}
+                            </div>
+                            <div class="text-xl sm:text-2xl font-normal tabular-nums mt-0.5">@rupiah($summary['saldo_kas_akhir'])</div>
+                            @if (! $summary['is_single_day'])
+                                <div class="text-[11px] opacity-85 mt-0.5">{{ $rangeBadge }} ({{ $summary['days_count'] }} hari)</div>
+                            @endif
+                        </div>
+                        {{-- Clickable Opening Balance Chip (anchors on startDate) --}}
+                        <a href="{{ route('app.cashflow.opening.edit', array_merge(['date' => $startDate->toDateString()], $tokoQuery)) }}"
+                           class="inline-flex items-center px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-normal backdrop-blur transition shrink-0">
+                            Saldo Awal: @rupiah($summary['opening_balance_idr']) ✎
+                        </a>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-3 border-t border-white/25 text-xs font-normal tabular-nums">
+                        <div class="px-2.5 py-2 rounded-xl bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+                            Masuk: +@rupiah($summary['total_kas_masuk'])
+                        </div>
+                        <div class="px-2.5 py-2 rounded-xl bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">
+                            Keluar: -@rupiah($summary['total_kas_keluar_riil'])
+                        </div>
+                    </div>
+                </div>
+
                 <a href="{{ route('app.cashflow.create', array_merge(['date' => $endDate->toDateString()], $tokoQuery)) }}" class="lg:hidden w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm flex items-center justify-center">
                     + Input Arus Kas
                 </a>
