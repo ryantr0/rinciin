@@ -7,11 +7,13 @@ use App\Models\BusinessProfile;
 use App\Models\DailyRefund;
 use App\Models\DailySale;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\Billing\EntitlementService;
 use App\Services\Ledger\DailyLedgerService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -104,30 +106,12 @@ class SalesController extends Controller
             'items.*.qty.min' => 'Jumlah porsi minimal 1.',
         ]);
 
-        $requestedItems = [];
-        if (! empty($validated['items']) && is_array($validated['items'])) {
-            foreach ($validated['items'] as $row) {
-                $pid = (int) ($row['product_id'] ?? 0);
-                $rowQty = (int) ($row['qty'] ?? 0);
-                if ($pid > 0 && $rowQty > 0) {
-                    $requestedItems[$pid] = ($requestedItems[$pid] ?? 0) + $rowQty;
-                }
-            }
-        } elseif (! empty($validated['product_id']) && ! empty($validated['qty'])) {
-            $pid = (int) $validated['product_id'];
-            $requestedItems[$pid] = (int) $validated['qty'];
-        }
-
+        $requestedItems = $this->normalizeRequestedMenuItems($validated);
         if ($requestedItems === []) {
             return back()->with('error', 'Pilih minimal 1 menu yang terjual.')->withInput();
         }
 
-        $ownedProducts = Product::query()
-            ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
-            ->whereIn('id', array_keys($requestedItems))
-            ->get()
-            ->keyBy('id');
-
+        $ownedProducts = $this->findOwnedProducts($user, array_keys($requestedItems));
         if ($ownedProducts->count() !== count($requestedItems)) {
             return back()->with('error', 'Menu tidak ditemukan di akun Anda.')->withInput();
         }
@@ -270,56 +254,134 @@ class SalesController extends Controller
         $validated = $request->validate([
             'business_profile_id' => ['nullable', 'integer'],
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
-            'product_id' => ['required_without:item_note', 'nullable', 'integer'],
-            'item_note' => ['required_without:product_id', 'nullable', 'string', 'max:150'],
+            'items' => ['nullable', 'array', 'max:100'],
+            'items.*.product_id' => ['required_with:items', 'integer'],
+            'items.*.qty' => ['required_with:items', 'integer', 'min:1', 'max:1000'],
+            'product_id' => ['required_without_all:items,item_note', 'nullable', 'integer'],
+            'item_note' => ['required_without_all:items,product_id', 'nullable', 'string', 'max:150'],
             'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'customer_name' => ['required', 'string', 'max:100'],
             'order_number' => ['required', 'string', 'max:60'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
             'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
         ], [
-            'product_id.required_without' => 'Pilih menu yang direfund.',
-            'item_note.required_without' => 'Nama produk yang direfund wajib diisi.',
+            'product_id.required_without_all' => 'Pilih menu yang direfund.',
+            'item_note.required_without_all' => 'Nama produk yang direfund wajib diisi.',
             'customer_name.required' => 'Nama customer wajib diisi.',
             'order_number.required' => 'Nomor order wajib diisi.',
             'manual_refund_idr.required' => 'Nominal refund wajib diisi.',
         ]);
 
-        $qty = max(1, (int) ($validated['qty'] ?? 1));
-        $productId = null;
-        $itemNote = trim((string) ($validated['item_note'] ?? ''));
+        $requestedItems = $this->normalizeRequestedMenuItems($validated, 1);
         $targetProfile = $user->resolveOwnedBusinessProfile(
             isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
             $activeProfile
         );
 
-        if (! empty($validated['product_id'])) {
-            $owned = Product::query()
-                ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
-                ->find($validated['product_id']);
-            if (! $owned) {
-                return back()->with('error', 'Menu tidak ditemukan di akun Anda.');
+        $customerName = trim($validated['customer_name']);
+        $orderNumber = trim($validated['order_number']);
+        $platformCode = $validated['platform_code'] ?? 'offline';
+        $totalRefundIdr = (int) $validated['manual_refund_idr'];
+
+        if ($requestedItems !== []) {
+            $ownedProducts = $this->findOwnedProducts($user, array_keys($requestedItems));
+            if ($ownedProducts->count() !== count($requestedItems)) {
+                return back()->with('error', 'Menu tidak ditemukan di akun Anda.')->withInput();
             }
-            $productId = $owned->id;
-            $itemNote = "{$owned->name} ({$qty} porsi)";
-            $targetStoreId = $owned->business_profile_id;
-        } else {
-            $targetStoreId = $targetProfile->id;
+
+            $weights = [];
+            foreach ($requestedItems as $pid => $itemQty) {
+                $prod = $ownedProducts->get($pid);
+                $weights[$pid] = max(1, (int) $prod->offline_price_idr) * $itemQty;
+            }
+            $weightSum = max(1, array_sum($weights));
+            $allocatedTotal = 0;
+            $itemKeys = array_keys($requestedItems);
+            $lastIndex = count($itemKeys) - 1;
+            $totalQty = array_sum($requestedItems);
+
+            DB::transaction(function () use (
+                $itemKeys,
+                $lastIndex,
+                $requestedItems,
+                $ownedProducts,
+                $weights,
+                $weightSum,
+                $totalRefundIdr,
+                &$allocatedTotal,
+                $validated,
+                $customerName,
+                $orderNumber,
+                $platformCode,
+                $user,
+                $entitlement
+            ): void {
+                foreach ($itemKeys as $idx => $pid) {
+                    /** @var Product $owned */
+                    $owned = $ownedProducts->get($pid);
+                    $qty = $requestedItems[$pid];
+                    if ($idx === $lastIndex) {
+                        $lineRefundIdr = max(0, $totalRefundIdr - $allocatedTotal);
+                    } else {
+                        $lineRefundIdr = (int) round(($totalRefundIdr * $weights[$pid]) / $weightSum);
+                        $allocatedTotal += $lineRefundIdr;
+                    }
+
+                    DailyRefund::query()->create([
+                        'business_profile_id' => $owned->business_profile_id,
+                        'product_id' => $owned->id,
+                        'sale_date' => $validated['sale_date'],
+                        'item_note' => "{$owned->name} ({$qty} porsi)",
+                        'qty' => $qty,
+                        'customer_name' => $customerName,
+                        'order_number' => $orderNumber,
+                        'platform_code' => $platformCode,
+                        'manual_refund_idr' => $lineRefundIdr,
+                    ]);
+                }
+
+                $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+            });
+
+            $menuCount = count($requestedItems);
+            $message = $menuCount === 1
+                ? 'Catatan produk direfund berhasil disimpan.'
+                : "Berhasil catat {$menuCount} menu direfund ({$totalQty} porsi).";
+
+            return redirect()
+                ->route('app.sales.index', ['date' => $validated['sale_date']])
+                ->with('success', $message);
         }
 
-        DailyRefund::query()->create([
-            'business_profile_id' => $targetStoreId,
-            'product_id' => $productId,
-            'sale_date' => $validated['sale_date'],
-            'item_note' => $itemNote,
-            'qty' => $qty,
-            'customer_name' => trim($validated['customer_name']),
-            'order_number' => trim($validated['order_number']),
-            'platform_code' => $validated['platform_code'] ?? 'offline',
-            'manual_refund_idr' => (int) $validated['manual_refund_idr'],
-        ]);
+        $qty = max(1, (int) ($validated['qty'] ?? 1));
+        $itemNote = trim((string) ($validated['item_note'] ?? ''));
 
-        $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+        DB::transaction(function () use (
+            $targetProfile,
+            $validated,
+            $itemNote,
+            $qty,
+            $customerName,
+            $orderNumber,
+            $platformCode,
+            $totalRefundIdr,
+            $user,
+            $entitlement
+        ): void {
+            DailyRefund::query()->create([
+                'business_profile_id' => $targetProfile->id,
+                'product_id' => null,
+                'sale_date' => $validated['sale_date'],
+                'item_note' => $itemNote,
+                'qty' => $qty,
+                'customer_name' => $customerName,
+                'order_number' => $orderNumber,
+                'platform_code' => $platformCode,
+                'manual_refund_idr' => $totalRefundIdr,
+            ]);
+
+            $entitlement->consumeFeature($user, EntitlementService::FEATURE_SALES);
+        });
 
         return redirect()
             ->route('app.sales.index', ['date' => $validated['sale_date']])
@@ -408,6 +470,49 @@ class SalesController extends Controller
         return redirect()
             ->route('app.sales.index', ['date' => $refundDate])
             ->with('success', 'Catatan refund dihapus.');
+    }
+
+    /**
+     * Normalizes either multi-menu `items` or single-menu `product_id` + `qty` into [product_id => qty].
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<int, int>
+     */
+    private function normalizeRequestedMenuItems(array $validated, ?int $defaultSingleQty = null): array
+    {
+        $items = [];
+        if (! empty($validated['items']) && is_array($validated['items'])) {
+            foreach ($validated['items'] as $row) {
+                $pid = (int) ($row['product_id'] ?? 0);
+                $rowQty = (int) ($row['qty'] ?? 0);
+                if ($pid > 0 && $rowQty > 0) {
+                    $items[$pid] = ($items[$pid] ?? 0) + $rowQty;
+                }
+            }
+        } elseif (! empty($validated['product_id'])) {
+            $pid = (int) $validated['product_id'];
+            $singleQty = (int) ($validated['qty'] ?? ($defaultSingleQty ?? 0));
+            if ($pid > 0 && $singleQty > 0) {
+                $items[$pid] = $singleQty;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Resolves owned products for the given IDs, keyed by product id.
+     *
+     * @param  array<int, int>  $productIds
+     * @return Collection<int, Product>
+     */
+    private function findOwnedProducts(User $user, array $productIds): Collection
+    {
+        return Product::query()
+            ->whereIn('business_profile_id', $user->businessProfiles()->pluck('id'))
+            ->whereIn('id', $productIds)
+            ->get()
+            ->keyBy('id');
     }
 
     private function parseDate(?string $raw): Carbon

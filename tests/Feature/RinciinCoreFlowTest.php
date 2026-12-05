@@ -1283,7 +1283,8 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($freeUser)->get('/app/penjualan/catat')
             ->assertOk()
             ->assertSee('Otomatis dari Menu')
-            ->assertSee('name="product_id"', false);
+            ->assertSee('[product_id]', false)
+            ->assertSee('incrementRefundProduct');
     }
 
     public function test_clean_titles_no_placeholders_cashflow_range_monochrome_rekap_and_swal_hooks(): void
@@ -2565,15 +2566,39 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertSame('shopeefood', $multiOrderRows[0]->platform_code);
         $this->assertSame('shopeefood', $multiOrderRows[1]->platform_code);
 
+        // Input >1 menu direfund sekaligus dalam 1 Nomor Order (#RF-154) + cek total refund terdistribusi tepat ke tiap menu
+        $this->actingAs($user)->post(route('app.refunds.store'), [
+            'sale_date' => $backdate,
+            'platform_code' => 'grabfood',
+            'customer_name' => 'Sinta',
+            'order_number' => '#RF-154',
+            'manual_refund_idr' => 28000,
+            'items' => [
+                ['product_id' => $menuCabang->id, 'qty' => 2],
+                ['product_id' => $menuCabang2->id, 'qty' => 1],
+            ],
+        ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $multiRefundRows = \App\Models\DailyRefund::query()->where('order_number', '#RF-154')->orderBy('id')->get();
+        $this->assertCount(2, $multiRefundRows);
+        $this->assertSame(2, $multiRefundRows[0]->qty);
+        $this->assertSame(1, $multiRefundRows[1]->qty);
+        $this->assertSame('grabfood', $multiRefundRows[0]->platform_code);
+        $this->assertSame(28000, (int) $multiRefundRows->sum('manual_refund_idr'));
+
         $this->actingAs($user)->get(route('app.sales.index', ['date' => $backdate]))
             ->assertOk()
             ->assertSee('/storage/store-photos/toko-cabang.webp', false)
             ->assertSee('/images/platforms/shopeefood_icon.svg', false)
+            ->assertSee('/images/platforms/grabfood_green.png', false)
             ->assertSee('#154')
+            ->assertSee('#RF-154')
             ->assertSee('2 menu · 3 porsi')
             ->assertSee('Pisang Goreng Cabang')
             ->assertSee('incrementSaleProduct')
             ->assertSee('decrementSaleProduct')
+            ->assertSee('incrementRefundProduct')
+            ->assertSee('decrementRefundProduct')
             ->assertSee('Bisa lebih dari 1')
             ->assertSee('Toko Pusat');
 

@@ -170,19 +170,22 @@
                 @if ($summary['sales']->isEmpty() && $summary['refunds']->isEmpty())
                     <x-empty-state title="Belum ada transaksi di tanggal ini" description="Pilih tanggal lain di kalender atau catat porsi terjual dari tombol di atas." />
                 @else
-                    @if ($summary['sales']->isNotEmpty())
-                        @php
-                            $saleGroups = $summary['sales']
-                                ->groupBy(function ($saleItem) {
-                                    $order = trim((string) ($saleItem->order_number ?? ''));
+                    @php
+                        $groupByOrder = function ($collection) {
+                            return $collection
+                                ->groupBy(function ($item) {
+                                    $order = trim((string) ($item->order_number ?? ''));
                                     if ($order === '') {
-                                        return 'single-'.$saleItem->id;
+                                        return 'single-'.$item->id;
                                     }
 
-                                    return 'order-'.($saleItem->business_profile_id ?? 0).'-'.($saleItem->platform_code ?? 'offline').'-'.mb_strtolower($order);
+                                    return 'order-'.($item->business_profile_id ?? 0).'-'.($item->platform_code ?? 'offline').'-'.mb_strtolower($order);
                                 })
                                 ->values();
-                        @endphp
+                        };
+                    @endphp
+                    @if ($summary['sales']->isNotEmpty())
+                        @php $saleGroups = $groupByOrder($summary['sales']); @endphp
                         <div class="space-y-2">
                             @foreach ($saleGroups as $group)
                                 @if ($group->count() === 1)
@@ -267,31 +270,68 @@
                     @endif
 
                     @if ($summary['refunds']->isNotEmpty())
+                        @php $refundGroups = $groupByOrder($summary['refunds']); @endphp
                         <div class="space-y-2 {{ $summary['sales']->isNotEmpty() ? 'pt-2.5 border-t border-[#E4E4E7]' : '' }}">
                             <div class="text-xs text-[#DC2626] px-0.5">Menu Direfund ({{ $summary['refunds']->count() }})</div>
-                            @foreach ($summary['refunds'] as $refund)
-                                <a href="{{ route('app.refunds.edit', $refund) }}"
-                                   class="block w-full px-3 py-2.5 rounded-xl bg-[#FEF2F2]/75 hover:bg-[#FEE2E2]/60 border border-[#FECACA] transition overflow-hidden space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                            @if ($refund->order_number)
-                                                <span class="font-normal text-[17px] text-[#991B1B] tracking-tight tabular-nums leading-none">{{ $refund->order_number }}</span>
-                                            @endif
-                                            @include('app.sales.partials.origin-badges', ['entry' => $refund, 'tone' => 'refund', 'compact' => true])
+                            @foreach ($refundGroups as $group)
+                                @if ($group->count() === 1)
+                                    @php $refund = $group->first(); @endphp
+                                    <a href="{{ route('app.refunds.edit', $refund) }}"
+                                       class="block w-full px-3 py-2.5 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] transition overflow-hidden space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                @if ($refund->order_number)
+                                                    <span class="font-normal text-[17px] text-[#991B1B] tracking-tight tabular-nums leading-none">{{ $refund->order_number }}</span>
+                                                @endif
+                                                @include('app.sales.partials.origin-badges', ['entry' => $refund, 'tone' => 'refund', 'compact' => true])
+                                            </div>
+                                            <span class="text-[11px] text-[#DC2626] shrink-0 leading-none">Detail ›</span>
                                         </div>
-                                        <span class="text-[11px] text-[#DC2626] shrink-0 leading-none">Detail ›</span>
+                                        <div class="flex items-center justify-between gap-2.5">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $refund->item_note }}</div>
+                                                <div class="text-[11px] text-[#991B1B] truncate leading-tight mt-0.5">{{ $refund->customer_name }}</div>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <div class="font-normal text-[13px] tabular-nums text-[#DC2626] leading-tight whitespace-nowrap">-@rupiah($refund->manual_refund_idr)</div>
+                                                <div class="text-[10px] text-[#DC2626] leading-tight mt-0.5 whitespace-nowrap">Refund</div>
+                                            </div>
+                                        </div>
+                                    </a>
+                                @else
+                                    @php
+                                        $firstRefund = $group->first();
+                                        $groupRefundTotal = (int) $group->sum('manual_refund_idr');
+                                        $groupRefundQty = (int) $group->sum('qty');
+                                    @endphp
+                                    <div class="block w-full px-3 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] overflow-hidden space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#FECACA]">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                <span class="font-normal text-[17px] text-[#991B1B] tracking-tight tabular-nums leading-none">{{ $firstRefund->order_number }}</span>
+                                                @include('app.sales.partials.origin-badges', ['entry' => $firstRefund, 'tone' => 'refund', 'compact' => true])
+                                                <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#991B1B] leading-none shrink-0">{{ $group->count() }} menu · {{ $groupRefundQty }} porsi</span>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <div class="font-normal text-[13px] tabular-nums text-[#DC2626] leading-tight whitespace-nowrap">-@rupiah($groupRefundTotal)</div>
+                                                <div class="text-[11px] font-normal text-[#991B1B] leading-tight mt-0.5 truncate max-w-[120px]">{{ $firstRefund->customer_name }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-1">
+                                            @foreach ($group as $refund)
+                                                <a href="{{ route('app.refunds.edit', $refund) }}"
+                                                   class="flex items-center justify-between gap-2.5 px-2 py-1.5 -mx-1 rounded-lg hover:bg-[#FEE2E2] transition">
+                                                    <div class="min-w-0 flex-1">
+                                                        <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $refund->item_note }}</div>
+                                                    </div>
+                                                    <div class="text-right shrink-0 flex items-center gap-2">
+                                                        <span class="font-normal text-xs tabular-nums text-[#DC2626] whitespace-nowrap">-@rupiah($refund->manual_refund_idr)</span>
+                                                        <span class="text-[11px] text-[#DC2626] leading-none">Detail ›</span>
+                                                    </div>
+                                                </a>
+                                            @endforeach
+                                        </div>
                                     </div>
-                                    <div class="flex items-center justify-between gap-2.5">
-                                        <div class="min-w-0 flex-1">
-                                            <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $refund->item_note }}</div>
-                                            <div class="text-[11px] text-[#991B1B] truncate leading-tight mt-0.5">{{ $refund->customer_name }}</div>
-                                        </div>
-                                        <div class="text-right shrink-0">
-                                            <div class="font-normal text-[13px] tabular-nums text-[#DC2626] leading-tight whitespace-nowrap">-@rupiah($refund->manual_refund_idr)</div>
-                                            <div class="text-[10px] text-[#DC2626]/80 leading-tight mt-0.5 whitespace-nowrap">Refund</div>
-                                        </div>
-                                    </div>
-                                </a>
+                                @endif
                             @endforeach
                         </div>
                     @endif
