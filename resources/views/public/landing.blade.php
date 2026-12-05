@@ -69,12 +69,12 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center lg:items-end">
                 {{-- Left Editorial Headline + Clean Platform Badges --}}
                 <div class="lg:col-span-3 text-white space-y-5 lg:pb-24">
-                    <h1 data-fm-hero-item class="text-3xl sm:text-4xl xl:text-[46px] font-bold leading-[1.04] tracking-[-0.03em]">
-                        Hitung harga jual tanpa nombok
+                    <h1 data-fm-hero-item class="text-3xl sm:text-4xl xl:text-[42px] font-bold leading-[1.06] tracking-[-0.03em]">
+                        Jangan sampai orderanmu boncos, daftar sekarang!
                     </h1>
 
                     <p data-fm-hero-item class="text-sm text-white/90 leading-relaxed">
-                        Cek ShopeeFood, GrabFood, GoFood, dan Maxim dengan hitungan bersih masuk kantong serta buku kas warung.
+                        Hitung harga jual ShopeeFood, GrabFood, GoFood, dan Maxim dengan hitungan bersih masuk kantong serta buku kas warung.
                     </p>
 
                     <div data-fm-hero-item class="flex items-center gap-2.5 pt-1">
@@ -90,6 +90,18 @@
                         <span class="w-9 h-9 rounded-full bg-white flex items-center justify-center p-1.5 shadow-sm" title="Maxim Food">
                             <img src="/images/platforms/maxim_badge.png" alt="Maxim Food" class="w-full h-full object-contain">
                         </span>
+                    </div>
+
+                    {{-- Supported by Pradipa Group (logo PNG transparan) --}}
+                    <div data-fm-hero-item class="pt-1">
+                        <div class="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-white/92 backdrop-blur-md border border-white/50 shadow-sm text-[#18181B]">
+                            <div class="text-[11px] leading-tight">
+                                <div class="text-[#52525B]">Supported by</div>
+                                <div class="font-bold text-[#0B2249]">Pradipa Group</div>
+                            </div>
+                            <span class="h-6 w-px bg-[#E4E4E7]"></span>
+                            <img src="/images/rinciin/pradipa-group.png" alt="Supported by Pradipa Group" class="h-7 w-auto object-contain shrink-0">
+                        </div>
                     </div>
                 </div>
 
@@ -250,10 +262,16 @@
                     </div>
                 </div>
 
-                {{-- Right Focused Preview Toast + Calm CTA (Zero Visual Clutter) --}}
-                <div class="hidden lg:block lg:col-span-3 text-white space-y-5 lg:pb-24">
+                {{-- Right Focused Preview Toast + Calm CTA + Join Komunitas (WhatsApp, Facebook, Threads) --}}
+                @php
+                    $communityWaUrl = \App\Support\RinciinContact::communityWhatsappUrl();
+                    $communityWaDisplay = \App\Support\RinciinContact::supportWhatsappDisplay();
+                    $communityFbUrl = \App\Support\RinciinContact::communityFacebookUrl();
+                    $communityThreadsUrl = \App\Support\RinciinContact::communityThreadsUrl();
+                @endphp
+                <div class="lg:col-span-3 text-white space-y-4 pb-10 lg:pb-20">
                     <div data-fm-popout="right"
-                         class="rounded-2xl bg-white/14 backdrop-blur-md border border-white/25 p-4 shadow-[0_20px_44px_-16px_rgba(124,45,18,0.45)] space-y-1.5">
+                         class="hidden lg:block rounded-2xl bg-white/14 backdrop-blur-md border border-white/25 p-4 shadow-[0_20px_44px_-16px_rgba(124,45,18,0.45)] space-y-1.5">
                         <div class="flex items-center justify-between text-[11px] text-white/85">
                             <span>Estimasi Harga Jual</span>
                             <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
@@ -263,12 +281,82 @@
                     </div>
 
                     <div data-fm-hero-item class="space-y-2.5 pt-1">
-                        <a href="{{ auth()->check() ? route('app.calculator.index') : route('login') }}"
-                           data-fm-magnetic
-                           class="inline-flex items-center justify-center px-7 h-11 rounded-full bg-white text-[#C2410C] font-medium text-sm shadow-md hover:bg-[#FFF7ED] transition">
-                            {{ auth()->check() ? 'Buka Aplikasi' : 'Login' }}
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ auth()->check() ? route('app.calculator.index') : route('login') }}"
+                               data-fm-magnetic
+                               class="inline-flex items-center justify-center px-6 h-11 rounded-full bg-white text-[#C2410C] font-medium text-sm shadow-md hover:bg-[#FFF7ED] transition">
+                                {{ auth()->check() ? 'Buka Aplikasi' : 'Daftar Sekarang' }}
+                            </a>
+                            <button type="button"
+                                    @click="$dispatch('rinciin-open-community', { channel: '' })"
+                                    class="inline-flex items-center justify-center px-4 h-11 rounded-full bg-white/15 hover:bg-white/25 border border-white/35 text-white font-medium text-xs backdrop-blur-xs transition cursor-pointer">
+                                Join Komunitas
+                            </button>
+                        </div>
                         <div class="text-xs text-white/85">Masuk cepat dengan nomor WhatsApp tanpa OTP</div>
+                    </div>
+
+                    {{-- Box Join Komunitas langsung di Hero Section --}}
+                    <div data-fm-hero-item class="rounded-2xl bg-white/14 backdrop-blur-md border border-white/25 p-3.5 space-y-2.5 shadow-[0_18px_36px_-18px_rgba(124,45,18,0.45)]">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-white">Join Komunitas Rinciin</span>
+                            <button type="button"
+                                    @click="$dispatch('rinciin-open-community', { channel: '' })"
+                                    class="text-[11px] text-[#FFEDD5] hover:text-white underline cursor-pointer">
+                                Pop-up
+                            </button>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <a href="{{ $communityWaUrl }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs transition shadow-xs">
+                                <span class="flex items-center gap-2 min-w-0">
+                                    <svg class="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.26-1.38c1.45.79 3.08 1.21 4.78 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2m5.79 14.07c-.24.68-1.42 1.3-1.97 1.38-.52.08-1.18.11-1.9-.12-.44-.14-1-.33-1.72-.64-3.02-1.3-4.99-4.35-5.14-4.55-.15-.2-1.23-1.64-1.23-3.12 0-1.48.78-2.21 1.05-2.51.28-.3.6-.38.8-.38h.58c.19 0 .44-.07.69.52.24.59.84 2.04.91 2.19.08.15.13.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.63.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.13.65-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.28.1 1.74.82 2.04.97.3.15.5.23.57.35.08.13.08.73-.17 1.41"/></svg>
+                                    <span class="truncate">WhatsApp ({{ $communityWaDisplay }})</span>
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] shrink-0">Gabung</span>
+                            </a>
+
+                            <div class="grid grid-cols-2 gap-1.5">
+                                @if ($communityFbUrl)
+                                    <a href="{{ $communityFbUrl }}" target="_blank" rel="noopener noreferrer"
+                                       class="flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] text-white transition">
+                                        <svg class="w-3.5 h-3.5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4z"/></svg>
+                                        <span>Facebook</span>
+                                    </a>
+                                @else
+                                    <button type="button"
+                                            @click="$dispatch('rinciin-open-community', { channel: 'facebook' })"
+                                            class="flex items-center justify-between gap-1 h-8 px-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-[11px] text-white/95 transition cursor-pointer">
+                                        <span class="flex items-center gap-1.5 truncate">
+                                            <svg class="w-3.5 h-3.5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4z"/></svg>
+                                            <span>Facebook</span>
+                                        </span>
+                                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-white/20 shrink-0">Segera</span>
+                                    </button>
+                                @endif
+
+                                @if ($communityThreadsUrl)
+                                    <a href="{{ $communityThreadsUrl }}" target="_blank" rel="noopener noreferrer"
+                                       class="flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] text-white transition">
+                                        <span class="font-bold text-xs leading-none">@</span>
+                                        <span>Threads</span>
+                                    </a>
+                                @else
+                                    <button type="button"
+                                            @click="$dispatch('rinciin-open-community', { channel: 'threads' })"
+                                            class="flex items-center justify-between gap-1 h-8 px-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-[11px] text-white/95 transition cursor-pointer">
+                                        <span class="flex items-center gap-1.5 truncate">
+                                            <span class="font-bold text-xs leading-none">@</span>
+                                            <span>Threads</span>
+                                        </span>
+                                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-white/20 shrink-0">Segera</span>
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1083,6 +1171,11 @@
                 <ul class="space-y-2 text-[#52525B] text-xs">
                     <li><a href="{{ route('docs.index') }}" class="hover:text-[#EA580C]">Panduan &amp; Docs Lengkap</a></li>
                     <li><a href="{{ route('support.index') }}" class="hover:text-[#EA580C]">Pusat Bantuan</a></li>
+                    <li>
+                        <a href="{{ $communityWaUrl }}" target="_blank" rel="noopener noreferrer" class="hover:text-[#EA580C]">
+                            Komunitas WA ({{ $communityWaDisplay }})
+                        </a>
+                    </li>
                     <li><a href="{{ route('legal.privacy') }}" class="hover:text-[#EA580C]">Kebijakan Privasi</a></li>
                     <li><a href="{{ route('legal.terms') }}" class="hover:text-[#EA580C]">Syarat &amp; Ketentuan</a></li>
                     <li class="pt-1">
@@ -1094,8 +1187,12 @@
             </div>
         </div>
         <div class="border-t border-[#E4E4E7] py-5 px-4 lg:px-8 max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#71717A]">
-            <span>&copy; {{ date('Y') }} Rinciin · rinciin.com · Kalkulator Harga Jual &amp; Kas Operasional F&amp;B</span>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span>&copy; {{ date('Y') }} Rinciin · rinciin.com · Supported by Pradipa Group</span>
+                <img src="/images/rinciin/pradipa-group.png" alt="Pradipa Group" class="h-4 w-auto object-contain">
+            </div>
             <div class="flex items-center gap-4">
+                <button type="button" onclick="window.dispatchEvent(new CustomEvent('rinciin-open-community', { detail: { channel: '' } }))" class="hover:text-[#EA580C] cursor-pointer">Join Komunitas</button>
                 <a href="{{ route('legal.privacy') }}" class="hover:text-[#EA580C]">Privasi</a>
                 <a href="{{ route('legal.terms') }}" class="hover:text-[#EA580C]">Syarat Layanan</a>
                 <a href="{{ route('docs.index') }}" class="hover:text-[#EA580C]">Dokumentasi</a>
@@ -1103,9 +1200,171 @@
             </div>
         </div>
     </footer>
+
+    {{-- Pop-up Join Komunitas (WhatsApp +62 819-9864-0246, Facebook, Threads) --}}
+    <div x-data="communityPopup()"
+         x-show="open"
+         x-cloak
+         @rinciin-open-community.window="openModal($event.detail?.channel || '')"
+         @keydown.escape.window="dismiss()"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="community-popup-title"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/65 backdrop-blur-xs">
+        <div @click.outside="dismiss()"
+             class="w-full max-w-md rounded-3xl bg-white border border-[#FED7AA] p-5 sm:p-6 shadow-2xl space-y-4 text-[#18181B]">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-1.5 flex items-center justify-center shrink-0">
+                        <img src="/images/rinciin/rinciin-icon-192.png" alt="Rinciin" class="w-full h-full object-contain">
+                    </span>
+                    <div>
+                        <span class="inline-block px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] font-medium text-[#C2410C]">KOMUNITAS RINCIIN</span>
+                        <h3 id="community-popup-title" class="text-lg font-bold text-[#18181B] mt-0.5">Join Komunitas Seller F&amp;B</h3>
+                    </div>
+                </div>
+                <button type="button"
+                        @click="dismiss()"
+                        aria-label="Tutup pop-up komunitas"
+                        class="w-8 h-8 rounded-full bg-[#FAFAFA] hover:bg-[#F4F4F5] border border-[#E4E4E7] flex items-center justify-center text-sm text-[#52525B] cursor-pointer shrink-0">
+                    ✕
+                </button>
+            </div>
+
+            <p class="text-xs sm:text-sm text-[#52525B] leading-relaxed">
+                Gabung komunitas untuk diskusi hitungan harga delivery, tips modal HPP, dan update promo platform bareng seller kuliner lain.
+            </p>
+
+            <div x-show="channelNote" x-cloak class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-3 text-xs text-[#C2410C]" x-text="channelNote"></div>
+
+            <div class="space-y-2.5">
+                <a href="{{ $communityWaUrl }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="w-full rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white p-3.5 flex items-center justify-between gap-3 transition shadow-xs">
+                    <span class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-white/18 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.26-1.38c1.45.79 3.08 1.21 4.78 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2m5.79 14.07c-.24.68-1.42 1.3-1.97 1.38-.52.08-1.18.11-1.9-.12-.44-.14-1-.33-1.72-.64-3.02-1.3-4.99-4.35-5.14-4.55-.15-.2-1.23-1.64-1.23-3.12 0-1.48.78-2.21 1.05-2.51.28-.3.6-.38.8-.38h.58c.19 0 .44-.07.69.52.24.59.84 2.04.91 2.19.08.15.13.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.63.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.13.65-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.28.1 1.74.82 2.04.97.3.15.5.23.57.35.08.13.08.73-.17 1.41"/></svg>
+                        </span>
+                        <span class="min-w-0 text-left">
+                            <span class="block text-sm font-medium">WhatsApp Komunitas</span>
+                            <span class="block text-xs text-white/90">{{ $communityWaDisplay }}</span>
+                        </span>
+                    </span>
+                    <span class="px-2.5 py-1 rounded-full bg-white text-[#15803D] text-xs font-medium shrink-0">Gabung WA</span>
+                </a>
+
+                @if ($communityFbUrl)
+                    <a href="{{ $communityFbUrl }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="w-full rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#EA580C] p-3 flex items-center justify-between gap-3 transition">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4z"/></svg>
+                            </span>
+                            <span class="min-w-0 text-left">
+                                <span class="block text-sm font-medium text-[#18181B]">Facebook Komunitas</span>
+                                <span class="block text-xs text-[#71717A]">Buka grup Facebook resmi Rinciin</span>
+                            </span>
+                        </span>
+                        <span class="text-xs font-medium text-[#EA580C] shrink-0">Buka ›</span>
+                    </a>
+                @else
+                    <button type="button"
+                            @click="selectPending('Facebook')"
+                            class="w-full rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] p-3 flex items-center justify-between gap-3 transition text-left cursor-pointer">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4z"/></svg>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block text-sm font-medium text-[#18181B]">Facebook Komunitas</span>
+                                <span class="block text-xs text-[#71717A]">Grup diskusi Facebook Rinciin</span>
+                            </span>
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[11px] text-[#71717A] shrink-0">Segera Hadir</span>
+                    </button>
+                @endif
+
+                @if ($communityThreadsUrl)
+                    <a href="{{ $communityThreadsUrl }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="w-full rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#EA580C] p-3 flex items-center justify-between gap-3 transition">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-[#18181B] text-white flex items-center justify-center font-bold text-base shrink-0">@</span>
+                            <span class="min-w-0 text-left">
+                                <span class="block text-sm font-medium text-[#18181B]">Threads Rinciin</span>
+                                <span class="block text-xs text-[#71717A]">Ikuti update &amp; insight di Threads</span>
+                            </span>
+                        </span>
+                        <span class="text-xs font-medium text-[#EA580C] shrink-0">Buka ›</span>
+                    </a>
+                @else
+                    <button type="button"
+                            @click="selectPending('Threads')"
+                            class="w-full rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] p-3 flex items-center justify-between gap-3 transition text-left cursor-pointer">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-[#18181B] text-white flex items-center justify-center font-bold text-base shrink-0">@</span>
+                            <span class="min-w-0">
+                                <span class="block text-sm font-medium text-[#18181B]">Threads Rinciin</span>
+                                <span class="block text-xs text-[#71717A]">Update &amp; insight harian seller F&amp;B</span>
+                            </span>
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[11px] text-[#71717A] shrink-0">Segera Hadir</span>
+                    </button>
+                @endif
+            </div>
+
+            <div class="pt-2 border-t border-[#F4F4F5] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-[11px] text-[#71717A]">
+                    <span>Supported by</span>
+                    <img src="/images/rinciin/pradipa-group.png" alt="Pradipa Group" class="h-4 w-auto object-contain">
+                </div>
+                <button type="button" @click="dismiss()" class="text-xs text-[#71717A] hover:text-[#18181B] cursor-pointer">Tutup</button>
+            </div>
+        </div>
+    </div>
 </div>
 
     <script>
+    function communityPopup() {
+        const storageKey = 'rinciin_community_popup_seen_v1';
+        return {
+            open: false,
+            channelNote: '',
+            init() {
+                let seen = false;
+                try {
+                    seen = localStorage.getItem(storageKey) === '1';
+                } catch (e) {}
+                if (!seen) {
+                    setTimeout(() => {
+                        this.open = true;
+                    }, 1500);
+                }
+            },
+            openModal(channel = '') {
+                this.channelNote = '';
+                if (channel === 'facebook' || channel === 'threads') {
+                    const label = channel === 'facebook' ? 'Facebook' : 'Threads';
+                    this.channelNote = 'Link resmi ' + label + ' Rinciin segera hadir. Gabung duluan lewat WhatsApp Komunitas di {{ $communityWaDisplay }}.';
+                }
+                this.open = true;
+            },
+            selectPending(label) {
+                this.channelNote = 'Link resmi ' + label + ' Rinciin segera hadir. Gabung duluan lewat WhatsApp Komunitas di {{ $communityWaDisplay }}.';
+            },
+            dismiss() {
+                this.open = false;
+                try {
+                    localStorage.setItem(storageKey, '1');
+                } catch (e) {}
+            },
+        };
+    }
+
     function phoneShowcaseController() {
         return {
             activeScreen: 0,

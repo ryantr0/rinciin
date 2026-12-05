@@ -173,6 +173,12 @@
                 <a href="{{ route('app.products.index') }}" class="w-full h-11 rounded-2xl border border-[#E4E4E7] flex items-center justify-center text-sm font-normal text-[#52525B] hover:border-[#EA580C]">
                     Nanti Dulu
                 </a>
+                <a href="{{ \App\Support\RinciinContact::whatsappUrl('Halo Admin Rinciin, saya butuh bantuan aktivasi paket Unlimited.') }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="w-full h-10 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#16A34A] flex items-center justify-center text-xs font-normal text-[#52525B] hover:text-[#15803D] transition">
+                    Butuh bantuan? Chat WhatsApp {{ \App\Support\RinciinContact::supportWhatsappDisplay() }}
+                </a>
             </div>
         </form>
     </div>

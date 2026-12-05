@@ -26,6 +26,19 @@
                         <p class="text-xs text-[#52525B]">Klik tombol <strong>Saya Sudah Bayar</strong> di halaman QRIS agar sistem langsung memeriksa status terbaru atau meneruskannya ke antrean prioritas admin.</p>
                     </div>
                 </div>
+
+                <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-0.5">
+                        <div class="font-bold text-sm text-[#18181B]">WhatsApp Resmi Bantuan &amp; Komunitas Rinciin</div>
+                        <div class="text-xs text-[#C2410C]">Chat langsung dengan tim Rinciin di {{ \App\Support\RinciinContact::supportWhatsappDisplay() }} untuk bantuan teknis maupun info komunitas.</div>
+                    </div>
+                    <a href="{{ \App\Support\RinciinContact::whatsappUrl('Halo Admin Rinciin, saya butuh bantuan terkait akun Rinciin.') }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="h-10 px-4 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0 transition">
+                        <span>Chat {{ \App\Support\RinciinContact::supportWhatsappDisplay() }}</span>
+                    </a>
+                </div>
             </div>
 
             {{-- Form Permintaan Hapus Data Permanen UU PDP --}}

@@ -37,7 +37,15 @@ class RinciinCoreFlowTest extends TestCase
     {
         $landing = $this->get('/');
         $landing->assertOk()
-            ->assertSee('Hitung harga jual tanpa nombok')
+            ->assertSee('Jangan sampai orderanmu boncos, daftar sekarang!')
+            ->assertSee('Supported by')
+            ->assertSee('Pradipa Group')
+            ->assertSee('pradipa-group.png', false)
+            ->assertSee('Join Komunitas')
+            ->assertSee('+62 819-9864-0246')
+            ->assertSee('wa.me/6281998640246', false)
+            ->assertSee('Facebook')
+            ->assertSee('Threads')
             ->assertSee('Buatkan Estimasi Harga Jual')
             ->assertSee('hand-phone-cutout.png', false)
             ->assertSee('rel="icon"', false)
@@ -50,7 +58,11 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('flustra.id')
             ->assertDontSee('pesanvo.com');
 
-        $this->get('/masuk')->assertOk()->assertSee('lg:grid-cols-2', false)->assertSee('Selamat Datang');
+        $this->get('/masuk')
+            ->assertOk()
+            ->assertSee('lg:grid-cols-2', false)
+            ->assertSee('Selamat Datang')
+            ->assertSee('Dari mana Anda mengenal Rinciin?');
 
         $this->get('/docs')->assertOk()->assertSee('Dokumentasi Lengkap Rinciin');
         $this->get('/docs/hitung-cepat-4-platform')->assertOk()->assertSee('Hitung Cepat 4 Platform');
@@ -76,12 +88,19 @@ class RinciinCoreFlowTest extends TestCase
             'campaign_ids' => [$voucher->id],
         ])->assertOk();
 
-        // Langsung masuk cukup pakai nomor WhatsApp tanpa OTP
+        // Pendaftar baru wajib isi sumber kenal Rinciin (sama seperti Pesanvo)
         $this->post('/masuk', [
             'whatsapp_number' => '081288452190',
+        ])->assertSessionHasErrors('acquisition_source');
+
+        // Langsung masuk cukup pakai nomor WhatsApp tanpa OTP + sumber kenal
+        $this->post('/masuk', [
+            'whatsapp_number' => '081288452190',
+            'acquisition_source' => 'threads',
         ])->assertRedirect('/app/hitung-cepat');
 
         $user = User::query()->where('whatsapp_number', '6281288452190')->firstOrFail();
+        $this->assertSame('threads', $user->acquisition_source);
         $this->assertSame(0, $user->free_calc_used);
 
         // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
@@ -95,10 +114,21 @@ class RinciinCoreFlowTest extends TestCase
         $user->refresh();
         $this->assertSame(0, $user->free_calc_used);
 
-        // Daftar nomor baru langsung (tanpa demo) tidak membuat produk dummy
+        // Daftar nomor baru langsung (tanpa demo) tidak membuat produk dummy; pilih 'other' wajib isi keterangan
         $this->flushSession();
-        $this->post('/masuk', ['whatsapp_number' => '081200009999'])->assertRedirect('/app/hitung-cepat');
+        $this->post('/masuk', [
+            'whatsapp_number' => '081200009999',
+            'acquisition_source' => 'other',
+        ])->assertSessionHasErrors('acquisition_source_other');
+
+        $this->post('/masuk', [
+            'whatsapp_number' => '081200009999',
+            'acquisition_source' => 'other',
+            'acquisition_source_other' => 'Komunitas Kuliner Jakarta',
+        ])->assertRedirect('/app/hitung-cepat');
         $cleanUser = User::query()->where('whatsapp_number', '6281200009999')->firstOrFail();
+        $this->assertSame('other', $cleanUser->acquisition_source);
+        $this->assertSame('Komunitas Kuliner Jakarta', $cleanUser->acquisition_source_other);
         $this->assertSame(0, $cleanUser->businessProfiles()->firstOrFail()->products()->count());
     }
 
@@ -233,8 +263,8 @@ class RinciinCoreFlowTest extends TestCase
         $ledger = app(\App\Services\Ledger\DailyLedgerService::class);
         $sumYesterday = $ledger->summaryForDate($profile, now()->subDay());
 
-        // Laba Menu 3 = 500.000 - 350.000 - 20.000 - 25.000 = 105.000 (Belanja Bahan 50rb tidak dobel potong)
-        $this->assertSame(105000, $sumYesterday['pendapatan_bersih_usaha']);
+        // Estimasi Pendapatan Bersih Harian Menu 3 = 500.000 - 350.000 - 20.000 = 130.000 (Arus Kas tidak memotong Penjualan)
+        $this->assertSame(130000, $sumYesterday['pendapatan_bersih_usaha']);
         // Saldo Kas Akhir = 500.000 + (500.000 + 30.000) - (50.000 + 25.000 + 20.000) = 935.000
         $this->assertSame(935000, $sumYesterday['saldo_kas_akhir']);
 
@@ -646,12 +676,13 @@ class RinciinCoreFlowTest extends TestCase
             'cost_idr' => 600,
         ]);
 
-        // Halaman Penjualan: semua KPI pakai kata Estimasi, kalender default ter-minimize (bisa dibuka + dipertahankan ?cal=1), ada tab Setting di bottom nav, dan bebas kelas bold
+        // Halaman Penjualan: semua KPI pakai kata Estimasi, label Estimasi Pendapatan Bersih Harian, kalender default ter-minimize, bebas kelas bold
         $salesPage = $this->actingAs($user)->get('/app/penjualan');
         $salesPage->assertOk()
             ->assertSee('Estimasi Terjual Hari Ini')
             ->assertSee('Estimasi Omzet Masuk')
-            ->assertSee('Estimasi Pendapatan Omzet Harian')
+            ->assertSee('Estimasi Pendapatan Bersih Harian')
+            ->assertDontSee('Estimasi Pendapatan Omzet Harian')
             ->assertSee('Kalender Penjualan')
             ->assertSee('calendarOpen: (window.innerWidth >= 1024)', false)
             ->assertSee('Catatan Omzet Terjual')
@@ -661,7 +692,6 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('Belanja bahan masuk kas riil')
             ->assertDontSee('Buka Template Arus Kas Detail')
             ->assertDontSee('Produk Direfund (Card Terpisah)')
-            ->assertDontSee('Pendapatan Bersih Harian')
             ->assertDontSee('Catatan Produk Terjual (Bersih)')
             ->assertDontSee('font-bold')
             ->assertDontSee('font-extrabold')
@@ -1508,7 +1538,7 @@ class RinciinCoreFlowTest extends TestCase
         config([
             'services.vexahost_wa.base_url' => 'https://wa.vexahostcloud.my.id',
             'services.vexahost_wa.api_key' => null,
-            'services.vexahost_wa.sender_label' => '+62 811-0000-2026',
+            'services.vexahost_wa.sender_label' => '+62 819-9864-0246',
             'services.vexahost_wa.timeout' => 10,
         ]);
 
@@ -1529,14 +1559,27 @@ class RinciinCoreFlowTest extends TestCase
                 'ok' => true,
                 'requires_verification' => false,
                 'method' => 'none',
+                'needs_acquisition_source' => true,
             ]);
 
-        $this->post(route('auth.login.direct'), ['whatsapp_number' => '081355667788'])
+        $this->post(route('auth.login.direct'), [
+            'whatsapp_number' => '081355667788',
+            'acquisition_source' => 'instagram',
+        ])
             ->assertRedirect('/app/hitung-cepat');
 
         $user = User::query()->where('whatsapp_number', '6281355667788')->firstOrFail();
         $userId = $user->id;
         $this->assertSame('none', $user->security_mode);
+        $this->assertSame('instagram', $user->acquisition_source);
+
+        // User lama yang sudah mengisi sumber kenal tidak diminta mengisi ulang
+        $this->postJson(route('auth.login.check'), ['whatsapp_number' => '081355667788'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'needs_acquisition_source' => false,
+            ]);
 
         // 3. Meski pendaftaran baru dikunci admin, login ulang dengan format nomor beda (+62 0813-5566-7788) tetap pakai user yang sama & tidak dobel
         AppSetting::setValue('wa_registration_locked', '1');
@@ -2629,5 +2672,99 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('Info Modal HPP Terpakai')
             ->assertDontSee('Total Pemasukan')
             ->assertDontSee('Total Pengeluaran');
+    }
+
+    public function test_landing_community_pradipa_acquisition_source_support_wa_and_isolated_sales_net_profit(): void
+    {
+        // 1. Landing hero tagline, Supported by Pradipa Group, Join Komunitas popup & hero + no placeholder
+        $landing = $this->get('/');
+        $landing->assertOk()
+            ->assertSee('Jangan sampai orderanmu boncos, daftar sekarang!')
+            ->assertSee('Supported by')
+            ->assertSee('Pradipa Group')
+            ->assertSee('/images/rinciin/pradipa-group.png', false)
+            ->assertSee('Join Komunitas')
+            ->assertSee('WhatsApp (+62 819-9864-0246)')
+            ->assertSee('wa.me/6281998640246', false)
+            ->assertSee('Facebook')
+            ->assertSee('Threads')
+            ->assertSee('communityPopup()', false)
+            ->assertDontSee('placeholder="', false);
+
+        // 2. Halaman masuk memiliki pertanyaan sumber kenal ala Pesanvo tanpa placeholder
+        $login = $this->get(route('login'));
+        $login->assertOk()
+            ->assertSee('Dari mana Anda mengenal Rinciin?')
+            ->assertSee('Rekomendasi Teman / Kolega')
+            ->assertSee('Komunitas / Grup Bisnis')
+            ->assertDontSee('placeholder="', false);
+
+        // 3. Sistem support WA global (+62 819-9864-0246) konsisten di Bantuan, Paywall, dan Setting
+        $this->get(route('support.index'))
+            ->assertOk()
+            ->assertSee('+62 819-9864-0246')
+            ->assertSee('wa.me/6281998640246', false);
+
+        $this->post('/masuk', [
+            'whatsapp_number' => '081911223344',
+            'acquisition_source' => 'facebook',
+        ])->assertRedirect(route('app.calculator.index'));
+
+        $user = User::query()->where('whatsapp_number', '6281911223344')->firstOrFail();
+        $store = $user->businessProfiles()->firstOrFail();
+
+        $this->actingAs($user)->get(route('app.billing.paywall'))
+            ->assertOk()
+            ->assertSee('+62 819-9864-0246')
+            ->assertSee('wa.me/6281998640246', false);
+
+        $user->update(['plan_status' => PlanStatus::Pro, 'pro_expires_at' => now()->addMonth()]);
+
+        $this->actingAs($user)->get(route('app.profile.edit'))
+            ->assertOk()
+            ->assertSee('+62 819-9864-0246');
+
+        // Admin merchant menampilkan ringkasan & sumber kenal user
+        $admin = Admin::query()->create(['name' => 'Super', 'email' => 'super-acq@test.local', 'password' => 'secret123']);
+        $this->actingAs($admin, 'admin')->get(route('admin.merchants.index'))
+            ->assertOk()
+            ->assertSee('Sumber Kenal Rinciin:')
+            ->assertSee('Sumber: Facebook');
+
+        // 4. Penjualan Estimasi Pendapatan Bersih Harian murni dari penjualan & refund, tidak terpengaruh pengeluaran Arus Kas
+        $menu = Product::query()->create([
+            'business_profile_id' => $store->id,
+            'name' => 'Bakso Urat',
+            'category' => 'Bakso',
+            'offline_price_idr' => 25000,
+            'cached_hpp_idr' => 15000,
+        ]);
+
+        $today = today()->toDateString();
+        $this->actingAs($user)->post(route('app.sales.store'), [
+            'sale_date' => $today,
+            'product_id' => $menu->id,
+            'platform_code' => 'offline',
+            'qty' => 4,
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        // Tambah pengeluaran operasional besar di Arus Kas -> Penjualan tetap +Rp 40.000
+        $this->actingAs($user)->post(route('app.cashflow.store'), [
+            'business_profile_id' => $store->id,
+            'cash_date' => $today,
+            'entry_type' => 'keluar',
+            'expense_category' => 'operational',
+            'platform_code' => 'offline',
+            'description' => 'Bayar Sewa Lapak',
+            'qty' => 1,
+            'unit_choice' => 'Paket',
+            'amount_idr' => 200000,
+        ])->assertRedirect(route('app.cashflow.index', ['date' => $today]));
+
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $today]))
+            ->assertOk()
+            ->assertSee('Estimasi Pendapatan Bersih Harian')
+            ->assertDontSee('Estimasi Pendapatan Omzet Harian')
+            ->assertSee('+Rp 40.000');
     }
 }

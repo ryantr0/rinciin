@@ -96,8 +96,8 @@ class DailyLedgerService
             ->where('entry_type', CashflowEntryType::Masuk)
             ->sum('amount_idr');
 
-        // Menu 3: Laba Bersih Usaha (bebas dobel potong belanja bahan baku)
-        $pendapatanBersihUsaha = $omzetMasuk - $hppTerpakai - $totalRefund - $operationalOut;
+        // Menu 3: Estimasi Pendapatan Bersih Harian murni dari Penjualan & Refund (tanpa potongan Arus Kas)
+        $pendapatanBersihUsaha = $omzetMasuk - $hppTerpakai - $totalRefund;
 
         // Menu 4: Arus Kas Riil (saldo awal berjangkar pada startDate)
         if ($profiles->count() === 1) {

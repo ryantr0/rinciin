@@ -25,7 +25,7 @@ return [
     'vexahost_wa' => [
         'base_url' => rtrim((string) env('VEXAHOST_WA_URL', 'https://wa.vexahostcloud.my.id'), '/'),
         'api_key' => env('VEXAHOST_WA_API_KEY'),
-        'sender_label' => env('VEXAHOST_WA_SENDER', '+62 811-0000-2026'),
+        'sender_label' => env('VEXAHOST_WA_SENDER', '+62 819-9864-0246'),
         'timeout' => (int) env('VEXAHOST_WA_TIMEOUT', 10),
     ],
 
@@ -60,7 +60,11 @@ return [
         'admin_password' => env('ADMIN_SEED_PASSWORD', 'RinciinAdmin2026!'),
         'admin_name' => env('ADMIN_SEED_NAME', 'Admin Utama'),
         'admin_require_2fa' => (bool) env('ADMIN_REQUIRE_2FA', false),
-        'support_whatsapp' => env('SUPPORT_WHATSAPP', '6281100002026'),
+        'support_whatsapp' => env('SUPPORT_WHATSAPP', '6281998640246'),
+        'support_whatsapp_display' => env('SUPPORT_WHATSAPP_DISPLAY', '+62 819-9864-0246'),
+        'community_wa_group_url' => env('RINCIIN_COMMUNITY_WA_GROUP_URL', ''),
+        'community_facebook_url' => env('RINCIIN_COMMUNITY_FACEBOOK_URL', ''),
+        'community_threads_url' => env('RINCIIN_COMMUNITY_THREADS_URL', ''),
         'seo_default_image' => env('SEO_DEFAULT_IMAGE', '/images/rinciin/rinciin-icon-512.png'),
     ],
 ];

@@ -290,6 +290,9 @@
                 <div>2. Pilih menu Scan QRIS lalu arahkan ke kode QR di atas (atau upload dari galeri lewat tombol Simpan Gambar QRIS).</div>
                 <div>3. Selesaikan pembayaran; halaman ini akan otomatis mengaktifkan akses Unlimited begitu dana masuk.</div>
             @endif
+            <div class="pt-1">
+                Butuh bantuan pembayaran? <a href="{{ \App\Support\RinciinContact::whatsappUrl('Halo Admin Rinciin, saya butuh bantuan pembayaran invoice '.$subscription->invoice_code) }}" target="_blank" rel="noopener noreferrer" class="text-[#15803D] underline">Chat WhatsApp {{ \App\Support\RinciinContact::supportWhatsappDisplay() }}</a>.
+            </div>
         </div>
     </div>
 </x-layouts.app>

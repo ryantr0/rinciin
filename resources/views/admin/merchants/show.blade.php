@@ -11,7 +11,7 @@
                 <div>
                     <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">DETAIL MERCHANT</span>
                     <h1 class="text-xl font-extrabold text-[#18181B] mt-2">{{ $merchant->displayName() }}</h1>
-                    <div class="text-xs text-[#71717A] mt-0.5">{{ $merchant->formattedWhatsapp() }} · {{ $merchant->email_optional ?: 'Tanpa email' }}</div>
+                    <div class="text-xs text-[#71717A] mt-0.5">{{ $merchant->formattedWhatsapp() }} · {{ $merchant->email_optional ?: 'Tanpa email' }} · Sumber: {{ $merchant->acquisitionSourceLabel() }}</div>
                 </div>
 
                 <div class="space-y-2">

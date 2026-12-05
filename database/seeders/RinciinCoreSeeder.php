@@ -929,18 +929,18 @@ MD,
                 'slug' => 'penjualan-dan-refund',
                 'section' => 'menu',
                 'title' => 'Penjualan & Daftar Refund',
-                'summary' => 'Mencatat omzet terjual harian, menu direfund per nomor order, serta pendapatan omzet harian setelah potongan operasional.',
+                'summary' => 'Mencatat omzet terjual harian, menu direfund per nomor order, serta estimasi pendapatan bersih harian murni dari penjualan.',
                 'read_minutes' => 4,
                 'sort_order' => 5,
                 'body_markdown' => <<<'MD'
 ## 1. Catat Porsi & Omzet Terjual Harian
 Klik tombol **+ Tambah** atau isi formulir di Menu Penjualan, pilih menu dari daftar, lalu atur jumlah porsi terjual. Sistem mengunci nilai harga offline dan HPP pada saat dicatat sehingga perubahan resep di masa depan tidak merusak catatan hari ini.
 
-## 2. Catat Menu Direfund & Potongan Operasional
+## 2. Catat Menu Direfund
 Pesanan yang dibatalkan atau direfund dicatat melalui bagian **Menu Direfund** bersama transaksi harian dengan mengisi Nama Menu, Nama Customer, Nomor Order, dan Nominal Refund manual.
 
-## 3. Pendapatan Omzet Harian Anti Dobel Potong
-Pendapatan Omzet Harian menghitung Omzet Masuk dikurangi Modal HPP Terpakai, Total Refund, dan Biaya Operasional non-bahan dari Arus Kas.
+## 3. Estimasi Pendapatan Bersih Harian
+Estimasi Pendapatan Bersih Harian menghitung Omzet Masuk dikurangi Modal HPP Terpakai dan Total Refund secara murni tanpa dipotong oleh catatan pengeluaran di Arus Kas.
 MD,
             ],
             [

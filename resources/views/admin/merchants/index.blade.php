@@ -24,6 +24,17 @@
             </div>
         </form>
 
+        @if (($acquisitionBreakdown ?? collect())->isNotEmpty())
+            <div class="bg-white rounded-2xl border border-[#E4E4E7] p-3.5 flex flex-wrap items-center gap-2 text-xs">
+                <span class="font-bold text-[#71717A] mr-1">Sumber Kenal Rinciin:</span>
+                @foreach ($acquisitionBreakdown as $acq)
+                    <span class="px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] font-semibold">
+                        {{ $acq['label'] }} ({{ $acq['count'] }})
+                    </span>
+                @endforeach
+            </div>
+        @endif
+
         <div class="space-y-3">
             @forelse ($merchants as $m)
                 @php
@@ -37,7 +48,7 @@
                         </div>
                         <div class="sm:col-span-4">
                             <div class="font-semibold text-xs sm:text-sm">{{ $m->businessProfiles->first()?->business_name_optional ?? 'Usaha Saya' }}</div>
-                            <div class="text-[11px] text-[#71717A]">{{ $m->businessProfiles->count() }} Profil Usaha</div>
+                            <div class="text-[11px] text-[#71717A]">{{ $m->businessProfiles->count() }} Profil Usaha · Sumber: {{ $m->acquisitionSourceLabel() }}</div>
                         </div>
                         <div class="sm:col-span-2">
                             <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $m->isProActive() ? 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]' : 'bg-[#F4F4F5] text-[#52525B]' }}">

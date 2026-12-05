@@ -41,7 +41,7 @@
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">@rupiah($summary['omzet_masuk'])</div>
             </div>
             <div class="flex items-center justify-between sm:block sm:text-right">
-                <div class="text-[11px] uppercase opacity-80">Estimasi Pendapatan Omzet Harian</div>
+                <div class="text-[11px] uppercase opacity-80">Estimasi Pendapatan Bersih Harian</div>
                 <div class="text-lg sm:text-xl font-normal tabular-nums mt-0.5">
                     {{ $summary['pendapatan_bersih_usaha'] >= 0 ? '+Rp '.number_format($summary['pendapatan_bersih_usaha'], 0, ',', '.') : '-Rp '.number_format(abs($summary['pendapatan_bersih_usaha']), 0, ',', '.') }}
                 </div>

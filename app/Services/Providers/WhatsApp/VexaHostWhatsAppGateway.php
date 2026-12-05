@@ -29,7 +29,7 @@ class VexaHostWhatsAppGateway implements WhatsAppGatewayInterface
         $baseUrl = rtrim($savedUrl !== '' ? $savedUrl : (string) config('services.vexahost_wa.base_url', 'https://wa.vexahostcloud.my.id'), '/');
 
         $savedSender = trim((string) AppSetting::getValue('vexahost_wa_sender', ''));
-        $senderLabel = $savedSender !== '' ? $savedSender : (string) config('services.vexahost_wa.sender_label', '+62 811-0000-2026');
+        $senderLabel = $savedSender !== '' ? $savedSender : (string) config('services.vexahost_wa.sender_label', '+62 819-9864-0246');
 
         $savedTimeout = (int) AppSetting::getValue('vexahost_wa_timeout', 0);
         $timeout = $savedTimeout >= 3 ? min(30, $savedTimeout) : (int) config('services.vexahost_wa.timeout', 10);

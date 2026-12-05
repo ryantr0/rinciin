@@ -46,10 +46,27 @@ class MerchantController extends Controller
 
         $merchants = $query->orderByDesc('id')->paginate(20)->withQueryString();
 
+        $acquisitionCounts = User::query()
+            ->whereNull('anonymized_at')
+            ->selectRaw('acquisition_source, count(*) as total')
+            ->groupBy('acquisition_source')
+            ->pluck('total', 'acquisition_source');
+
+        $acquisitionBreakdown = collect(User::acquisitionSourceLabels())
+            ->map(fn (string $label, string $code): array => [
+                'code' => $code,
+                'label' => $label,
+                'count' => (int) ($acquisitionCounts[$code] ?? 0),
+            ])
+            ->filter(fn (array $row): bool => $row['count'] > 0)
+            ->sortByDesc('count')
+            ->values();
+
         return view('admin.merchants.index', [
             'merchants' => $merchants,
             'filter' => $filter,
             'searchQuery' => $q,
+            'acquisitionBreakdown' => $acquisitionBreakdown,
             'counts' => [
                 'semua' => User::query()->whereNull('anonymized_at')->count(),
                 'pro' => User::query()->whereNull('anonymized_at')->where('plan_status', PlanStatus::Pro)->count(),
@@ -118,7 +135,7 @@ class MerchantController extends Controller
         return response()->streamDownload(function () use ($users): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['ID', 'Nama', 'WhatsApp', 'Email', 'Usaha Utama', 'Jumlah Profil', 'Status Paket', 'Berlaku Sampai', 'Hitung Gratis Terpakai']);
+            fputcsv($out, ['ID', 'Nama', 'WhatsApp', 'Email', 'Sumber Kenal', 'Usaha Utama', 'Jumlah Profil', 'Status Paket', 'Berlaku Sampai', 'Hitung Gratis Terpakai']);
 
             foreach ($users as $u) {
                 fputcsv($out, [
@@ -126,6 +143,7 @@ class MerchantController extends Controller
                     $u->full_name_optional ?? '-',
                     $u->formattedWhatsapp(),
                     $u->email_optional ?? '-',
+                    $u->acquisitionSourceLabel(),
                     $u->businessProfiles->first()?->business_name_optional ?? '-',
                     $u->businessProfiles->count(),
                     $u->plan_status->value,

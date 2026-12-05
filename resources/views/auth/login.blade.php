@@ -69,6 +69,9 @@
                      step: @js($initialStep),
                      phone: @js((string) old('whatsapp_number', '')),
                      phoneDisplay: @js((string) old('auth_phone_display', '')),
+                     acquisitionSource: @js((string) old('acquisition_source', '')),
+                     acquisitionSourceOther: @js((string) old('acquisition_source_other', '')),
+                     needsAcquisitionSource: true,
                      pinDigits: '',
                      password: '',
                      showPassword: false,
@@ -153,6 +156,19 @@
                                  return;
                              }
                              this.phoneDisplay = data.phone_display || this.phone;
+                             this.needsAcquisitionSource = Boolean(data.needs_acquisition_source);
+                             if (this.needsAcquisitionSource) {
+                                 if (!this.acquisitionSource) {
+                                     this.errorMsg = 'Pilih dulu dari mana Anda mengenal Rinciin.';
+                                     this.$nextTick(() => this.$refs.acquisitionSelect?.focus());
+                                     return;
+                                 }
+                                 if (this.acquisitionSource === 'other' && !this.acquisitionSourceOther.trim()) {
+                                     this.errorMsg = 'Sebutkan sumber informasi lainnya.';
+                                     this.$nextTick(() => this.$refs.acquisitionOtherInput?.focus());
+                                     return;
+                                 }
+                             }
                              if (!data.requires_verification) {
                                  this.$refs.loginForm.submit();
                                  return;
@@ -192,6 +208,8 @@
                                      pin: this.pinDigits,
                                      password: this.password,
                                      otp_code: this.otpCode,
+                                     acquisition_source: this.acquisitionSource,
+                                     acquisition_source_other: this.acquisitionSourceOther,
                                  }),
                              });
                              const data = await res.json();
@@ -298,6 +316,46 @@
                                    x-model="phone"
                                    autofocus
                                    class="w-full h-full px-3.5 text-sm sm:text-[15px] font-normal text-[#18181B] bg-transparent outline-none">
+                        </div>
+                    </div>
+
+                    {{-- Sumber Informasi (Kenal sistem ini dari mana ala Pesanvo) --}}
+                    <div x-show="step === 'phone' && needsAcquisitionSource"
+                         class="rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-4 space-y-3">
+                        <div>
+                            <label for="acquisition_source" class="block text-xs font-medium uppercase tracking-wider text-[#18181B] mb-1.5">
+                                Dari mana Anda mengenal Rinciin? <span class="text-[#DC2626]">*</span>
+                            </label>
+                            <select id="acquisition_source"
+                                    x-ref="acquisitionSelect"
+                                    name="acquisition_source"
+                                    x-model="acquisitionSource"
+                                    class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] focus:ring-2 focus:ring-[#FED7AA] bg-white text-sm text-[#18181B] outline-none transition">
+                                <option value="">-- Pilih salah satu --</option>
+                                @foreach (\App\Models\User::acquisitionSourceLabels() as $val => $label)
+                                    <option value="{{ $val }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            @error('acquisition_source')
+                                <p class="mt-1.5 text-xs text-[#DC2626]">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div x-show="acquisitionSource === 'other'" x-cloak>
+                            <label for="acquisition_source_other" class="block text-xs font-medium uppercase tracking-wider text-[#18181B] mb-1.5">
+                                Sebutkan sumber lainnya <span class="text-[#DC2626]">*</span>
+                            </label>
+                            <input id="acquisition_source_other"
+                                   x-ref="acquisitionOtherInput"
+                                   name="acquisition_source_other"
+                                   type="text"
+                                   maxlength="150"
+                                   x-model="acquisitionSourceOther"
+                                   class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] focus:ring-2 focus:ring-[#FED7AA] bg-white text-sm text-[#18181B] outline-none transition">
+                            <p class="mt-1 text-[11px] text-[#71717A]">Contoh: Podcast, Grup WA, Flyer, atau Iklan.</p>
+                            @error('acquisition_source_other')
+                                <p class="mt-1 text-xs text-[#DC2626]">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 

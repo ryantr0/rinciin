@@ -18,6 +18,54 @@ class User extends Authenticatable
 
     public const SECURITY_MODES = ['none', 'pin', 'password', 'otp'];
 
+    public const ACQUISITION_SOURCES = [
+        'instagram',
+        'tiktok',
+        'threads',
+        'x_twitter',
+        'facebook',
+        'youtube',
+        'google_search',
+        'referral_friend',
+        'community',
+        'webinar_event',
+        'other',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    public static function acquisitionSourceLabels(): array
+    {
+        return [
+            'instagram' => 'Instagram',
+            'tiktok' => 'TikTok',
+            'threads' => 'Threads',
+            'x_twitter' => 'X / Twitter',
+            'facebook' => 'Facebook',
+            'youtube' => 'YouTube',
+            'google_search' => 'Pencarian Google',
+            'referral_friend' => 'Rekomendasi Teman / Kolega',
+            'community' => 'Komunitas / Grup Bisnis',
+            'webinar_event' => 'Webinar / Event',
+            'other' => 'Lainnya',
+        ];
+    }
+
+    public function acquisitionSourceLabel(): string
+    {
+        if (! $this->acquisition_source) {
+            return 'Belum dicatat';
+        }
+
+        $label = self::acquisitionSourceLabels()[$this->acquisition_source] ?? (string) $this->acquisition_source;
+        if ($this->acquisition_source === 'other' && filled($this->acquisition_source_other)) {
+            return $label.' ('.$this->acquisition_source_other.')';
+        }
+
+        return $label;
+    }
+
     protected $fillable = [
         'whatsapp_number',
         'full_name_optional',
@@ -37,6 +85,8 @@ class User extends Authenticatable
         'pro_expires_at',
         'deletion_requested_at',
         'anonymized_at',
+        'acquisition_source',
+        'acquisition_source_other',
     ];
 
     protected $hidden = [

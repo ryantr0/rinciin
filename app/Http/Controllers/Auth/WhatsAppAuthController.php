@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Platform;
+use App\Models\User;
 use App\Services\Auth\WhatsAppOtpService;
 use App\Services\Onboarding\OnboardingStarterService;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,7 @@ class WhatsAppAuthController extends Controller
 
         $candidate = $authService->inspectLoginCandidate($validated['whatsapp_number']);
         $method = $candidate['method'];
+        $needsAcquisitionSource = $candidate['user'] === null || blank($candidate['user']->acquisition_source);
 
         if ($method === 'none') {
             return response()->json([
@@ -47,6 +49,7 @@ class WhatsAppAuthController extends Controller
                 'requires_verification' => false,
                 'method' => 'none',
                 'phone_display' => $candidate['phone_display'],
+                'needs_acquisition_source' => $needsAcquisitionSource,
             ]);
         }
 
@@ -59,6 +62,7 @@ class WhatsAppAuthController extends Controller
                 'method' => 'otp',
                 'phone_display' => $candidate['phone_display'],
                 'cooldown' => $otpMeta['cooldown'],
+                'needs_acquisition_source' => $needsAcquisitionSource,
             ]);
         }
 
@@ -67,6 +71,7 @@ class WhatsAppAuthController extends Controller
             'requires_verification' => true,
             'method' => $method,
             'phone_display' => $candidate['phone_display'],
+            'needs_acquisition_source' => $needsAcquisitionSource,
         ]);
     }
 
@@ -97,19 +102,40 @@ class WhatsAppAuthController extends Controller
         WhatsAppOtpService $authService,
         OnboardingStarterService $onboarding
     ): JsonResponse|RedirectResponse {
+        $sourceKeys = implode(',', User::ACQUISITION_SOURCES);
+
         $validated = $request->validate([
             'whatsapp_number' => ['required', 'string', 'min:8', 'max:20'],
             'pin' => ['nullable', 'string', 'max:10'],
             'password' => ['nullable', 'string', 'max:100'],
             'otp_code' => ['nullable', 'string', 'max:10'],
+            'acquisition_source' => ['nullable', 'string', "in:{$sourceKeys}"],
+            'acquisition_source_other' => ['nullable', 'string', 'max:150'],
         ], [
             'whatsapp_number.required' => 'Masukkan nomor WhatsApp aktif Anda.',
+            'acquisition_source.in' => 'Pilihan sumber informasi tidak valid.',
+            'acquisition_source_other.max' => 'Sumber informasi maksimal 150 karakter.',
         ]);
 
         $candidate = $authService->inspectLoginCandidate($validated['whatsapp_number']);
         $phone62 = $candidate['phone62'];
         $existingUser = $candidate['user'];
         $method = $candidate['method'];
+
+        $source = trim((string) ($validated['acquisition_source'] ?? ''));
+        $sourceOther = trim((string) ($validated['acquisition_source_other'] ?? ''));
+
+        if ($existingUser === null && $source === '') {
+            throw ValidationException::withMessages([
+                'acquisition_source' => 'Pilih dari mana Anda mengenal Rinciin.',
+            ]);
+        }
+
+        if ($source === 'other' && $sourceOther === '') {
+            throw ValidationException::withMessages([
+                'acquisition_source_other' => 'Sebutkan sumber informasi lainnya.',
+            ]);
+        }
 
         if ($method === 'pin' && $existingUser) {
             $pin = preg_replace('/\D+/', '', (string) ($validated['pin'] ?? '')) ?: '';
@@ -141,6 +167,13 @@ class WhatsAppAuthController extends Controller
 
         $provisioned = $onboarding->findOrProvisionUser($phone62);
         $user = $provisioned['user'];
+
+        if ($source !== '' && blank($user->acquisition_source)) {
+            $user->update([
+                'acquisition_source' => $source,
+                'acquisition_source_other' => $source === 'other' ? $sourceOther : null,
+            ]);
+        }
 
         Auth::login($user, true);
         $request->session()->regenerate();

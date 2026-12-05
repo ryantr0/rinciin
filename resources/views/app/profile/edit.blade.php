@@ -492,12 +492,20 @@
                     </a>
                 </div>
 
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="w-full h-12 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-sm cursor-pointer">
-                        Keluar dari Akun (Logout)
-                    </button>
-                </form>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a href="{{ \App\Support\RinciinContact::communityWhatsappUrl() }}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="w-full h-11 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] font-normal text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition">
+                        <span>WA Komunitas ({{ \App\Support\RinciinContact::supportWhatsappDisplay() }})</span>
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="w-full h-11 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-xs sm:text-sm cursor-pointer">
+                            Keluar dari Akun (Logout)
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
