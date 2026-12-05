@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPlatformTag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DailyRefund extends Model
 {
+    use HasPlatformTag;
     use SoftDeletes;
 
     protected $fillable = [
@@ -18,6 +20,7 @@ class DailyRefund extends Model
         'qty',
         'customer_name',
         'order_number',
+        'platform_code',
         'manual_refund_idr',
     ];
 

@@ -2,18 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPlatformTag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DailySale extends Model
 {
+    use HasPlatformTag;
     use SoftDeletes;
 
     protected $fillable = [
         'business_profile_id',
         'product_id',
         'product_name_snapshot',
+        'order_number',
+        'platform_code',
         'sale_date',
         'qty',
         'unit_offline_price_idr',

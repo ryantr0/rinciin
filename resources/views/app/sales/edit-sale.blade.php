@@ -1,7 +1,11 @@
+@php
+    $platformOptions = $platformOptions ?? \App\Models\DailySale::salesPlatformOptions();
+@endphp
 <x-layouts.app title="Ubah Jumlah Terjual" activeMenu="sales" headerTitle="Ubah Jumlah Terjual" :backUrl="route('app.sales.index', ['date' => $sale->sale_date->toDateString()])" :headerBadge="$sale->sale_date->translatedFormat('d M Y')">
     <div class="max-w-lg mx-auto space-y-5"
          x-data="{
              qty: {{ (int) old('qty', $sale->qty) }},
+             platformCode: @js(old('platform_code', $sale->platform_code ?? 'offline')),
              unitPrice: {{ (int) $sale->unit_offline_price_idr }},
              get estimasiOmzet() {
                  return this.unitPrice * Math.max(1, parseInt(this.qty || 1, 10));
@@ -12,7 +16,13 @@
          }">
 
         <div class="bg-white rounded-3xl border border-[#FED7AA] p-5 sm:p-6 space-y-4">
-            <div class="space-y-1">
+            <div class="space-y-1.5">
+                @if ($sale->order_number)
+                    <div class="text-lg font-normal text-[#18181B] tabular-nums tracking-tight">{{ $sale->order_number }}</div>
+                @endif
+                <div class="flex flex-wrap items-center gap-1.5">
+                    @include('app.sales.partials.origin-badges', ['entry' => $sale, 'tone' => 'sale', 'compact' => false])
+                </div>
                 <h2 class="font-normal text-lg text-[#18181B]">{{ $sale->product_name_snapshot }}</h2>
                 <div class="text-xs text-[#71717A]">Harga Offline @rupiah($sale->unit_offline_price_idr) · Modal HPP @rupiah($sale->unit_hpp_idr) / porsi</div>
             </div>
@@ -25,6 +35,34 @@
                   class="space-y-4">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="platform_code" :value="platformCode">
+
+                <div>
+                    <label for="edit-sale-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Order ID (Opsional)</label>
+                    <input id="edit-sale-order-number"
+                           type="text"
+                           name="order_number"
+                           maxlength="60"
+                           value="{{ old('order_number', $sale->order_number) }}"
+                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-[13px] font-normal text-[#18181B]">Platform Penjualan</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Pilih Platform Penjualan">
+                        @foreach ($platformOptions as $opt)
+                            <button type="button"
+                                    role="radio"
+                                    :aria-checked="(platformCode === '{{ $opt['code'] }}').toString()"
+                                    @click="platformCode = '{{ $opt['code'] }}'"
+                                    :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
+                                    class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
+                                <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain shrink-0">
+                                <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
 
                 <div>
                     <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Jumlah Porsi Terjual</label>

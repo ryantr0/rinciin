@@ -249,66 +249,17 @@
         </table>
     </div>
 
-    {{-- Ringkasan 4 Kartu KPI Utama (Hitam Putih, Kecuali Pemasukan Hijau & Pengeluaran Merah) --}}
-    <table class="kpi-table">
-        <tr>
-            <td class="kpi-cell">
-                <div class="kpi-label">Saldo Kas Awal</div>
-                <div class="kpi-num">Rp {{ number_format($summary['opening_balance_idr'], 0, ',', '.') }}</div>
-            </td>
-            <td class="kpi-cell">
-                <div class="kpi-label">Total Pemasukan</div>
-                <div class="kpi-num income-text">+Rp {{ number_format($summary['total_kas_masuk'], 0, ',', '.') }}</div>
-            </td>
-            <td class="kpi-cell">
-                <div class="kpi-label">Total Pengeluaran</div>
-                <div class="kpi-num expense-text">-Rp {{ number_format($summary['total_kas_keluar_riil'], 0, ',', '.') }}</div>
-            </td>
-            <td class="kpi-cell-final">
-                <div class="kpi-label">Saldo Kas Akhir</div>
-                <div class="kpi-num">Rp {{ number_format($summary['saldo_kas_akhir'], 0, ',', '.') }}</div>
-            </td>
-        </tr>
-    </table>
-
-    {{-- Rekonsiliasi Tambahan --}}
-    <table class="sub-summary">
-        <tr>
-            <td style="width: 25%;">
-                <div class="meta-label">Arus Kas Bersih</div>
-                <div class="{{ $summary['arus_kas_bersih'] >= 0 ? 'income-text' : 'expense-text' }}">
-                    {{ $summary['arus_kas_bersih'] >= 0 ? '+Rp '.number_format($summary['arus_kas_bersih'], 0, ',', '.') : '-Rp '.number_format(abs($summary['arus_kas_bersih']), 0, ',', '.') }}
-                </div>
-            </td>
-            <td style="width: 25%;">
-                <div class="meta-label">Omzet Penjualan</div>
-                <div class="income-text">+Rp {{ number_format($summary['omzet_masuk'], 0, ',', '.') }}</div>
-            </td>
-            <td style="width: 25%;">
-                <div class="meta-label">Total Terjual</div>
-                <div style="font-weight: bold; color: #111111;">{{ number_format($summary['total_porsi'], 0, ',', '.') }} Porsi</div>
-            </td>
-            <td style="width: 25%;">
-                <div class="meta-label">Laba Bersih Usaha</div>
-                <div style="font-weight: bold; color: #111111;">
-                    {{ $summary['pendapatan_bersih_usaha'] >= 0 ? 'Rp '.number_format($summary['pendapatan_bersih_usaha'], 0, ',', '.') : '-Rp '.number_format(abs($summary['pendapatan_bersih_usaha']), 0, ',', '.') }}
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    {{-- Tabel Mutasi Kronologis --}}
-    <div class="section-heading">Rincian Mutasi Arus Kas</div>
+    {{-- Tabel Mutasi Kronologis (Murni Pemasukan & Pengeluaran Arus Kas) --}}
+    <div class="section-heading">Rincian Catatan Arus Kas</div>
     <table class="ledger-table">
         <thead>
             <tr>
-                <th style="width: 12%;">Tanggal</th>
-                <th style="width: 9%;">Arus</th>
-                <th style="width: 29%;">Keterangan &amp; Kategori</th>
-                <th style="width: 13%;">Platform</th>
-                <th style="width: 9%;">Qty</th>
-                <th class="num" style="width: 14%;">Nominal</th>
-                <th class="num" style="width: 14%;">Saldo</th>
+                <th style="width: 14%;">Tanggal</th>
+                <th style="width: 10%;">Arus</th>
+                <th style="width: 34%;">Keterangan &amp; Kategori</th>
+                <th style="width: 16%;">Platform</th>
+                <th style="width: 10%;">Qty</th>
+                <th class="num" style="width: 16%;">Nominal</th>
             </tr>
         </thead>
         <tbody>
@@ -330,28 +281,15 @@
                     <td class="num {{ $isIn ? 'income-text' : 'expense-text' }}">
                         {{ $isIn ? '+Rp ' : '-Rp ' }}{{ number_format($row['amount_idr'], 0, ',', '.') }}
                     </td>
-                    <td class="num" style="font-weight: bold; color: #111111;">
-                        Rp {{ number_format($row['running_balance_idr'], 0, ',', '.') }}
-                    </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 18px; color: #71717A;">
-                        Tidak ada catatan transaksi kas pada periode {{ $periodLabel }}.
+                    <td colspan="6" style="text-align: center; padding: 18px; color: #71717A;">
+                        Tidak ada catatan arus kas pada periode {{ $periodLabel }}.
                     </td>
                 </tr>
             @endforelse
         </tbody>
-        <tfoot>
-            <tr>
-                <td colspan="5">TOTAL MUTASI PERIODE ({{ count($rows) }} transaksi)</td>
-                <td class="num">
-                    <div class="income-text">+Rp {{ number_format($summary['total_kas_masuk'], 0, ',', '.') }}</div>
-                    <div class="expense-text">-Rp {{ number_format($summary['total_kas_keluar_riil'], 0, ',', '.') }}</div>
-                </td>
-                <td class="num">Rp {{ number_format($summary['saldo_kas_akhir'], 0, ',', '.') }}</td>
-            </tr>
-        </tfoot>
     </table>
 
     <table class="doc-footer">

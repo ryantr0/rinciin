@@ -1,4 +1,5 @@
 @php
+    $platformOptions = $platformOptions ?? \App\Models\DailyRefund::salesPlatformOptions();
     $productsMap = $products->mapWithKeys(fn ($p) => [
         $p->id => ['name' => $p->name, 'price' => $p->offline_price_idr]
     ]);
@@ -9,6 +10,7 @@
          x-data="{
              products: @js($productsMap),
              refundProductId: '{{ $selectedProductId }}',
+             platformCode: @js(old('platform_code', $refund->platform_code ?? 'offline')),
              refundQty: {{ max(1, (int) old('qty', $refund->qty ?? 1)) }},
              init() {
                  const syncNominal = () => {
@@ -25,7 +27,12 @@
              }
          }">
         <div class="bg-white rounded-3xl border border-[#FECACA] p-5 sm:p-6 space-y-4">
-            <h2 class="font-normal text-lg text-[#DC2626]">Ubah Catatan Refund</h2>
+            <div class="space-y-1.5">
+                <h2 class="font-normal text-lg text-[#DC2626]">Ubah Catatan Refund</h2>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    @include('app.sales.partials.origin-badges', ['entry' => $refund, 'tone' => 'refund', 'compact' => false])
+                </div>
+            </div>
 
             <form method="POST" action="{{ route('app.refunds.update', $refund) }}"
                   data-swal-confirm="edit"
@@ -35,23 +42,51 @@
                   class="space-y-4">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="platform_code" :value="platformCode">
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-normal text-[#18181B]">Platform Refund</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Pilih Platform Refund">
+                        @foreach ($platformOptions as $opt)
+                            <button type="button"
+                                    role="radio"
+                                    :aria-checked="(platformCode === '{{ $opt['code'] }}').toString()"
+                                    @click="platformCode = '{{ $opt['code'] }}'"
+                                    :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FECACA]'"
+                                    class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
+                                <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain shrink-0">
+                                <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
 
                 @if ($products->isNotEmpty())
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                        <div class="sm:col-span-8">
+                    <input type="hidden" name="product_id" :value="refundProductId">
+                    <div class="space-y-3">
+                        <div>
                             <label class="block text-xs font-normal text-[#18181B] mb-1.5">Menu Direfund</label>
-                            <select name="product_id" x-model="refundProductId" required
-                                    class="w-full h-11 px-3.5 rounded-xl border border-[#DC2626] bg-white text-sm font-normal text-[#18181B] outline-none">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Pilih Menu Direfund">
                                 @foreach ($products as $prod)
-                                    <option value="{{ $prod->id }}">{{ $prod->name }}</option>
+                                    <button type="button"
+                                            role="radio"
+                                            :aria-checked="(String(refundProductId) === '{{ $prod->id }}').toString()"
+                                            @click="refundProductId = '{{ $prod->id }}'"
+                                            :class="String(refundProductId) === '{{ $prod->id }}'
+                                                ? 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]'
+                                                : 'border border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:border-[#FECACA]'"
+                                            class="px-3.5 py-2.5 rounded-xl text-left transition cursor-pointer flex items-center justify-between gap-2">
+                                        <span class="text-xs sm:text-sm font-normal truncate">{{ $prod->name }}</span>
+                                        <span class="text-[11px] font-normal tabular-nums shrink-0 opacity-85">@rupiah($prod->offline_price_idr)</span>
+                                    </button>
                                 @endforeach
-                            </select>
+                            </div>
                         </div>
-                        <div class="sm:col-span-4">
+                        <div>
                             <label class="block text-xs font-normal text-[#18181B] mb-1.5">Porsi</label>
-                            <div class="rinciin-input-group flex items-center justify-between h-11 rounded-xl border border-[#E4E4E7] bg-white px-2">
+                            <div class="rinciin-input-group flex items-center justify-between h-11 rounded-xl border border-[#E4E4E7] bg-white px-2 max-w-[180px]">
                                 <button type="button" @click="refundQty = Math.max(1, refundQty - 1)" class="w-8 h-8 rounded-lg bg-[#F4F4F5] font-normal text-base text-[#18181B] cursor-pointer">-</button>
-                                <input type="number" name="qty" x-model.number="refundQty" min="1" required class="w-10 text-center font-normal text-sm tabular-nums outline-none">
+                                <input type="number" name="qty" x-model.number="refundQty" min="1" required class="w-12 text-center font-normal text-sm tabular-nums outline-none">
                                 <button type="button" @click="refundQty = refundQty + 1" class="w-8 h-8 rounded-lg bg-[#FEF2F2] border border-[#FECACA] font-normal text-base text-[#DC2626] cursor-pointer">+</button>
                             </div>
                         </div>

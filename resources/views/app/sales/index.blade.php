@@ -16,9 +16,15 @@
                 @foreach ($stores as $st)
                     <a href="{{ route('app.sales.index', ['date' => $date->toDateString(), 'toko' => $st->id]) }}"
                        role="tab"
+                       title="{{ $st->business_name_optional }}"
+                       aria-label="{{ $st->business_name_optional }}"
                        aria-selected="{{ $activeToko === (string) $st->id ? 'true' : 'false' }}"
-                       class="h-9 px-3.5 rounded-full border text-xs font-normal inline-flex items-center transition {{ $activeToko === (string) $st->id ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50' }}">
-                        {{ $st->business_name_optional }}
+                       class="h-9 {{ $st->photoUrl() ? 'px-2' : 'px-3.5' }} rounded-full border text-xs font-normal inline-flex items-center justify-center transition {{ $activeToko === (string) $st->id ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50' }}">
+                        @if ($st->photoUrl())
+                            <img src="{{ $st->photoUrl() }}" alt="{{ $st->business_name_optional }}" class="w-6 h-6 rounded-full object-cover shrink-0">
+                        @else
+                            {{ $st->business_name_optional }}
+                        @endif
                     </a>
                 @endforeach
             </div>
@@ -155,43 +161,46 @@
                 </div>
 
                 {{-- Catatan Omzet Terjual & Refund --}}
-                <div class="bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4 overflow-hidden">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="font-normal text-[15px] text-[#18181B] truncate">Catatan Omzet Terjual</h2>
-                    <span class="text-xs text-[#71717A] shrink-0">{{ $date->translatedFormat('d M Y') }}</span>
+                <div class="bg-white rounded-2xl border border-[#E4E4E7] p-3 sm:p-4 space-y-2.5 overflow-hidden">
+                <div class="flex items-center justify-between gap-2 px-0.5">
+                    <h2 class="font-normal text-sm text-[#18181B] truncate">Catatan Omzet Terjual</h2>
+                    <span class="text-[11px] text-[#71717A] shrink-0">{{ $date->translatedFormat('d M Y') }}</span>
                 </div>
 
                 @if ($summary['sales']->isEmpty() && $summary['refunds']->isEmpty())
                     <x-empty-state title="Belum ada transaksi di tanggal ini" description="Pilih tanggal lain di kalender atau catat porsi terjual dari tombol di atas." />
                 @else
                     @if ($summary['sales']->isNotEmpty())
-                        <div class="space-y-2.5">
+                        <div class="space-y-2">
                             @foreach ($summary['sales'] as $sale)
                                 <a href="{{ route('app.sales.edit', $sale) }}"
-                                   class="block w-full p-3.5 rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED]/70 border border-[#E4E4E7] hover:border-[#FED7AA] transition overflow-hidden">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                                            @if ($sale->product?->photoUrl())
-                                                <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-10 h-10 rounded-xl object-cover border border-[#E4E4E7] shrink-0">
+                                   class="block w-full px-3 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-[#FFF7ED]/70 border border-[#E4E4E7] hover:border-[#FED7AA] transition overflow-hidden space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                            @if ($sale->order_number)
+                                                <span class="font-normal text-[17px] text-[#18181B] tracking-tight tabular-nums leading-none">{{ $sale->order_number }}</span>
                                             @endif
-                                            <div class="min-w-0 flex-1 space-y-0.5">
-                                                <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <span class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $sale->product_name_snapshot }}</span>
-                                                    @if ($sale->businessProfile?->business_name_optional)
-                                                        <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">{{ $sale->businessProfile->business_name_optional }}</span>
-                                                    @endif
-                                                </div>
-                                                <div class="text-xs text-[#71717A] break-words leading-snug">
+                                            @include('app.sales.partials.origin-badges', ['entry' => $sale, 'tone' => 'sale', 'compact' => true])
+                                        </div>
+                                        <span class="text-[11px] text-[#EA580C] shrink-0 leading-none">Detail ›</span>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-2.5">
+                                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                                            @if ($sale->product?->photoUrl())
+                                                <img src="{{ $sale->product->photoUrl() }}" alt="{{ $sale->product_name_snapshot }}" class="w-8 h-8 rounded-lg object-cover border border-[#E4E4E7] shrink-0">
+                                            @endif
+                                            <div class="min-w-0 flex-1">
+                                                <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $sale->product_name_snapshot }}</div>
+                                                <div class="text-[11px] text-[#71717A] truncate leading-tight mt-0.5">
                                                     {{ $sale->qty }} porsi · Offline @rupiah($sale->unit_offline_price_idr) · HPP @rupiah($sale->unit_hpp_idr)
                                                 </div>
                                             </div>
                                         </div>
-                                        <div class="text-right shrink-0 space-y-1 flex flex-col items-end">
-                                            <div class="font-normal text-sm tabular-nums text-[#18181B] whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</div>
-                                            <span class="inline-block px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-normal text-[#C2410C] tabular-nums whitespace-nowrap">
-                                                {{ $sale->total_profit_idr >= 0 ? '+Rp '.number_format($sale->total_profit_idr, 0, ',', '.') : '-Rp '.number_format(abs($sale->total_profit_idr), 0, ',', '.') }}
-                                            </span>
-                                            <span class="text-[11px] text-[#EA580C]">Detail ›</span>
+                                        <div class="text-right shrink-0">
+                                            <div class="font-normal text-[13px] tabular-nums text-[#18181B] leading-tight whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</div>
+                                            <div class="text-[11px] font-normal text-[#C2410C] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                                                Laba {{ $sale->total_profit_idr >= 0 ? '+Rp '.number_format($sale->total_profit_idr, 0, ',', '.') : '-Rp '.number_format(abs($sale->total_profit_idr), 0, ',', '.') }}
+                                            </div>
                                         </div>
                                     </div>
                                 </a>
@@ -200,24 +209,28 @@
                     @endif
 
                     @if ($summary['refunds']->isNotEmpty())
-                        <div class="space-y-2.5 {{ $summary['sales']->isNotEmpty() ? 'pt-3 border-t border-[#E4E4E7]' : '' }}">
-                            <div class="text-xs text-[#DC2626]">Menu Direfund ({{ $summary['refunds']->count() }})</div>
+                        <div class="space-y-2 {{ $summary['sales']->isNotEmpty() ? 'pt-2.5 border-t border-[#E4E4E7]' : '' }}">
+                            <div class="text-xs text-[#DC2626] px-0.5">Menu Direfund ({{ $summary['refunds']->count() }})</div>
                             @foreach ($summary['refunds'] as $refund)
                                 <a href="{{ route('app.refunds.edit', $refund) }}"
-                                   class="block w-full p-3.5 rounded-2xl bg-[#FEF2F2]/75 hover:bg-[#FEE2E2]/60 border border-[#FECACA] transition overflow-hidden">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="min-w-0 flex-1 space-y-0.5">
-                                            <div class="flex items-center gap-1.5 flex-wrap">
-                                                <span class="font-normal text-sm text-[#18181B] break-words leading-snug">{{ $refund->item_note }}</span>
-                                                @if ($refund->businessProfile?->business_name_optional)
-                                                    <span class="px-2 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#DC2626] shrink-0">{{ $refund->businessProfile->business_name_optional }}</span>
-                                                @endif
-                                            </div>
-                                            <div class="text-xs text-[#991B1B] break-words leading-snug">{{ $refund->customer_name }} · {{ $refund->order_number }}</div>
+                                   class="block w-full px-3 py-2.5 rounded-xl bg-[#FEF2F2]/75 hover:bg-[#FEE2E2]/60 border border-[#FECACA] transition overflow-hidden space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                            @if ($refund->order_number)
+                                                <span class="font-normal text-[17px] text-[#991B1B] tracking-tight tabular-nums leading-none">{{ $refund->order_number }}</span>
+                                            @endif
+                                            @include('app.sales.partials.origin-badges', ['entry' => $refund, 'tone' => 'refund', 'compact' => true])
                                         </div>
-                                        <div class="text-right shrink-0 space-y-1 flex flex-col items-end">
-                                            <div class="font-normal text-sm tabular-nums text-[#DC2626] whitespace-nowrap">-@rupiah($refund->manual_refund_idr)</div>
-                                            <span class="text-[11px] text-[#DC2626]">Detail ›</span>
+                                        <span class="text-[11px] text-[#DC2626] shrink-0 leading-none">Detail ›</span>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-2.5">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="font-normal text-[13px] text-[#18181B] truncate leading-tight">{{ $refund->item_note }}</div>
+                                            <div class="text-[11px] text-[#991B1B] truncate leading-tight mt-0.5">{{ $refund->customer_name }}</div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <div class="font-normal text-[13px] tabular-nums text-[#DC2626] leading-tight whitespace-nowrap">-@rupiah($refund->manual_refund_idr)</div>
+                                            <div class="text-[10px] text-[#DC2626]/80 leading-tight mt-0.5 whitespace-nowrap">Refund</div>
                                         </div>
                                     </div>
                                 </a>

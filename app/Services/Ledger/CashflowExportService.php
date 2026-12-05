@@ -87,23 +87,11 @@ class CashflowExportService
             fputcsv($out, ['Dicetak Pada', now()->translatedFormat('d M Y H:i').' WIB']);
             fputcsv($out, []);
 
-            fputcsv($out, ['RINGKASAN KEUANGAN PERIODE', 'Nilai (Rp)']);
-            fputcsv($out, ['Saldo Kas Awal', $summary['opening_balance_idr']]);
-            fputcsv($out, ['Total Pemasukan Kas', $summary['total_kas_masuk']]);
-            fputcsv($out, ['Total Pengeluaran Kas Riil', -$summary['total_kas_keluar_riil']]);
-            fputcsv($out, ['Arus Kas Bersih Periode', $summary['arus_kas_bersih']]);
-            fputcsv($out, ['Saldo Kas Akhir', $summary['saldo_kas_akhir']]);
-            fputcsv($out, ['Total Porsi Terjual', $summary['total_porsi']]);
-            fputcsv($out, ['Total Omzet Terjual', $summary['omzet_masuk']]);
-            fputcsv($out, ['Modal HPP Terpakai', $summary['hpp_terpakai']]);
-            fputcsv($out, ['Estimasi Laba Bersih Usaha', $summary['pendapatan_bersih_usaha']]);
-            fputcsv($out, []);
-
-            fputcsv($out, ['RINCIAN MUTASI ARUS KAS']);
+            fputcsv($out, ['RINCIAN CATATAN ARUS KAS']);
             fputcsv($out, [
                 'No',
                 'Tanggal',
-                'Arah Arus',
+                'Arus',
                 'Platform / Sumber',
                 'Kategori',
                 'Keterangan',
@@ -111,7 +99,6 @@ class CashflowExportService
                 'Satuan',
                 'Pemasukan (Rp)',
                 'Pengeluaran (Rp)',
-                'Saldo Berjalan (Rp)',
             ]);
 
             foreach ($rows as $idx => $row) {
@@ -127,23 +114,8 @@ class CashflowExportService
                     $row['unit'],
                     $isIn ? $row['amount_idr'] : 0,
                     $isIn ? 0 : $row['amount_idr'],
-                    $row['running_balance_idr'],
                 ]);
             }
-
-            fputcsv($out, [
-                '',
-                '',
-                '',
-                '',
-                '',
-                'TOTAL PERIODE',
-                '',
-                '',
-                $summary['total_kas_masuk'],
-                $summary['total_kas_keluar_riil'],
-                $summary['saldo_kas_akhir'],
-            ]);
 
             fclose($out);
         }, $filename, [
@@ -174,32 +146,13 @@ class CashflowExportService
     {
         $items = [];
 
-        foreach ($summary['sales'] as $sale) {
-            $storePrefix = $includeStorePrefix && $sale->businessProfile?->business_name_optional
-                ? '['.$sale->businessProfile->business_name_optional.'] '
-                : '';
-            $items[] = [
-                'sort_date' => $sale->sale_date->toDateString(),
-                'sort_order' => 1,
-                'sort_id' => (int) $sale->id,
-                'date_formatted' => $sale->sale_date->translatedFormat('d M Y'),
-                'direction' => 'in',
-                'platform' => 'Offline / Warung',
-                'category' => 'Penjualan Produk',
-                'description' => $storePrefix.'Penjualan '.$sale->product_name_snapshot,
-                'qty' => (string) $sale->qty,
-                'unit' => 'Porsi',
-                'amount_idr' => (int) $sale->total_omzet_idr,
-            ];
-        }
-
         foreach ($summary['entries'] as $entry) {
             $storePrefix = $includeStorePrefix && $entry->businessProfile?->business_name_optional
                 ? '['.$entry->businessProfile->business_name_optional.'] '
                 : '';
             $items[] = [
                 'sort_date' => $entry->cash_date->toDateString(),
-                'sort_order' => 2,
+                'sort_order' => 1,
                 'sort_id' => (int) $entry->id,
                 'date_formatted' => $entry->cash_date->translatedFormat('d M Y'),
                 'direction' => $entry->entry_type->value === 'masuk' ? 'in' : 'out',
@@ -212,36 +165,7 @@ class CashflowExportService
             ];
         }
 
-        foreach ($summary['refunds'] as $refund) {
-            $storePrefix = $includeStorePrefix && $refund->businessProfile?->business_name_optional
-                ? '['.$refund->businessProfile->business_name_optional.'] '
-                : '';
-            $items[] = [
-                'sort_date' => $refund->sale_date->toDateString(),
-                'sort_order' => 3,
-                'sort_id' => (int) $refund->id,
-                'date_formatted' => $refund->sale_date->translatedFormat('d M Y'),
-                'direction' => 'out',
-                'platform' => 'Aplikasi / Online',
-                'category' => 'Refund Order',
-                'description' => $storePrefix.'Refund '.$refund->item_note.' ('.$refund->customer_name.' · '.$refund->order_number.')',
-                'qty' => (string) $refund->qty,
-                'unit' => 'Porsi',
-                'amount_idr' => (int) $refund->manual_refund_idr,
-            ];
-        }
-
         usort($items, static fn (array $a, array $b): int => [$a['sort_date'], $a['sort_order'], $a['sort_id']] <=> [$b['sort_date'], $b['sort_order'], $b['sort_id']]);
-
-        $runningBalance = (int) $summary['opening_balance_idr'];
-
-        foreach ($items as $idx => $item) {
-            $runningBalance += $item['direction'] === 'in'
-                ? $item['amount_idr']
-                : -$item['amount_idr'];
-
-            $items[$idx]['running_balance_idr'] = $runningBalance;
-        }
 
         return $items;
     }

@@ -1363,14 +1363,20 @@ class RinciinCoreFlowTest extends TestCase
         $rangeRes->assertOk()
             ->assertSee('name="start_date"', false)
             ->assertSee('name="end_date"', false)
+            ->assertSee('name="cash_date"', false)
             ->assertSee('>Rekap<', false)
             ->assertSee(route('app.cashflow.export.pdf', ['start_date' => $day1, 'end_date' => $day2]))
             ->assertSee(route('app.cashflow.export.csv', ['start_date' => $day1, 'end_date' => $day2]))
             ->assertDontSee('Unduh Rekap Harian (PDF)')
             ->assertDontSee('Unduh Tabel (CSV)')
+            ->assertDontSee('Info Modal HPP Terpakai')
+            ->assertDontSee('Saldo Kas Akhir')
+            ->assertDontSee('Total Pemasukan')
+            ->assertDontSee('Total Pengeluaran')
             ->assertSee('Setoran Modal Tambahan')
             ->assertSee('Beli Gas Elpiji 3kg')
-            ->assertSee('Rp 356.000');
+            ->assertSee('Rp 150.000')
+            ->assertSee('Rp 44.000');
 
         // 3. Rekap PDF range + verifikasi view monokrom + logo Rinciin + hijau/merah
         $pdfResp = $this->actingAs($user)->get(route('app.cashflow.export.pdf', [
@@ -1379,7 +1385,7 @@ class RinciinCoreFlowTest extends TestCase
         ]))->assertOk();
         $this->assertStringStartsWith('%PDF-', $pdfResp->getContent());
 
-        // 4. Rekap CSV range terstruktur sesuai periode input
+        // 4. Rekap CSV range terstruktur sesuai periode input (murni Pemasukan & Pengeluaran tanpa Total/HPP/Pendapatan)
         $csvResp = $this->actingAs($user)->get(route('app.cashflow.export.csv', [
             'start_date' => $day1,
             'end_date' => $day2,
@@ -1388,8 +1394,10 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertStringContainsString('RINCIIN REKAP ARUS KAS', $csvText);
         $this->assertStringContainsString('Setoran Modal Tambahan', $csvText);
         $this->assertStringContainsString('Beli Gas Elpiji 3kg', $csvText);
-        $this->assertStringContainsString('TOTAL PERIODE', $csvText);
-        $this->assertStringContainsString('356000', $csvText);
+        $this->assertStringContainsString('150000', $csvText);
+        $this->assertStringContainsString('44000', $csvText);
+        $this->assertStringNotContainsString('TOTAL PERIODE', $csvText);
+        $this->assertStringNotContainsString('Modal HPP Terpakai', $csvText);
 
         // 5. SweetAlert2 confirmation hooks di Edit & Delete tanpa raw confirm( / fixed inset-0
         $this->actingAs($user)->get(route('app.cashflow.entry.edit', $inEntry))
@@ -2404,5 +2412,167 @@ class RinciinCoreFlowTest extends TestCase
             'user_id' => $user->id,
             'business_name_optional' => 'Cabang Kilat',
         ]);
+    }
+
+    public function test_cashflow_pure_entries_with_date_picker_and_sales_store_first_menu_tabs(): void
+    {
+        $user = User::query()->create([
+            'whatsapp_number' => '6281277711223',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $pusat = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Toko Pusat',
+            'is_default' => true,
+        ]);
+
+        $menuPusat = Product::query()->create([
+            'business_profile_id' => $pusat->id,
+            'name' => 'Ayam Bakar Pusat',
+            'category' => 'Makanan',
+            'offline_price_idr' => 25000,
+            'cached_hpp_idr' => 14000,
+        ]);
+
+        // 1. User 1 toko di /app/penjualan: toko tunggal aktif otomatis & menu langsung jadi tab radio (tanpa <select dropdown)
+        $singleSalesPage = $this->actingAs($user)->get(route('app.sales.index'));
+        $singleSalesPage->assertOk()
+            ->assertSee("saleStoreTab: '{$pusat->id}'", false)
+            ->assertSee('role="radiogroup"', false)
+            ->assertSee('Ayam Bakar Pusat')
+            ->assertDontSee('<select name="product_id"', false);
+
+        // Catat penjualan agar HPP & omzet Menu 3 terisi + uji Order ID opsional (#150) dan platform wajib logo
+        $backdate = now()->subDays(2)->toDateString();
+        $this->actingAs($user)->post(route('app.sales.store'), [
+            'sale_date' => $backdate,
+            'product_id' => $menuPusat->id,
+            'order_number' => '#150',
+            'platform_code' => 'shopeefood',
+            'qty' => 2,
+        ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $savedSale = \App\Models\DailySale::query()->latest('id')->firstOrFail();
+        $this->assertSame('#150', $savedSale->order_number);
+        $this->assertSame('shopeefood', $savedSale->platform_code);
+
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $backdate]))
+            ->assertOk()
+            ->assertSee('name="order_number"', false)
+            ->assertSee('name="platform_code"', false)
+            ->assertSee('#150')
+            ->assertSee('Ayam Bakar Pusat')
+            ->assertSee('Toko Pusat')
+            ->assertSee('/images/platforms/shopeefood_icon.svg', false)
+            ->assertSee('text-[17px]', false);
+
+        $this->actingAs($user)->put(route('app.sales.update', $savedSale), [
+            'order_number' => '#152',
+            'platform_code' => 'grabfood',
+            'qty' => 3,
+        ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $this->assertSame('#152', $savedSale->fresh()->order_number);
+        $this->assertSame('grabfood', $savedSale->fresh()->platform_code);
+        $this->assertSame(3, $savedSale->fresh()->qty);
+
+        // Catat & ubah refund juga wajib menyimpan platform_code + tampilkan logo platform
+        $this->actingAs($user)->post(route('app.refunds.store'), [
+            'sale_date' => $backdate,
+            'product_id' => $menuPusat->id,
+            'platform_code' => 'gofood',
+            'qty' => 1,
+            'customer_name' => 'Anggie',
+            'order_number' => '#RF-150',
+            'manual_refund_idr' => 25000,
+        ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $savedRefund = \App\Models\DailyRefund::query()->latest('id')->firstOrFail();
+        $this->assertSame('gofood', $savedRefund->platform_code);
+
+        $this->actingAs($user)->put(route('app.refunds.update', $savedRefund), [
+            'product_id' => $menuPusat->id,
+            'platform_code' => 'maxim',
+            'qty' => 1,
+            'customer_name' => 'Anggie',
+            'order_number' => '#RF-151',
+            'manual_refund_idr' => 25000,
+        ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $this->assertSame('maxim', $savedRefund->fresh()->platform_code);
+
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $backdate]))
+            ->assertOk()
+            ->assertSee('/images/platforms/grabfood_green.png', false)
+            ->assertSee('/images/platforms/maxim_badge.png', false);
+
+        // 2. Tambah Cabang ke-2: di /app/penjualan wajib pilih toko dulu (saleStoreTab: "")
+        $cabang = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Toko Cabang',
+            'is_default' => false,
+        ]);
+
+        $menuCabang = Product::query()->create([
+            'business_profile_id' => $cabang->id,
+            'name' => 'Es Teh Cabang',
+            'category' => 'Minuman',
+            'offline_price_idr' => 8000,
+            'cached_hpp_idr' => 3000,
+        ]);
+
+        $multiSalesPage = $this->actingAs($user)->get(route('app.sales.index'));
+        $multiSalesPage->assertOk()
+            ->assertSee("saleStoreTab: ''", false)
+            ->assertSee("refundStoreTab: ''", false)
+            ->assertSee('Toko Pusat')
+            ->assertSee('Toko Cabang')
+            ->assertDontSee('/storage/store-photos/toko-cabang.webp', false)
+            ->assertSee('Ayam Bakar Pusat')
+            ->assertSee('Es Teh Cabang')
+            ->assertDontSee('<select name="product_id"', false);
+
+        // Bila toko cabang punya logo foto, toko cabang tampil sebagai logo (sedangkan Toko Pusat tanpa foto tetap nama toko)
+        $cabang->update(['photo_path' => 'store-photos/toko-cabang.webp']);
+        $this->actingAs($user)->post(route('app.sales.store'), [
+            'sale_date' => $backdate,
+            'product_id' => $menuCabang->id,
+            'order_number' => '#153',
+            'platform_code' => 'gofood',
+            'qty' => 1,
+        ])->assertRedirect(route('app.sales.index', ['date' => $backdate]));
+
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $backdate]))
+            ->assertOk()
+            ->assertSee('/storage/store-photos/toko-cabang.webp', false)
+            ->assertSee('/images/platforms/gofood_icon.svg', false)
+            ->assertSee('Toko Pusat');
+
+        // 3. Arus Kas: input bisa pilih tanggal bebas (backdate 2 hari lalu), & tidak ada HPP/pendapatan Menu 3/total
+        $this->actingAs($user)->post(route('app.cashflow.store'), [
+            'business_profile_id' => $cabang->id,
+            'cash_date' => $backdate,
+            'entry_type' => 'keluar',
+            'expense_category' => 'operational',
+            'platform_code' => 'offline',
+            'description' => 'Beli Es Kristal Backdate',
+            'qty' => 3,
+            'unit_choice' => 'Pack',
+            'amount_idr' => 30000,
+        ])->assertRedirect(route('app.cashflow.index', ['date' => $backdate]));
+
+        $this->actingAs($user)->get(route('app.cashflow.index', ['date' => $backdate]))
+            ->assertOk()
+            ->assertSee('type="date"', false)
+            ->assertSee('name="cash_date"', false)
+            ->assertSee('Beli Es Kristal Backdate')
+            ->assertDontSee('Ayam Bakar Pusat (2 Porsi)')
+            ->assertDontSee('Estimasi Pendapatan')
+            ->assertDontSee('Info Modal HPP Terpakai')
+            ->assertDontSee('Saldo Kas Akhir')
+            ->assertDontSee('Total Pemasukan')
+            ->assertDontSee('Total Pengeluaran');
     }
 }

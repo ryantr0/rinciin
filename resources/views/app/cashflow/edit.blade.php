@@ -34,6 +34,17 @@
                 <input type="hidden" name="unit_name" :value="effectiveUnitName">
 
                 <div>
+                    <label for="cashflow-edit-date" class="block text-xs font-normal text-[#18181B] mb-1.5">Tanggal Transaksi</label>
+                    <input id="cashflow-edit-date"
+                           type="date"
+                           name="cash_date"
+                           value="{{ old('cash_date', $entry->cash_date->toDateString()) }}"
+                           max="{{ now()->toDateString() }}"
+                           required
+                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] tabular-nums focus:border-[#EA580C] outline-none">
+                </div>
+
+                <div>
                     <label class="block text-xs font-normal text-[#18181B] mb-1.5">Jenis Transaksi</label>
                     <div class="grid grid-cols-2 gap-2.5">
                         <button type="button" @click="entryType = 'masuk'"

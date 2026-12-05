@@ -219,6 +219,7 @@ class CashflowController extends Controller
         $platformKeys = implode(',', array_keys(CashflowEntry::platformOptions()));
 
         $validated = $request->validate([
+            'cash_date' => ['nullable', 'date', 'before_or_equal:today'],
             'entry_type' => ['required', 'in:masuk,keluar'],
             'expense_category' => ['nullable', 'in:operational,cogs_purchase'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
@@ -233,6 +234,7 @@ class CashflowController extends Controller
             : CashflowExpenseCategory::from($validated['expense_category'] ?? 'operational');
 
         $entry->update([
+            'cash_date' => $validated['cash_date'] ?? $entry->cash_date->toDateString(),
             'entry_type' => CashflowEntryType::from($validated['entry_type']),
             'expense_category' => $category,
             'platform_code' => $validated['platform_code'] ?? $entry->platform_code ?? 'offline',

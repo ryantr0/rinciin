@@ -11,31 +11,30 @@
          expenseCategory: '{{ old('expense_category', 'operational') }}',
          platformCode: '{{ old('platform_code', 'offline') }}',
          unitChoice: '{{ old('unit_choice', $units->first()?->name ?? 'Kg') }}',
-         amount: {{ (int) old('amount_idr', 0) }},
-         baseIn: {{ (int) $summary['total_kas_masuk'] }},
-         baseOut: {{ (int) $summary['total_kas_keluar_riil'] }},
-         get previewIn() {
-             return this.entryType === 'masuk' ? this.baseIn + (parseInt(this.amount || 0, 10) || 0) : this.baseIn;
-         },
-         get previewOut() {
-             return this.entryType === 'keluar' ? this.baseOut + (parseInt(this.amount || 0, 10) || 0) : this.baseOut;
-         },
-         fmt(n) {
-             return parseInt(n || 0, 10).toLocaleString('id-ID');
-         }
+         amount: {{ (int) old('amount_idr', 0) }}
      }">
     <div class="flex items-center justify-between gap-2">
         <h2 class="font-normal text-base text-[#18181B]">Input Arus Kas (Detail Qty &amp; Satuan)</h2>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">{{ $date->translatedFormat('d M Y') }}</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Masuk &amp; Keluar</span>
     </div>
 
     <form method="POST" action="{{ route('app.cashflow.store') }}" class="space-y-4">
         @csrf
-        <input type="hidden" name="cash_date" value="{{ $date->toDateString() }}">
         <input type="hidden" name="business_profile_id" :value="formStoreId">
         <input type="hidden" name="entry_type" :value="entryType">
         <input type="hidden" name="expense_category" :value="expenseCategory">
         <input type="hidden" name="platform_code" :value="platformCode">
+
+        <div>
+            <label for="cashflow-input-date" class="block text-xs font-normal text-[#18181B] mb-1.5">Tanggal Transaksi</label>
+            <input id="cashflow-input-date"
+                   type="date"
+                   name="cash_date"
+                   value="{{ old('cash_date', $date->toDateString()) }}"
+                   max="{{ now()->toDateString() }}"
+                   required
+                   class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] tabular-nums outline-none focus:border-[#EA580C]">
+        </div>
 
         @if ($storesCount > 0)
             <div>
@@ -77,13 +76,13 @@
                         :class="expenseCategory === 'operational' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
                         class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                     Operasional / Gas / Lainnya
-                    <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas &amp; Laba</span>
+                    <span class="block text-[10px] font-normal text-[#71717A]">Pengeluaran operasional</span>
                 </button>
                 <button type="button" @click="expenseCategory = 'cogs_purchase'"
                         :class="expenseCategory === 'cogs_purchase' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
                         class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                     Belanja Bahan Baku / Stok
-                    <span class="block text-[10px] font-normal text-[#71717A]">Memotong Kas Riil saja</span>
+                    <span class="block text-[10px] font-normal text-[#71717A]">Belanja bahan &amp; stok</span>
                 </button>
             </div>
         </div>
@@ -144,21 +143,6 @@
                 <input type="number" name="amount_idr" x-model.number="amount" min="100" required
                        :class="entryType === 'keluar' ? 'text-[#DC2626]' : 'text-[#15803D]'"
                        class="w-full h-full px-3 text-sm sm:text-[15px] font-medium tabular-nums outline-none">
-            </div>
-        </div>
-
-        {{-- Live Preview Box: Hijau untuk Uang Masuk, Merah untuk Uang Keluar --}}
-        <div class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] p-3.5 space-y-2">
-            <div class="text-[11px] font-medium uppercase text-[#52525B]">Total Pemasukan &amp; Pengeluaran Hari Ini</div>
-            <div class="grid grid-cols-2 gap-2.5">
-                <div class="rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] p-3">
-                    <div class="text-xs text-[#15803D]">Total Pemasukan</div>
-                    <div class="text-[15px] font-medium text-[#16A34A] tabular-nums mt-0.5">+Rp <span x-text="fmt(previewIn)"></span></div>
-                </div>
-                <div class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
-                    <div class="text-xs text-[#991B1B]">Total Pengeluaran</div>
-                    <div class="text-[15px] font-medium text-[#DC2626] tabular-nums mt-0.5">-Rp <span x-text="fmt(previewOut)"></span></div>
-                </div>
             </div>
         </div>
 

@@ -39,6 +39,7 @@ class SalesController extends Controller
             'summary' => $ledger->summaryForDate($storeScope['scope'], $date),
             'calendar' => $ledger->salesCalendarMonth($storeScope['scope'], $date),
             'products' => $products,
+            'platformOptions' => DailySale::salesPlatformOptions(),
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
         ]);
@@ -66,6 +67,7 @@ class SalesController extends Controller
             'targetStore' => $storeScope['target_store'],
             'summary' => $ledger->summaryForDate($storeScope['scope'], $date),
             'products' => $products,
+            'platformOptions' => DailySale::salesPlatformOptions(),
             'isPro' => $user->isProActive(),
             'remainingSalesQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_SALES),
         ]);
@@ -82,9 +84,13 @@ class SalesController extends Controller
             ]);
         }
 
+        $platformKeys = implode(',', array_keys(DailySale::platformOptions()));
+
         $validated = $request->validate([
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
             'product_id' => ['required', 'integer'],
+            'order_number' => ['nullable', 'string', 'max:60'],
+            'platform_code' => ['nullable', "in:{$platformKeys}"],
             'qty' => ['required', 'integer', 'min:1', 'max:100000'],
         ], [
             'product_id.required' => 'Pilih menu yang terjual.',
@@ -114,6 +120,8 @@ class SalesController extends Controller
             'business_profile_id' => $product->business_profile_id,
             'product_id' => $product->id,
             'product_name_snapshot' => $product->name,
+            'order_number' => filled($validated['order_number'] ?? null) ? trim((string) $validated['order_number']) : null,
+            'platform_code' => $validated['platform_code'] ?? 'offline',
             'sale_date' => $validated['sale_date'],
             'qty' => $qty,
             'unit_offline_price_idr' => $unitPrice,
@@ -135,6 +143,7 @@ class SalesController extends Controller
 
         return view('app.sales.edit-sale', [
             'sale' => $sale->load('businessProfile'),
+            'platformOptions' => DailySale::salesPlatformOptions(),
         ]);
     }
 
@@ -151,7 +160,11 @@ class SalesController extends Controller
     {
         abort_if(! $request->user()->ownsBusinessProfileId((int) $sale->business_profile_id), 403);
 
+        $platformKeys = implode(',', array_keys(DailySale::platformOptions()));
+
         $validated = $request->validate([
+            'order_number' => ['nullable', 'string', 'max:60'],
+            'platform_code' => ['nullable', "in:{$platformKeys}"],
             'qty' => ['required', 'integer', 'min:1', 'max:100000'],
         ]);
 
@@ -159,11 +172,19 @@ class SalesController extends Controller
         $totalOmzet = $qty * $sale->unit_offline_price_idr;
         $totalProfit = $totalOmzet - ($qty * $sale->unit_hpp_idr);
 
-        $sale->update([
+        $updatePayload = [
             'qty' => $qty,
             'total_omzet_idr' => $totalOmzet,
             'total_profit_idr' => $totalProfit,
-        ]);
+        ];
+        if (array_key_exists('order_number', $validated)) {
+            $updatePayload['order_number'] = filled($validated['order_number']) ? trim((string) $validated['order_number']) : null;
+        }
+        if (array_key_exists('platform_code', $validated) && filled($validated['platform_code'])) {
+            $updatePayload['platform_code'] = $validated['platform_code'];
+        }
+
+        $sale->update($updatePayload);
 
         return redirect()
             ->route('app.sales.index', ['date' => $sale->sale_date->toDateString()])
@@ -195,6 +216,8 @@ class SalesController extends Controller
             ]);
         }
 
+        $platformKeys = implode(',', array_keys(DailyRefund::platformOptions()));
+
         $validated = $request->validate([
             'business_profile_id' => ['nullable', 'integer'],
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
@@ -203,6 +226,7 @@ class SalesController extends Controller
             'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'customer_name' => ['required', 'string', 'max:100'],
             'order_number' => ['required', 'string', 'max:60'],
+            'platform_code' => ['nullable', "in:{$platformKeys}"],
             'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
         ], [
             'product_id.required_without' => 'Pilih menu yang direfund.',
@@ -242,6 +266,7 @@ class SalesController extends Controller
             'qty' => $qty,
             'customer_name' => trim($validated['customer_name']),
             'order_number' => trim($validated['order_number']),
+            'platform_code' => $validated['platform_code'] ?? 'offline',
             'manual_refund_idr' => (int) $validated['manual_refund_idr'],
         ]);
 
@@ -260,6 +285,7 @@ class SalesController extends Controller
         return view('app.sales.edit-refund', [
             'refund' => $refund->load('businessProfile'),
             'products' => $refund->businessProfile->products()->orderBy('name')->get(),
+            'platformOptions' => DailyRefund::salesPlatformOptions(),
         ]);
     }
 
@@ -277,12 +303,15 @@ class SalesController extends Controller
         $user = $request->user();
         abort_if(! $user->ownsBusinessProfileId((int) $refund->business_profile_id), 403);
 
+        $platformKeys = implode(',', array_keys(DailyRefund::platformOptions()));
+
         $validated = $request->validate([
             'product_id' => ['required_without:item_note', 'nullable', 'integer'],
             'item_note' => ['required_without:product_id', 'nullable', 'string', 'max:150'],
             'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'customer_name' => ['required', 'string', 'max:100'],
             'order_number' => ['required', 'string', 'max:60'],
+            'platform_code' => ['nullable', "in:{$platformKeys}"],
             'manual_refund_idr' => ['required', 'integer', 'min:100', 'max:100000000'],
         ]);
 
@@ -301,14 +330,19 @@ class SalesController extends Controller
             $itemNote = "{$owned->name} ({$qty} porsi)";
         }
 
-        $refund->update([
+        $refundPayload = [
             'product_id' => $productId,
             'qty' => $qty,
             'item_note' => $itemNote,
             'customer_name' => trim($validated['customer_name']),
             'order_number' => trim($validated['order_number']),
             'manual_refund_idr' => (int) $validated['manual_refund_idr'],
-        ]);
+        ];
+        if (array_key_exists('platform_code', $validated) && filled($validated['platform_code'])) {
+            $refundPayload['platform_code'] = $validated['platform_code'];
+        }
+
+        $refund->update($refundPayload);
 
         return redirect()
             ->route('app.sales.index', ['date' => $refund->sale_date->toDateString()])
