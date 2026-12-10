@@ -190,14 +190,14 @@
                                     $saleUrl = route('app.sales.index', ['date' => $firstSale->sale_date->toDateString()]);
                                 @endphp
                                 <a href="{{ $saleUrl }}"
-                                   class="block p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] transition text-xs space-y-1">
+                                   class="block p-3 rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#FED7AA] transition text-xs space-y-1">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                                             @if ($firstSale->order_number)
                                                 <span class="font-normal text-sm text-[#18181B] tabular-nums">{{ $firstSale->order_number }}</span>
                                             @endif
                                             @include('app.sales.partials.origin-badges', ['entry' => $firstSale, 'tone' => 'sale', 'compact' => true])
-                                            <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">Penjualan</span>
+                                            <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] font-normal text-[#15803D]">Penjualan</span>
                                             @if ($firstSale->resolvedTimeLabel() !== '-')
                                                 <span class="text-[10px] text-[#52525B] tabular-nums">{{ $firstSale->resolvedTimeLabel() }} WIB</span>
                                             @endif
@@ -211,7 +211,7 @@
                                             @endif
                                             {{ $group->map(fn ($s) => $s->product_name_snapshot.' ('.$s->qty.' porsi)')->implode(', ') }}
                                         </span>
-                                        <span class="text-[#15803D] shrink-0 whitespace-nowrap">{{ $groupQty }} porsi · Detail ›</span>
+                                        <span class="text-[#EA580C] shrink-0 whitespace-nowrap">{{ $groupQty }} porsi · Detail ›</span>
                                     </div>
                                 </a>
                             @endforeach

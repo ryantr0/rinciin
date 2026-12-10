@@ -385,11 +385,11 @@
                             <button type="button"
                                     @click="simShowExtended = !simShowExtended"
                                     class="w-full h-9 px-3 rounded-xl border border-[#E4E4E7] bg-white flex items-center justify-between text-xs text-[#52525B] cursor-pointer">
-                                <span>Promo Mandiri, Iklan &amp; Lainnya</span>
+                                <span>Iklan &amp; Layanan Lainnya</span>
                                 <span x-text="simShowExtended ? '−' : '+'"></span>
                             </button>
                             <div x-show="simShowExtended" x-cloak class="space-y-1.5">
-                                @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => ! $c->is_mandatory && $c->campaign_group !== 'co_funding') as $camp)
+                                @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => ! $c->is_mandatory && in_array($c->campaign_group, ['ads', 'other'], true)) as $camp)
                                     @php $campPlatformCode = $camp->platform?->code ?? ''; @endphp
                                     <label x-show="isCampForSimPlatform('{{ $campPlatformCode }}')"
                                            x-cloak

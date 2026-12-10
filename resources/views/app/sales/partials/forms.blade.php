@@ -131,9 +131,6 @@
          get totalSaleQty() {
              return this.selectedSaleItems.reduce((sum, item) => sum + item.qty, 0);
          },
-         get estimasiOmzet() {
-             return this.selectedSaleItems.reduce((sum, item) => sum + (item.price * item.qty), 0);
-         },
          get refundProducts() {
              if (!this.refundStoreTab) return [];
              const tid = Number(this.refundStoreTab);
@@ -162,14 +159,14 @@
          }
      }">
 
-    {{-- 1. Tambah Menu Terjual (Bisa Pilih Banyak Menu + Porsi di Samping Tiap Menu) --}}
-    <div class="bg-white rounded-2xl border border-[#FED7AA] p-4 sm:p-5 space-y-4">
+    {{-- 1. Tambah Menu Terjual (Card Input Pemasukan: Hijau) --}}
+    <div class="bg-[#DCFCE7] rounded-2xl border-2 border-[#16A34A] p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
-                <span class="w-6 h-6 rounded-full bg-[#EA580C] text-white text-xs font-normal flex items-center justify-center shrink-0">1</span>
-                <h3 class="font-normal text-[15px] text-[#18181B]">Tambah Menu Terjual</h3>
+                <span class="w-6 h-6 rounded-full bg-[#16A34A] text-white text-xs font-normal flex items-center justify-center shrink-0">1</span>
+                <h3 class="font-normal text-[15px] text-[#15803D]">Tambah Menu Terjual</h3>
             </div>
-            <span class="text-xs text-[#C2410C] shrink-0" x-show="selectedSaleItems.length > 0" x-cloak x-text="selectedSaleItems.length + ' menu · ' + totalSaleQty + ' porsi'"></span>
+            <span class="text-xs text-[#15803D] shrink-0" x-show="selectedSaleItems.length > 0" x-cloak x-text="selectedSaleItems.length + ' menu · ' + totalSaleQty + ' porsi'"></span>
         </div>
 
         @if ($products->isEmpty())
@@ -199,7 +196,7 @@
                                name="order_number"
                                maxlength="60"
                                value="{{ old('form_scope') === 'sale' ? old('order_number') : '' }}"
-                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
+                               class="w-full h-11 px-3.5 rounded-xl border border-[#86EFAC] bg-white text-sm font-normal text-[#18181B] focus:border-[#16A34A] outline-none">
                     </div>
                     <x-time-input name="sale_time" id="sale-input-time" label="Jam Transaksi" :value="old('form_scope') === 'sale' ? old('sale_time') : null" />
                 </div>
@@ -215,7 +212,7 @@
                                         aria-label="{{ $st->business_name_optional }}"
                                         :aria-selected="(saleStoreTab === '{{ $st->id }}').toString()"
                                         @click="selectSaleStore({{ $st->id }})"
-                                        :class="saleStoreTab === '{{ $st->id }}' ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
+                                        :class="saleStoreTab === '{{ $st->id }}' ? 'bg-[#16A34A] text-white border-[#16A34A]' : 'bg-white text-[#52525B] border-[#BBF7D0] hover:border-[#16A34A]/60'"
                                         class="h-9 {{ $st->photoUrl() ? 'px-2' : 'px-3.5' }} rounded-full border text-xs font-normal inline-flex items-center justify-center transition cursor-pointer">
                                     @if ($st->photoUrl())
                                         <img src="{{ $st->photoUrl() }}" alt="{{ $st->business_name_optional }}" class="w-6 h-6 rounded-full object-cover shrink-0">
@@ -231,14 +228,14 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <label class="block text-[13px] font-normal text-[#18181B]">2. Pilih Menu <span class="text-[#71717A]">(Bisa lebih dari 1)</span></label>
-                        <span x-show="saleStoreTab !== ''" class="text-[11px] text-[#71717A]" x-text="selectedSaleItems.length > 0 ? (selectedSaleItems.length + ' dipilih · ' + totalSaleQty + ' porsi') : (saleProducts.length + ' menu')"></span>
+                        <span x-show="saleStoreTab !== ''" class="text-[11px] text-[#15803D]" x-text="selectedSaleItems.length > 0 ? (selectedSaleItems.length + ' dipilih · ' + totalSaleQty + ' porsi') : (saleProducts.length + ' menu')"></span>
                     </div>
 
-                    <div x-show="saleStoreTab === ''" x-cloak class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] px-3.5 py-3 text-xs text-[#71717A]">
+                    <div x-show="saleStoreTab === ''" x-cloak class="rounded-xl bg-white border border-[#BBF7D0] px-3.5 py-3 text-xs text-[#71717A]">
                         Pilih toko di atas dulu agar daftar menu dari toko tersebut muncul.
                     </div>
 
-                    <div x-show="saleStoreTab !== '' && saleProducts.length === 0" x-cloak class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-3.5 py-3 text-xs text-[#C2410C] flex items-center justify-between gap-2">
+                    <div x-show="saleStoreTab !== '' && saleProducts.length === 0" x-cloak class="rounded-xl bg-white border border-[#BBF7D0] px-3.5 py-3 text-xs text-[#15803D] flex items-center justify-between gap-2">
                         <span>Toko ini belum memiliki menu aktif.</span>
                         <a href="{{ route('app.products.index') }}" class="underline shrink-0">+ Tambah Menu</a>
                     </div>
@@ -250,12 +247,12 @@
                         <template x-for="prodItem in saleProducts" :key="'sale-tab-' + prodItem.id">
                             <div @click="toggleSaleProduct(prodItem.id)"
                                  :class="saleQtyFor(prodItem.id) > 0
-                                     ? 'border-2 border-[#EA580C] bg-[#FFF7ED]'
-                                     : 'border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FED7AA]'"
+                                     ? 'border-2 border-[#16A34A] bg-white'
+                                     : 'border border-[#BBF7D0] bg-white/80 hover:border-[#16A34A]'"
                                  class="px-3 py-2.5 rounded-xl transition cursor-pointer flex items-center justify-between gap-2.5">
                                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                                     <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition"
-                                          :class="saleQtyFor(prodItem.id) > 0 ? 'bg-[#EA580C] border-[#EA580C] text-white' : 'bg-white border-[#D4D4D8] text-transparent'">
+                                          :class="saleQtyFor(prodItem.id) > 0 ? 'bg-[#16A34A] border-[#16A34A] text-white' : 'bg-white border-[#D4D4D8] text-transparent'">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                                         </svg>
@@ -270,19 +267,19 @@
                                     <button type="button"
                                             @click="decrementSaleProduct(prodItem.id)"
                                             aria-label="Kurangi porsi"
-                                            class="w-7 h-7 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#EA580C] font-normal text-sm text-[#18181B] flex items-center justify-center cursor-pointer transition">-</button>
+                                            class="w-7 h-7 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#16A34A] font-normal text-sm text-[#18181B] flex items-center justify-center cursor-pointer transition">-</button>
                                     <input type="number"
                                            min="0"
                                            max="100000"
                                            aria-label="Jumlah porsi menu"
                                            :value="saleQtyFor(prodItem.id)"
                                            @input="setSaleProductQty(prodItem.id, $event.target.value)"
-                                           :class="saleQtyFor(prodItem.id) > 0 ? 'text-[#C2410C]' : 'text-[#71717A]'"
-                                           class="w-10 h-7 text-center font-normal text-xs sm:text-sm tabular-nums bg-white border border-[#E4E4E7] rounded-lg outline-none focus:border-[#EA580C]">
+                                           :class="saleQtyFor(prodItem.id) > 0 ? 'text-[#15803D]' : 'text-[#71717A]'"
+                                           class="w-10 h-7 text-center font-normal text-xs sm:text-sm tabular-nums bg-white border border-[#E4E4E7] rounded-lg outline-none focus:border-[#16A34A]">
                                     <button type="button"
                                             @click="incrementSaleProduct(prodItem.id)"
                                             aria-label="Tambah porsi"
-                                            class="w-7 h-7 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] hover:bg-[#FFEDD5] font-normal text-sm text-[#C2410C] flex items-center justify-center cursor-pointer transition">+</button>
+                                            class="w-7 h-7 rounded-lg bg-[#F0FDF4] border border-[#86EFAC] hover:bg-[#DCFCE7] font-normal text-sm text-[#15803D] flex items-center justify-center cursor-pointer transition">+</button>
                                 </div>
                             </div>
                         </template>
@@ -299,7 +296,7 @@
                                     role="radio"
                                     :aria-checked="(salePlatformCode === '{{ $opt['code'] }}').toString()"
                                     @click="salePlatformCode = '{{ $opt['code'] }}'"
-                                    :class="salePlatformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
+                                    :class="salePlatformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#16A34A] bg-white text-[#15803D]' : 'border border-[#BBF7D0] bg-white/80 text-[#18181B] hover:border-[#16A34A]'"
                                     class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
                                 <span class="rinciin-logo-plate w-5 h-5 rounded bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
                                     <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-3.5 h-3.5 object-contain">
@@ -310,16 +307,7 @@
                     </div>
                 </div>
 
-                <div class="h-11 px-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-between gap-2">
-                    <span class="text-xs sm:text-[13px] font-normal text-[#18181B]">
-                        Estimasi Omzet <span class="text-[11px] text-[#71717A]" x-show="totalSaleQty > 0" x-cloak x-text="'(' + selectedSaleItems.length + ' menu · ' + totalSaleQty + ' porsi)'"></span>
-                    </span>
-                    <span class="font-normal text-sm sm:text-[15px] text-[#C2410C] tabular-nums">
-                        Rp <span x-text="fmt(estimasiOmzet)"></span>
-                    </span>
-                </div>
-
-                <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-11 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-normal text-sm transition cursor-pointer">
                     + Simpan Menu Terjual
                 </button>
                 @if (!($isPro ?? true))
@@ -331,15 +319,15 @@
         @endif
     </div>
 
-    {{-- 2. Menu Direfund (Bisa Pilih Banyak Menu + Porsi di Samping Tiap Menu) --}}
-    <div class="bg-white rounded-2xl border border-[#FECACA] p-4 sm:p-5 space-y-4">
+    {{-- 2. Menu Direfund (Card Input Refund: Merah) --}}
+    <div class="bg-[#FEE2E2] rounded-2xl border-2 border-[#DC2626] p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <span class="w-6 h-6 rounded-full bg-[#DC2626] text-white text-xs font-normal flex items-center justify-center shrink-0">2</span>
-                <h3 class="font-normal text-[15px] text-[#18181B]">Menu Direfund</h3>
+                <h3 class="font-normal text-[15px] text-[#991B1B]">Menu Direfund</h3>
             </div>
             <span class="text-xs text-[#DC2626] shrink-0" x-show="selectedRefundItems.length > 0" x-cloak x-text="selectedRefundItems.length + ' menu · ' + totalRefundQty + ' porsi'"></span>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA] shrink-0" x-show="selectedRefundItems.length === 0">Otomatis dari Menu</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-white text-[#DC2626] border border-[#FCA5A5] shrink-0" x-show="selectedRefundItems.length === 0">Otomatis dari Menu</span>
         </div>
 
         @if ($products->isEmpty())
@@ -396,7 +384,7 @@
                                         aria-label="{{ $st->business_name_optional }}"
                                         :aria-selected="(refundStoreTab === '{{ $st->id }}').toString()"
                                         @click="selectRefundStore({{ $st->id }})"
-                                        :class="refundStoreTab === '{{ $st->id }}' ? 'bg-[#DC2626] text-white border-[#DC2626]' : 'bg-[#FAFAFA] text-[#52525B] border-[#E4E4E7] hover:border-[#DC2626]/50'"
+                                        :class="refundStoreTab === '{{ $st->id }}' ? 'bg-[#DC2626] text-white border-[#DC2626]' : 'bg-white text-[#52525B] border-[#FCA5A5] hover:border-[#DC2626]'"
                                         class="h-9 {{ $st->photoUrl() ? 'px-2' : 'px-3.5' }} rounded-full border text-xs font-normal inline-flex items-center justify-center transition cursor-pointer">
                                     @if ($st->photoUrl())
                                         <img src="{{ $st->photoUrl() }}" alt="{{ $st->business_name_optional }}" class="w-6 h-6 rounded-full object-cover shrink-0">
@@ -415,11 +403,11 @@
                         <span x-show="refundStoreTab !== ''" class="text-[11px] text-[#71717A]" x-text="selectedRefundItems.length > 0 ? (selectedRefundItems.length + ' dipilih · ' + totalRefundQty + ' porsi') : (refundProducts.length + ' menu')"></span>
                     </div>
 
-                    <div x-show="refundStoreTab === ''" x-cloak class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] px-3.5 py-3 text-xs text-[#71717A]">
+                    <div x-show="refundStoreTab === ''" x-cloak class="rounded-xl bg-white border border-[#FCA5A5] px-3.5 py-3 text-xs text-[#71717A]">
                         Pilih toko di atas dulu agar daftar menu dari toko tersebut muncul.
                     </div>
 
-                    <div x-show="refundStoreTab !== '' && refundProducts.length === 0" x-cloak class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-3 text-xs text-[#DC2626] flex items-center justify-between gap-2">
+                    <div x-show="refundStoreTab !== '' && refundProducts.length === 0" x-cloak class="rounded-xl bg-white border border-[#FCA5A5] px-3.5 py-3 text-xs text-[#DC2626] flex items-center justify-between gap-2">
                         <span>Toko ini belum memiliki menu aktif.</span>
                         <a href="{{ route('app.products.index') }}" class="underline shrink-0">+ Tambah Menu</a>
                     </div>
@@ -431,8 +419,8 @@
                         <template x-for="prodItem in refundProducts" :key="'refund-tab-' + prodItem.id">
                             <div @click="toggleRefundProduct(prodItem.id)"
                                  :class="refundQtyFor(prodItem.id) > 0
-                                     ? 'border-2 border-[#DC2626] bg-[#FEF2F2]'
-                                     : 'border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FECACA]'"
+                                     ? 'border-2 border-[#DC2626] bg-white'
+                                     : 'border border-[#FCA5A5] bg-white/80 hover:border-[#DC2626]'"
                                  class="px-3 py-2.5 rounded-xl transition cursor-pointer flex items-center justify-between gap-2.5">
                                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                                     <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition"
@@ -480,7 +468,7 @@
                                     role="radio"
                                     :aria-checked="(refundPlatformCode === '{{ $opt['code'] }}').toString()"
                                     @click="refundPlatformCode = '{{ $opt['code'] }}'"
-                                    :class="refundPlatformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FECACA]'"
+                                    :class="refundPlatformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#DC2626] bg-white text-[#DC2626]' : 'border border-[#FCA5A5] bg-white/80 text-[#18181B] hover:border-[#DC2626]'"
                                     class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
                                 <span class="rinciin-logo-plate w-5 h-5 rounded bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
                                     <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-3.5 h-3.5 object-contain">
@@ -499,7 +487,7 @@
                     <x-rupiah-input name="manual_refund_idr" :value="(int) ($initialRefundDefault ?? 0)" accent="red" required />
                 </div>
 
-                <button type="submit" class="w-full h-11 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-11 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-normal text-sm transition cursor-pointer">
                     + Simpan Produk Direfund
                 </button>
             </form>

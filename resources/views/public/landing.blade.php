@@ -196,13 +196,13 @@
                                                     @click="showExtendedPromos = !showExtendedPromos"
                                                     class="w-full h-8 px-2.5 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] flex items-center justify-between text-[10px] font-medium text-[#52525B] cursor-pointer">
                                                 <span class="flex items-center gap-1.5 min-w-0">
-                                                    <span class="truncate">Promo Mandiri, Iklan &amp; Lainnya</span>
+                                                    <span class="truncate">Iklan &amp; Layanan Lainnya</span>
                                                     <span x-show="extendedCount > 0" class="px-1.5 py-0.2 rounded-full bg-[#FFF7ED] text-[#C2410C]" x-text="extendedCount"></span>
                                                 </span>
                                                 <span x-text="showExtendedPromos ? '−' : '+'"></span>
                                             </button>
                                             <div x-show="showExtendedPromos" x-cloak class="space-y-1 pt-0.5">
-                                                @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => ! $c->is_mandatory && $c->campaign_group !== 'co_funding') as $camp)
+                                                @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => ! $c->is_mandatory && in_array($c->campaign_group, ['ads', 'other'], true)) as $camp)
                                                     @php $campPlatformCode = $camp->platform?->code ?? ''; @endphp
                                                     <label x-show="isCampaignForPlatform('{{ $campPlatformCode }}')"
                                                            x-cloak
@@ -1447,13 +1447,13 @@
             },
             hasExtendedForPlatform() {
                 return this.campaignMeta.some(c =>
-                    !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform)
+                    !c.is_mandatory && (c.campaign_group === 'ads' || c.campaign_group === 'other') && this.isCampaignForPlatform(c.platform)
                 );
             },
             get extendedCount() {
                 const extIds = new Set(
                     this.campaignMeta
-                        .filter(c => !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform))
+                        .filter(c => !c.is_mandatory && (c.campaign_group === 'ads' || c.campaign_group === 'other') && this.isCampaignForPlatform(c.platform))
                         .map(c => c.id)
                 );
                 return this.campaignIds.filter(id => extIds.has(id)).length;

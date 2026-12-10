@@ -23,9 +23,9 @@
 
         <div class="space-y-2">
             @foreach ($rows as $row)
-                <div class="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 flex items-center justify-between gap-2.5">
+                <div class="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2.5 flex items-center justify-between gap-2.5">
                     <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                        <span class="rinciin-logo-plate w-8 h-8 rounded-lg bg-white border border-[#BBF7D0] flex items-center justify-center shrink-0">
+                        <span class="rinciin-logo-plate w-8 h-8 rounded-lg bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
                             <img src="{{ $row['logo'] }}" alt="{{ $row['name'] }}" class="w-5 h-5 object-contain">
                         </span>
                         <div class="min-w-0 flex-1">
@@ -70,7 +70,7 @@
                             <div class="text-xs sm:text-sm font-normal text-[#15803D] tabular-nums whitespace-nowrap">
                                 +Rp {{ number_format($row['sales_omzet_idr'], 0, ',', '.') }}
                             </div>
-                            <div class="text-[10px] text-[#15803D] bg-white/80 border border-[#BBF7D0] px-1.5 py-0.5 rounded-md inline-block mt-0.5 tabular-nums whitespace-nowrap">
+                            <div class="text-[10px] text-[#C2410C] bg-white border border-[#FED7AA] px-1.5 py-0.5 rounded-md inline-block mt-0.5 tabular-nums whitespace-nowrap">
                                 Laba +Rp {{ number_format($row['sales_profit_idr'], 0, ',', '.') }}
                             </div>
                         @endif

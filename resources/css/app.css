@@ -1095,12 +1095,22 @@ html[data-rinciin-mode="dark"] [data-rinciin-app] .bg-\[\#F0FDF4\] {
   background-color: rgba(22, 163, 74, 0.12);
 }
 
+html[data-rinciin-mode="dark"] [data-rinciin-app] .bg-\[\#DCFCE7\],
 html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#DCFCE7\]:hover {
-  background-color: rgba(22, 163, 74, 0.22);
+  background-color: rgba(22, 163, 74, 0.20);
+}
+
+html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#BBF7D0\]:hover {
+  background-color: rgba(22, 163, 74, 0.30);
 }
 
 html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#BBF7D0\] {
   border-color: rgba(34, 197, 94, 0.30);
+}
+
+html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#86EFAC\],
+html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#16A34A\] {
+  border-color: rgba(34, 197, 94, 0.50);
 }
 
 html[data-rinciin-mode="dark"] [data-rinciin-app] .text-\[\#15803D\] {
@@ -1117,13 +1127,23 @@ html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#FEF2F2\]:hover 
   background-color: rgba(220, 38, 38, 0.12);
 }
 
+html[data-rinciin-mode="dark"] [data-rinciin-app] .bg-\[\#FEE2E2\],
 html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#FEE2E2\]:hover,
 html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#FEE2E2\]\/60:hover {
-  background-color: rgba(220, 38, 38, 0.22);
+  background-color: rgba(220, 38, 38, 0.20);
+}
+
+html[data-rinciin-mode="dark"] [data-rinciin-app] .hover\:bg-\[\#FECACA\]:hover {
+  background-color: rgba(220, 38, 38, 0.30);
 }
 
 html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#FECACA\] {
   border-color: rgba(248, 113, 113, 0.32);
+}
+
+html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#FCA5A5\],
+html[data-rinciin-mode="dark"] [data-rinciin-app] .border-\[\#DC2626\] {
+  border-color: rgba(248, 113, 113, 0.50);
 }
 
 html[data-rinciin-mode="dark"] [data-rinciin-app] .text-\[\#991B1B\] {

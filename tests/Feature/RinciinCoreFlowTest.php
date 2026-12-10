@@ -1848,9 +1848,9 @@ class RinciinCoreFlowTest extends TestCase
         $calcPage = $this->actingAs($user)->get(route('app.calculator.index'))->assertOk();
         $calcPage
             ->assertSee('Paket Subsidi Eksklusif Premium+')
-            ->assertSee('Promo Mandiri, Iklan &amp; Lainnya', false)
+            ->assertSee('Iklan &amp; Layanan Lainnya', false)
+            ->assertDontSee('Promo Mandiri')
             ->assertSee('Promo Maksimal / Mega Promo GoFood')
-            ->assertSee('Harga Coret / Diskon Menu Mandiri')
             ->assertDontSee('voucher_standar')
             ->assertDontSee('Standard+')
             ->assertDontSee('font-bold', false)

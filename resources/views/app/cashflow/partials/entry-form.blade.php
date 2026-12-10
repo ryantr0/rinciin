@@ -4,7 +4,8 @@
     $storesCount = $storesList->count();
     $defaultStoreId = (int) old('business_profile_id', $targetStore?->id ?? $storesList->first()?->id ?? 0);
 @endphp
-<div class="bg-white rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-4"
+<div :class="entryType === 'masuk' ? 'bg-[#DCFCE7] border-[#16A34A]' : 'bg-[#FEE2E2] border-[#DC2626]'"
+     class="rounded-2xl border-2 p-4 sm:p-5 space-y-4 transition-colors"
      x-data="{
          formStoreId: {{ $defaultStoreId }},
          entryType: '{{ old('entry_type', 'keluar') }}',
@@ -60,12 +61,12 @@
             <label class="block text-xs font-normal text-[#18181B] mb-1.5">1. Jenis Transaksi</label>
             <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" @click="entryType = 'masuk'"
-                        :class="entryType === 'masuk' ? 'bg-[#F0FDF4] border-2 border-[#16A34A] text-[#15803D]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
+                        :class="entryType === 'masuk' ? 'bg-white border-2 border-[#16A34A] text-[#15803D]' : 'bg-white/60 border border-[#E4E4E7] text-[#52525B]'"
                         class="h-12 rounded-full font-normal text-sm transition cursor-pointer">
                     (+) Uang Masuk
                 </button>
                 <button type="button" @click="entryType = 'keluar'"
-                        :class="entryType === 'keluar' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B]'"
+                        :class="entryType === 'keluar' ? 'bg-white border-2 border-[#DC2626] text-[#DC2626]' : 'bg-white/60 border border-[#E4E4E7] text-[#52525B]'"
                         class="h-12 rounded-full font-normal text-sm transition cursor-pointer">
                     (-) Uang Keluar
                 </button>
@@ -76,13 +77,13 @@
             <label class="block text-xs font-normal text-[#18181B] mb-1.5">Keperluan Uang Keluar</label>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" @click="expenseCategory = 'operational'"
-                        :class="expenseCategory === 'operational' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
+                        :class="expenseCategory === 'operational' ? 'bg-white border-2 border-[#DC2626] text-[#DC2626]' : 'bg-white/60 border border-[#E4E4E7] text-[#52525B]'"
                         class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                     Operasional / Gas / Lainnya
                     <span class="block text-[10px] font-normal text-[#71717A]">Pengeluaran operasional</span>
                 </button>
                 <button type="button" @click="expenseCategory = 'cogs_purchase'"
-                        :class="expenseCategory === 'cogs_purchase' ? 'bg-[#FEF2F2] border-2 border-[#DC2626] text-[#DC2626]' : 'bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B]'"
+                        :class="expenseCategory === 'cogs_purchase' ? 'bg-white border-2 border-[#DC2626] text-[#DC2626]' : 'bg-white/60 border border-[#E4E4E7] text-[#52525B]'"
                         class="px-3 py-2.5 rounded-xl text-xs font-normal text-left cursor-pointer">
                     Belanja Bahan Baku / Stok
                     <span class="block text-[10px] font-normal text-[#71717A]">Belanja bahan &amp; stok</span>
@@ -134,7 +135,7 @@
             <div>
                 <label for="cashflow-input-qty" class="block text-[13px] font-medium text-[#18181B] mb-1.5">4. Kuantitas / Qty (Opsional)</label>
                 <input id="cashflow-input-qty" type="number" name="qty" step="0.01" min="0.01" value="{{ old('qty') }}"
-                       class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-medium tabular-nums outline-none focus:border-[#EA580C]">
+                       class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-medium tabular-nums outline-none focus:border-[#EA580C]">
             </div>
             <div>
                 <label for="cashflow-input-unit" class="block text-[13px] font-medium text-[#18181B] mb-1.5">Jenis Satuan (Opsional)</label>
@@ -156,12 +157,12 @@
 
         <div>
             <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">5. Nominal Transaksi (Input Manual)</label>
-            <div class="rinciin-input-group flex items-center h-11 rounded-xl border overflow-hidden"
+            <div class="rinciin-input-group flex items-center h-11 rounded-xl border bg-white overflow-hidden"
                  :class="entryType === 'keluar' ? 'border-[#DC2626]' : 'border-[#16A34A]'">
                 <span class="rinciin-input-addon px-3.5 h-full bg-[#F4F4F5] text-xs font-medium text-[#52525B] flex items-center border-r border-[#E4E4E7]">Rp</span>
                 <input type="number" name="amount_idr" x-model.number="amount" min="100" required
                        :class="entryType === 'keluar' ? 'text-[#DC2626]' : 'text-[#15803D]'"
-                       class="w-full h-full px-3 text-sm sm:text-[15px] font-medium tabular-nums outline-none">
+                       class="w-full h-full px-3 bg-white text-sm sm:text-[15px] font-medium tabular-nums outline-none">
             </div>
         </div>
 

@@ -97,7 +97,7 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
         $this->assertSame('13:45', $spfSale->sale_time);
         $this->assertSame('15:05', $refund->sale_time);
 
-        // Penjualan index: per-platform breakdown, realtime clock, input jam, hijau vs merah
+        // Penjualan index: per-platform breakdown netral, realtime clock, input jam, card INPUT Terjual hijau vs Refund merah
         $salesPage = $this->actingAs($user)->get(route('app.sales.index', ['date' => $today]));
         $salesPage->assertOk()
             ->assertSee('Rincian Pendapatan per Platform')
@@ -111,11 +111,20 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
             ->assertSee('Jam Transaksi')
             ->assertSee('Jam Refund')
             ->assertSee('name="sale_time"', false)
-            ->assertSee('bg-[#F0FDF4]', false)
-            ->assertSee('border-[#BBF7D0]', false)
-            ->assertSee('bg-[#FEF2F2]', false)
-            ->assertSee('border-[#FECACA]', false)
+            ->assertSee('bg-[#DCFCE7] rounded-2xl border-2 border-[#16A34A]', false)
+            ->assertSee('bg-[#FEE2E2] rounded-2xl border-2 border-[#DC2626]', false)
+            ->assertDontSee('fmt(estimasiOmzet)', false)
             ->assertDontSee('placeholder="', false);
+
+        // Hitung Cepat & Landing bebas Promo Mandiri
+        $this->actingAs($user)->get(route('app.calculator.index'))
+            ->assertOk()
+            ->assertSee('Iklan &amp; Layanan Lainnya', false)
+            ->assertDontSee('Promo Mandiri');
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Iklan &amp; Layanan Lainnya', false)
+            ->assertDontSee('Promo Mandiri');
 
         // Edit penjualan & refund menyimpan sale_time baru
         $this->actingAs($user)->put(route('app.sales.update', $spfSale), [

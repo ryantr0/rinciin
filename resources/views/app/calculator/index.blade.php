@@ -45,7 +45,7 @@
 
     $initialShowMorePromos = $campaigns
         ->whereIn('id', $initialOptionalCampaignIds)
-        ->contains(fn ($camp) => ! $camp->is_mandatory && ! in_array($camp->campaign_group, ['mandatory', 'co_funding'], true));
+        ->contains(fn ($camp) => ! $camp->is_mandatory && in_array($camp->campaign_group, ['ads', 'other'], true));
 @endphp
 <x-layouts.app title="Hitung Cepat Harga Jual"
                activeMenu="calculator"
@@ -93,13 +93,13 @@
             },
             hasExtendedCampaignsForPlatform() {
                 return this.campaignMeta.some(c =>
-                    !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform)
+                    !c.is_mandatory && (c.campaign_group === 'ads' || c.campaign_group === 'other') && this.isCampaignForPlatform(c.platform)
                 );
             },
             get extendedSelectedCount() {
                 const extIds = new Set(
                     this.campaignMeta
-                        .filter(c => !c.is_mandatory && c.campaign_group !== 'co_funding' && this.isCampaignForPlatform(c.platform))
+                        .filter(c => !c.is_mandatory && (c.campaign_group === 'ads' || c.campaign_group === 'other') && this.isCampaignForPlatform(c.platform))
                         .map(c => c.id)
                 );
                 return this.selectedCampaignIds.filter(id => extIds.has(id)).length;
@@ -324,13 +324,13 @@
                                 @endforeach
                             </div>
 
-                            {{-- Grup Tambahan: Promo Mandiri, Iklan & Layanan Lainnya --}}
+                            {{-- Grup Tambahan: Iklan & Layanan Lainnya --}}
                             <div x-show="hasExtendedCampaignsForPlatform()" x-cloak class="mt-2.5 space-y-2">
                                 <button type="button"
                                         @click="showMorePromos = !showMorePromos"
                                         class="w-full h-10 px-3 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FED7AA] flex items-center justify-between text-xs font-medium text-[#18181B] cursor-pointer transition">
                                     <span class="flex items-center gap-2 min-w-0">
-                                        <span class="truncate">Promo Mandiri, Iklan &amp; Lainnya</span>
+                                        <span class="truncate">Iklan &amp; Layanan Lainnya</span>
                                         <span x-show="extendedSelectedCount > 0"
                                               class="px-2 py-0.5 rounded-full bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] text-[10px] font-normal shrink-0"
                                               x-text="extendedSelectedCount + ' dipilih'"></span>
@@ -339,7 +339,7 @@
                                 </button>
 
                                 <div x-show="showMorePromos" x-cloak x-transition class="space-y-3 pt-1">
-                                    @foreach (['merchant_promo' => 'Promo Mandiri Toko', 'ads' => 'Iklan & Biaya Promosi', 'other' => 'Layanan Lainnya'] as $groupKey => $groupTitle)
+                                    @foreach (['ads' => 'Iklan & Biaya Promosi', 'other' => 'Layanan Lainnya'] as $groupKey => $groupTitle)
                                         @php $groupItems = $campaigns->filter(fn ($c) => ! $c->is_mandatory && $c->campaign_group === $groupKey); @endphp
                                         @if ($groupItems->isNotEmpty())
                                             <div x-show="campaignMeta.some(c => !c.is_mandatory && c.campaign_group === '{{ $groupKey }}' && isCampaignForPlatform(c.platform))"
