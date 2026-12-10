@@ -55,17 +55,27 @@ class BillingController extends Controller
         $activeCode = $registry->activeCode();
         $paymentMethod = null;
 
+        $rules = [
+            'promo_code' => ['nullable', 'string', 'max:40'],
+        ];
         if ($activeCode === 'mayar') {
-            $validated = $request->validate([
-                'payment_method' => ['nullable', 'string', Rule::in(MayarPaymentChannels::activeCodes())],
-            ], [
-                'payment_method.in' => 'Metode pembayaran yang dipilih tidak tersedia.',
-            ]);
+            $rules['payment_method'] = ['nullable', 'string', Rule::in(MayarPaymentChannels::activeCodes())];
+        }
+
+        $validated = $request->validate($rules, [
+            'payment_method.in' => 'Metode pembayaran yang dipilih tidak tersedia.',
+        ]);
+
+        if ($activeCode === 'mayar') {
             $paymentMethod = $validated['payment_method'] ?? MayarPaymentChannels::DEFAULT_CHANNEL;
         }
 
         try {
-            $subscription = $billing->createQrisInvoice($request->user(), $paymentMethod);
+            $subscription = $billing->createQrisInvoice(
+                $request->user(),
+                $paymentMethod,
+                $validated['promo_code'] ?? null
+            );
         } catch (\Throwable $e) {
             return redirect()
                 ->route('app.billing.paywall')

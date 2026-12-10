@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureActiveBusinessProfile;
 use App\Http\Middleware\EnsureAdminAuthenticated;
 use App\Http\Middleware\EnsureProSubscription;
+use App\Http\Middleware\EnsureSuperadmin;
 use App\Http\Middleware\VerifyQrisWebhookSignature;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active.profile' => EnsureActiveBusinessProfile::class,
             'pro.active' => EnsureProSubscription::class,
             'admin.auth' => EnsureAdminAuthenticated::class,
+            'admin.super' => EnsureSuperadmin::class,
             'qris.signature' => VerifyQrisWebhookSignature::class,
         ]);
 

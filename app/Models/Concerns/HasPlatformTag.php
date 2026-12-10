@@ -63,17 +63,35 @@ trait HasPlatformTag
         ];
     }
 
+    public static function platformMeta(?string $code): array
+    {
+        $key = $code ?: 'offline';
+        $options = self::platformOptions();
+
+        return $options[$key] ?? $options['offline'];
+    }
+
     public function platformLabel(): string
     {
-        $code = $this->platform_code ?: 'offline';
-
-        return self::platformOptions()[$code]['name'] ?? 'Offline / Warung';
+        return self::platformMeta($this->platform_code)['name'];
     }
 
     public function platformLogo(): string
     {
-        $code = $this->platform_code ?: 'offline';
+        return self::platformMeta($this->platform_code)['logo'];
+    }
 
-        return self::platformOptions()[$code]['logo'] ?? '/images/platforms/warung_icon.svg';
+    public function resolvedTimeLabel(): string
+    {
+        $explicit = $this->sale_time ?? $this->transacted_time ?? null;
+        if (is_string($explicit) && preg_match('/^\d{2}:\d{2}/', $explicit) === 1) {
+            return substr($explicit, 0, 5);
+        }
+
+        if ($this->created_at !== null) {
+            return $this->created_at->timezone(config('app.timezone', 'Asia/Jakarta'))->format('H:i');
+        }
+
+        return '-';
     }
 }

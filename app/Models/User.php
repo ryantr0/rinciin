@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\PlanStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -83,6 +85,13 @@ class User extends Authenticatable
         'pin_hash',
         'password_hash',
         'pro_expires_at',
+        'last_login_at',
+        'last_active_at',
+        'blocked_at',
+        'blocked_reason',
+        'blocked_by_admin_id',
+        'is_partner',
+        'partner_note',
         'deletion_requested_at',
         'anonymized_at',
         'acquisition_source',
@@ -100,6 +109,10 @@ class User extends Authenticatable
         return [
             'whatsapp_verified_at' => 'datetime',
             'pro_expires_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'last_active_at' => 'datetime',
+            'blocked_at' => 'datetime',
+            'is_partner' => 'boolean',
             'deletion_requested_at' => 'datetime',
             'anonymized_at' => 'datetime',
             'free_calc_used' => 'integer',
@@ -204,6 +217,47 @@ class User extends Authenticatable
     public function dataDeletionRequests(): HasMany
     {
         return $this->hasMany(DataDeletionRequest::class);
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(CustomerTag::class, 'customer_tag_assignments', 'user_id', 'customer_tag_id')
+            ->withPivot('assigned_by_admin_id', 'created_at');
+    }
+
+    public function customerNotes(): HasMany
+    {
+        return $this->hasMany(CustomerNote::class)->orderByDesc('is_pinned')->orderByDesc('id');
+    }
+
+    public function whatsappMessageLogs(): HasMany
+    {
+        return $this->hasMany(WhatsappMessageLog::class)->orderByDesc('id');
+    }
+
+    public function blockedByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'blocked_by_admin_id');
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
+    public function maxFreeQuotaUsed(): int
+    {
+        return max(
+            (int) $this->free_calc_used,
+            (int) $this->free_hpp_used,
+            (int) $this->free_sales_used,
+            (int) $this->free_cashflow_used
+        );
+    }
+
+    public function isQuotaExhausted(int $limit = 2): bool
+    {
+        return ! $this->isProActive() && $this->maxFreeQuotaUsed() >= $limit;
     }
 
     public function isProActive(): bool

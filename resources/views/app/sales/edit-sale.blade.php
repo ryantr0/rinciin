@@ -37,19 +37,22 @@
                 @method('PUT')
                 <input type="hidden" name="platform_code" :value="platformCode">
 
-                <div>
-                    <label for="edit-sale-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Order ID (Opsional)</label>
-                    <input id="edit-sale-order-number"
-                           type="text"
-                           name="order_number"
-                           maxlength="60"
-                           value="{{ old('order_number', $sale->order_number) }}"
-                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit-sale-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Order ID (Opsional)</label>
+                        <input id="edit-sale-order-number"
+                               type="text"
+                               name="order_number"
+                               maxlength="60"
+                               value="{{ old('order_number', $sale->order_number) }}"
+                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
+                    </div>
+                    <x-time-input name="sale_time" id="edit-sale-time" label="Jam Transaksi" :value="old('sale_time', $sale->resolvedTimeLabel() !== '-' ? $sale->resolvedTimeLabel() : null)" :liveDefault="false" />
                 </div>
 
                 <div class="space-y-1.5">
                     <label class="block text-[13px] font-normal text-[#18181B]">Platform Penjualan</label>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Pilih Platform Penjualan">
+                    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pilih Platform Penjualan">
                         @foreach ($platformOptions as $opt)
                             <button type="button"
                                     role="radio"
@@ -57,7 +60,9 @@
                                     @click="platformCode = '{{ $opt['code'] }}'"
                                     :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
                                     class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
-                                <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain shrink-0">
+                                <span class="rinciin-logo-plate w-5 h-5 rounded bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                                    <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-3.5 h-3.5 object-contain">
+                                </span>
                                 <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                             </button>
                         @endforeach
@@ -65,19 +70,19 @@
                 </div>
 
                 <div>
-                    <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Jumlah Porsi Terjual</label>
+                    <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Jumlah Porsi Terjual</label>
                     <div class="flex items-center justify-between h-12 rounded-xl border border-[#E4E4E7] bg-white px-2.5">
-                        <button type="button" @click="qty = Math.max(1, qty - 1)" class="w-9 h-9 rounded-lg bg-[#F4F4F5] font-medium text-base text-[#18181B] cursor-pointer">-</button>
+                        <button type="button" @click="qty = Math.max(1, qty - 1)" class="w-9 h-9 rounded-lg bg-[#F4F4F5] font-normal text-base text-[#18181B] cursor-pointer">-</button>
                         <div class="flex items-center gap-1.5">
                             <input type="number" name="qty" x-model.number="qty" min="1" required class="w-20 text-center font-normal text-base tabular-nums outline-none">
                             <span class="text-xs text-[#71717A]">porsi</span>
                         </div>
-                        <button type="button" @click="qty = qty + 1" class="w-9 h-9 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] font-medium text-base text-[#C2410C] cursor-pointer">+</button>
+                        <button type="button" @click="qty = qty + 1" class="w-9 h-9 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] font-normal text-base text-[#C2410C] cursor-pointer">+</button>
                     </div>
                 </div>
 
                 <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-3.5 flex items-center justify-between">
-                    <span class="text-xs font-medium text-[#C2410C]">Estimasi Omzet Baru</span>
+                    <span class="text-xs font-normal text-[#C2410C]">Estimasi Omzet Baru</span>
                     <span class="text-base font-normal tabular-nums text-[#EA580C]">Rp <span x-text="fmt(estimasiOmzet)"></span></span>
                 </div>
 

@@ -70,8 +70,9 @@ window.setRinciinAppearance = async function ({ mode, theme } = {}) {
     }));
 
     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const endpoint = document.querySelector('meta[name="rinciin-appearance-url"]')?.getAttribute('content') || '/app/profil/tampilan';
     try {
-        const res = await fetch('/app/profil/tampilan', {
+        const res = await fetch(endpoint, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',

@@ -162,6 +162,12 @@
                 </ul>
             </div>
 
+            <div class="rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] p-3.5 space-y-1.5">
+                <label for="promo_code" class="block text-xs font-normal text-[#52525B]">Punya kode promo atau voucher? (Opsional)</label>
+                <input id="promo_code" name="promo_code" type="text" value="{{ old('promo_code') }}"
+                       class="w-full h-10 rounded-xl bg-white border border-[#E4E4E7] px-3 text-sm uppercase text-[#18181B]">
+            </div>
+
             <div class="space-y-2.5">
                 <button type="submit" class="w-full h-13 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-base transition cursor-pointer">
                     @if ($channels !== [])

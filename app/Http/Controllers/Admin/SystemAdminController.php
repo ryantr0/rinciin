@@ -8,6 +8,8 @@ use App\Models\AppSetting;
 use App\Models\DataDeletionRequest;
 use App\Models\DocsArticle;
 use App\Models\User;
+use App\Models\WhatsappMessageLog;
+use App\Services\Admin\ActionCenterService;
 use App\Services\Auth\WhatsAppOtpService;
 use App\Services\Compliance\AccountDeletionService;
 use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
@@ -16,38 +18,31 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SystemAdminController extends Controller
 {
     public function index(VexaHostWhatsAppGateway $gateway): View
     {
-        $waConfig = $gateway->resolvedConfig();
-
         return view('admin.system.index', [
-            'isWaLocked' => (bool) AppSetting::getValue('new_wa_registration_locked', false),
-            'waConfig' => $waConfig,
-            'senderLabel' => $waConfig['sender_label'],
+            'wa' => $gateway->resolvedConfig(),
             'waConfigured' => $gateway->isConfigured(),
-            'waOtpUserCount' => User::query()->whereNull('anonymized_at')->where('security_mode', 'otp')->count(),
-            'todayWaNewCount' => User::query()->whereNull('anonymized_at')->whereDate('created_at', today())->count(),
-            'totalUsersCount' => User::query()->whereNull('anonymized_at')->count(),
-            'recentUsers' => User::query()->whereNull('anonymized_at')->orderByDesc('updated_at')->limit(10)->get(),
+            'isWaLocked' => (bool) AppSetting::getValue('new_wa_registration_locked', false),
+            'isMaintenanceMode' => (bool) AppSetting::getValue('maintenance_mode', false),
+            'pdpRequests' => DataDeletionRequest::query()->with(['user', 'processedByAdmin'])->latest('id')->get(),
+            'auditLogs' => AdminAuditLog::query()->with('admin')->latest('id')->limit(30)->get(),
+            'articlesCount' => DocsArticle::query()->count(),
             'demoConfig' => AppSetting::getValue('demo_blur_config', []),
-            'docsCount' => DocsArticle::query()->where('section', '!=', 'hukum')->count(),
-            'privacyDoc' => DocsArticle::query()->where('slug', 'kebijakan-privasi')->first(),
-            'termsDoc' => DocsArticle::query()->where('slug', 'syarat-ketentuan')->first(),
-            'deletionRequests' => DataDeletionRequest::query()->with('user')->where('status', 'pending')->orderBy('id')->get(),
-            'auditLogs' => AdminAuditLog::query()->with('admin')->orderByDesc('id')->limit(25)->get(),
         ]);
     }
 
     public function testWaForm(VexaHostWhatsAppGateway $gateway): View
     {
-        $waConfig = $gateway->resolvedConfig();
+        $cfg = $gateway->resolvedConfig();
 
         return view('admin.system.test-wa', [
-            'senderLabel' => $waConfig['sender_label'],
             'waConfigured' => $gateway->isConfigured(),
+            'senderLabel' => $cfg['sender_label'] ?? '+62',
         ]);
     }
 
@@ -59,30 +54,24 @@ class SystemAdminController extends Controller
             'wa_sender_label' => ['required', 'string', 'max:40'],
             'wa_timeout' => ['required', 'integer', 'min:3', 'max:30'],
             'clear_api_key' => ['nullable', 'boolean'],
-        ], [
-            'wa_base_url.required' => 'URL Server VexaHost WA wajib diisi.',
-            'wa_base_url.url' => 'Format URL Server WA tidak valid (contoh https://wa.vexahostcloud.my.id).',
-            'wa_sender_label.required' => 'Label atau nomor pengirim WA wajib diisi.',
         ]);
 
-        $admin = Auth::guard('admin')->user();
-        $adminId = $admin?->id;
-
+        $adminId = Auth::guard('admin')->id();
         AppSetting::setValue('vexahost_wa_url', rtrim(trim($validated['wa_base_url']), '/'), $adminId);
         AppSetting::setValue('vexahost_wa_sender', trim($validated['wa_sender_label']), $adminId);
         AppSetting::setValue('vexahost_wa_timeout', (int) $validated['wa_timeout'], $adminId);
 
         $newKey = trim((string) ($validated['wa_api_key'] ?? ''));
-        $note = 'Pengaturan VexaHost WA Gateway diperbarui';
+        $note = 'Update konfigurasi gateway VexaHost';
 
         if ($request->boolean('clear_api_key')) {
             AppSetting::setValue('vexahost_wa_key_mode', 'disabled', $adminId);
             AppSetting::setValue('vexahost_wa_api_key_enc', '', $adminId);
-            $note = 'API Key WA Gateway dihapus (OTP user dinonaktifkan sementara)';
+            $note = 'Hapus API Key VexaHost (kembali nonaktif)';
         } elseif ($newKey !== '') {
             AppSetting::setValue('vexahost_wa_key_mode', 'custom', $adminId);
             AppSetting::setValue('vexahost_wa_api_key_enc', Crypt::encryptString($newKey), $adminId);
-            $note = 'Konfigurasi & API Key VexaHost WA Gateway disimpan (OTP user aktif)';
+            $note = 'Perbarui API Key VexaHost terenkripsi';
         }
 
         AdminAuditLog::query()->create([
@@ -90,18 +79,16 @@ class SystemAdminController extends Controller
             'admin_id' => $adminId,
             'action_code' => 'UPDATE_WA_GATEWAY',
             'target_type' => AppSetting::class,
-            'target_id' => null,
+            'target_id' => 0,
             'target_label' => 'VexaHost WA Gateway',
             'reason_note' => $note,
             'ip_address' => $request->ip(),
             'created_at' => now(),
         ]);
 
-        $msg = $gateway->isConfigured()
-            ? 'Konfigurasi WA Gateway tersimpan. Fitur OTP WhatsApp sekarang aktif untuk user.'
-            : 'Konfigurasi WA Gateway tersimpan tanpa API Key. Fitur OTP WhatsApp dinonaktifkan sementara.';
+        ActionCenterService::invalidate();
 
-        return redirect()->route('admin.system.index')->with('success', $msg);
+        return redirect()->route('admin.system.index')->with('success', 'Konfigurasi WhatsApp Gateway VexaHost disimpan.');
     }
 
     public function toggleWaLock(Request $request): RedirectResponse
@@ -115,35 +102,68 @@ class SystemAdminController extends Controller
         AdminAuditLog::query()->create([
             'actor_type' => 'admin',
             'admin_id' => $admin?->id,
-            'action_code' => 'TOGGLE_WA_LOCK',
+            'action_code' => 'TOGGLE_WA_REG_LOCK',
             'target_type' => AppSetting::class,
-            'target_id' => null,
-            'target_label' => 'Akses Nomor WhatsApp Baru',
-            'reason_note' => $next ? 'Kunci akses nomor WA baru diaktifkan' : 'Kunci akses nomor WA baru dibuka kembali',
+            'target_id' => 0,
+            'target_label' => 'Pendaftaran Akun Baru WA',
+            'reason_note' => $next ? 'Pendaftaran nomor baru dikunci sementara' : 'Pendaftaran nomor baru dibuka kembali',
             'ip_address' => $request->ip(),
             'created_at' => now(),
         ]);
 
-        return back()->with('success', $next ? 'Pendaftaran nomor WhatsApp baru dikunci sementara.' : 'Pendaftaran nomor WhatsApp baru dibuka kembali.');
+        return back()->with('success', $next ? 'Pendaftaran akun WA baru dikunci sementara.' : 'Pendaftaran akun WA baru dibuka kembali.');
+    }
+
+    public function toggleMaintenance(Request $request): RedirectResponse
+    {
+        $current = (bool) AppSetting::getValue('maintenance_mode', false);
+        $next = ! $current;
+        $admin = Auth::guard('admin')->user();
+
+        AppSetting::setValue('maintenance_mode', $next, $admin?->id);
+
+        AdminAuditLog::query()->create([
+            'actor_type' => 'admin',
+            'admin_id' => $admin?->id,
+            'action_code' => 'TOGGLE_MAINTENANCE_MODE',
+            'target_type' => AppSetting::class,
+            'target_id' => 0,
+            'target_label' => 'Mode Pemeliharaan Aplikasi',
+            'reason_note' => $next ? 'Aplikasi masuk Mode Maintenance (503)' : 'Aplikasi kembali Normal',
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('success', $next ? 'Mode Maintenance diaktifkan. Panel Admin tetap dapat diakses.' : 'Mode Maintenance dimatikan. Merchant dapat mengakses aplikasi kembali.');
     }
 
     public function testOtp(
         Request $request,
-        WhatsAppOtpService $authService,
-        VexaHostWhatsAppGateway $gateway
+        VexaHostWhatsAppGateway $gateway,
+        WhatsAppOtpService $otp
     ): RedirectResponse {
         $validated = $request->validate([
-            'test_whatsapp' => ['required', 'string', 'min:8', 'max:20'],
+            'test_whatsapp' => ['required', 'string', 'min:9', 'max:20'],
         ]);
 
-        $phone62 = $authService->normalizePhone($validated['test_whatsapp']);
-        $result = $gateway->sendText($phone62, '[UJI ADMIN] Halo dari Rinciin! Gateway notifikasi WhatsApp berfungsi normal.');
+        $phone62 = $otp->normalizePhone($validated['test_whatsapp']);
+        $message = 'Tes koneksi WA Gateway Rinciin pada '.now()->format('d M Y H:i:s').' WIB. Gateway berfungsi normal.';
+        $result = $gateway->sendText($phone62, $message);
+
+        WhatsappMessageLog::recordFromResult(
+            $phone62,
+            $message,
+            $result,
+            'test_gateway',
+            null,
+            Auth::guard('admin')->id()
+        );
 
         if ($result['ok']) {
-            return redirect()->route('admin.system.index')->with('success', "Uji kirim pesan WA ke +{$phone62} berhasil ({$result['latency_ms']} ms).");
+            return redirect()->route('admin.system.index')->with('success', "Pesan uji terkirim ke {$phone62} (ID: {$result['message_id']}).");
         }
 
-        return back()->withInput()->with('error', "Gagal kirim pesan WA: {$result['error']}");
+        return back()->withErrors(['test_whatsapp' => 'Gagal mengirim pesan uji: '.($result['error'] ?? 'Unknown error')])->withInput();
     }
 
     public function processDeletion(
@@ -153,39 +173,126 @@ class SystemAdminController extends Controller
     ): RedirectResponse {
         $validated = $request->validate([
             'action' => ['required', 'in:approve,reject'],
-            'admin_note' => ['required', 'string', 'max:255'],
+            'admin_note' => ['nullable', 'string', 'max:255'],
         ]);
 
         $admin = Auth::guard('admin')->user();
+        $note = trim((string) ($validated['admin_note'] ?? '')) ?: 'Diproses oleh Admin Rinciin';
 
-        if ($validated['action'] === 'reject') {
-            $deletionRequest->update([
-                'status' => 'rejected',
-                'processed_by_admin_id' => $admin?->id,
-                'admin_note' => trim($validated['admin_note']),
-                'processed_at' => now(),
-            ]);
+        if ($validated['action'] === 'approve') {
+            $user = $deletionRequest->user_id ? User::query()->find($deletionRequest->user_id) : null;
+            if ($user && ! $user->anonymized_at) {
+                $deletionService->executePermanentDeletion($user, $admin, $note, $deletionRequest, $request->ip());
+            } else {
+                $deletionRequest->update([
+                    'status' => 'completed',
+                    'processed_by_admin_id' => $admin?->id,
+                    'admin_note' => $note,
+                    'processed_at' => now(),
+                ]);
+                AdminAuditLog::query()->create([
+                    'actor_type' => 'admin',
+                    'admin_id' => $admin?->id,
+                    'action_code' => 'PROCESS_PDP_DELETE',
+                    'target_type' => DataDeletionRequest::class,
+                    'target_id' => $deletionRequest->id,
+                    'target_label' => $deletionRequest->whatsapp_number,
+                    'reason_note' => $note,
+                    'ip_address' => $request->ip(),
+                    'created_at' => now(),
+                ]);
+            }
 
-            return back()->with('success', 'Permintaan penghapusan ditolak dengan catatan.');
+            ActionCenterService::invalidate();
+
+            return back()->with('success', "Permintaan penghapusan UU PDP #{$deletionRequest->id} disetujui dan data dianonimkan.");
         }
 
-        if ($deletionRequest->user) {
-            $deletionService->executePermanentDeletion(
-                $deletionRequest->user,
-                $admin,
-                trim($validated['admin_note']),
-                $deletionRequest,
-                $request->ip()
-            );
-        } else {
-            $deletionRequest->update([
-                'status' => 'completed',
-                'processed_by_admin_id' => $admin?->id,
-                'admin_note' => trim($validated['admin_note']),
-                'processed_at' => now(),
-            ]);
+        $deletionRequest->update([
+            'status' => 'rejected',
+            'processed_by_admin_id' => $admin?->id,
+            'admin_note' => $note,
+            'processed_at' => now(),
+        ]);
+
+        AdminAuditLog::query()->create([
+            'actor_type' => 'admin',
+            'admin_id' => $admin?->id,
+            'action_code' => 'REJECT_PDP_DELETE',
+            'target_type' => DataDeletionRequest::class,
+            'target_id' => $deletionRequest->id,
+            'target_label' => $deletionRequest->whatsapp_number,
+            'reason_note' => $note,
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        ActionCenterService::invalidate();
+
+        return back()->with('success', "Permintaan penghapusan #{$deletionRequest->id} ditolak.");
+    }
+
+    public function auditIndex(Request $request): View
+    {
+        $actionFilter = (string) $request->query('action', 'semua');
+        $adminFilter = (int) $request->query('admin_id', 0);
+        $search = trim((string) $request->query('q', ''));
+
+        $query = AdminAuditLog::query()->with('admin');
+
+        if ($actionFilter !== 'semua' && $actionFilter !== '') {
+            $query->where('action_code', $actionFilter);
+        }
+        if ($adminFilter > 0) {
+            $query->where('admin_id', $adminFilter);
+        }
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $query->where(function ($q) use ($like): void {
+                $q->where('target_label', 'like', $like)
+                    ->orWhere('reason_note', 'like', $like)
+                    ->orWhere('action_code', 'like', $like);
+            });
         }
 
-        return back()->with('success', "Permintaan UU PDP #{$deletionRequest->id} selesai diproses permanen.");
+        $logs = $query->orderByDesc('id')->paginate(35)->withQueryString();
+        $actionCodes = AdminAuditLog::query()->select('action_code')->distinct()->orderBy('action_code')->pluck('action_code');
+        $admins = \App\Models\Admin::query()->orderBy('name')->get(['id', 'name']);
+        $pendingPdpRequests = DataDeletionRequest::query()->with('user')->where('status', 'pending')->latest('id')->get();
+
+        return view('admin.system.audit', compact('logs', 'actionCodes', 'admins', 'actionFilter', 'adminFilter', 'search', 'pendingPdpRequests'));
+    }
+
+    public function exportAuditCsv(Request $request): StreamedResponse
+    {
+        $filename = 'rinciin-audit-log-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function (): void {
+            $out = fopen('php://output', 'w');
+            if (! $out) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['ID', 'Waktu', 'Admin', 'Aksi', 'Target', 'Alasan / Catatan', 'IP']);
+
+            AdminAuditLog::query()
+                ->with('admin')
+                ->orderByDesc('id')
+                ->chunk(200, function ($rows) use ($out): void {
+                    foreach ($rows as $row) {
+                        fputcsv($out, [
+                            $row->id,
+                            optional($row->created_at)->toDateTimeString() ?: '',
+                            $row->admin?->name ?? $row->actor_type,
+                            $row->action_code,
+                            $row->target_label,
+                            $row->reason_note,
+                            $row->ip_address,
+                        ]);
+                    }
+                });
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

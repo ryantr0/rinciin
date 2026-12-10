@@ -264,6 +264,34 @@
                     </div>
                 @endif
 
+                {{-- In-App Pengumuman Resmi Admin --}}
+                @if (!empty($activeAnnouncement))
+                    @php
+                        $annTone = match($activeAnnouncement->tone) {
+                            'warning' => 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]',
+                            'promo' => 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]',
+                            default => 'bg-[#FAFAFA] border-[#E4E4E7] text-[#18181B]',
+                        };
+                    @endphp
+                    <div x-data="{ hidden: false }"
+                         x-init="try { hidden = localStorage.getItem('rinciinAnnHide_{{ $activeAnnouncement->id }}') === '1'; } catch (e) {}"
+                         x-show="!hidden"
+                         class="rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 {{ $annTone }}">
+                        <div class="min-w-0">
+                            <div class="text-xs sm:text-sm font-normal">{{ $activeAnnouncement->title }}</div>
+                            <div class="text-xs opacity-85 mt-0.5">{{ $activeAnnouncement->body }}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            @if ($activeAnnouncement->cta_label && $activeAnnouncement->cta_url)
+                                <a href="{{ $activeAnnouncement->cta_url }}" class="px-3 py-1.5 rounded-xl bg-[#EA580C] text-white text-xs font-normal whitespace-nowrap">{{ $activeAnnouncement->cta_label }}</a>
+                            @endif
+                            <button type="button"
+                                    @click="hidden = true; try { localStorage.setItem('rinciinAnnHide_{{ $activeAnnouncement->id }}', '1'); } catch (e) {}"
+                                    class="px-2.5 py-1.5 rounded-xl bg-white border border-[#E4E4E7] text-xs font-normal text-[#52525B] cursor-pointer">Tutup</button>
+                        </div>
+                    </div>
+                @endif
+
                 {{-- Flash Messages --}}
                 @if (session('success'))
                     <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] px-4 py-3 text-sm font-medium text-[#C2410C]">

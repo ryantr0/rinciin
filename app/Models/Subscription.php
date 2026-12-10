@@ -15,7 +15,9 @@ class Subscription extends Model
         'user_id',
         'invoice_code',
         'plan_code',
+        'promo_code_id',
         'amount_idr',
+        'discount_idr',
         'duration_days',
         'payment_method',
         'gateway_provider',
@@ -38,6 +40,7 @@ class Subscription extends Model
     {
         return [
             'amount_idr' => 'integer',
+            'discount_idr' => 'integer',
             'duration_days' => 'integer',
             'status' => SubscriptionStatus::class,
             'payment_detail_json' => 'array',
@@ -53,6 +56,11 @@ class Subscription extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function promoCode(): BelongsTo
+    {
+        return $this->belongsTo(PromoCode::class);
     }
 
     public function verifiedByAdmin(): BelongsTo

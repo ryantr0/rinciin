@@ -146,10 +146,39 @@ class CashflowExportService
     {
         $items = [];
 
+        foreach ($summary['sale_groups'] ?? [] as $group) {
+            $first = $group->first();
+            $storePrefix = $includeStorePrefix && $first->businessProfile?->business_name_optional
+                ? '['.$first->businessProfile->business_name_optional.'] '
+                : '';
+            $orderPrefix = filled($first->order_number) ? '#'.$first->order_number.' ' : '';
+            $itemSummary = $group->map(fn ($s): string => $s->product_name_snapshot.' ('.$s->qty.' porsi)')->implode(', ');
+            $timeLabel = $first->resolvedTimeLabel();
+            $timeSuffix = $timeLabel !== '-' ? ' ('.$timeLabel.' WIB)' : '';
+
+            $items[] = [
+                'sort_date' => $first->sale_date->toDateString(),
+                'sort_order' => 0,
+                'sort_id' => (int) $first->id,
+                'date_formatted' => $first->sale_date->translatedFormat('d M Y'),
+                'direction' => 'in',
+                'platform' => $first->platformLabel(),
+                'category' => 'Penjualan',
+                'description' => $storePrefix.$orderPrefix.$itemSummary.$timeSuffix,
+                'qty' => number_format((int) $group->sum('qty'), 0, ',', '.'),
+                'unit' => 'porsi',
+                'amount_idr' => (int) $group->sum('total_omzet_idr'),
+            ];
+        }
+
         foreach ($summary['entries'] as $entry) {
             $storePrefix = $includeStorePrefix && $entry->businessProfile?->business_name_optional
                 ? '['.$entry->businessProfile->business_name_optional.'] '
                 : '';
+            $notesSuffix = filled($entry->notes) ? ' - '.$entry->notes : '';
+            $timeLabel = $entry->resolvedTimeLabel();
+            $timeSuffix = $timeLabel !== '-' ? ' ('.$timeLabel.' WIB)' : '';
+
             $items[] = [
                 'sort_date' => $entry->cash_date->toDateString(),
                 'sort_order' => 1,
@@ -158,9 +187,9 @@ class CashflowExportService
                 'direction' => $entry->entry_type->value === 'masuk' ? 'in' : 'out',
                 'platform' => $entry->platformLabel(),
                 'category' => $entry->expense_category->label(),
-                'description' => $storePrefix.$entry->description,
-                'qty' => $entry->formattedQty(),
-                'unit' => $entry->unit_name,
+                'description' => $storePrefix.$entry->description.$notesSuffix.$timeSuffix,
+                'qty' => $entry->formattedQty() !== '' ? $entry->formattedQty() : '-',
+                'unit' => filled($entry->unit_name) ? $entry->unit_name : '-',
                 'amount_idr' => (int) $entry->amount_idr,
             ];
         }

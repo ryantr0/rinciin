@@ -277,7 +277,7 @@
                         <div class="muted">{{ $row['category'] }}</div>
                     </td>
                     <td>{{ $row['platform'] }}</td>
-                    <td>{{ $row['qty'] }} {{ $row['unit'] }}</td>
+                    <td>{{ trim(($row['qty'] ?? '').' '.($row['unit'] ?? '')) === '- -' ? '-' : trim(($row['qty'] ?? '').($row['unit'] && $row['unit'] !== '-' ? ' '.$row['unit'] : '')) }}</td>
                     <td class="num {{ $isIn ? 'income-text' : 'expense-text' }}">
                         {{ $isIn ? '+Rp ' : '-Rp ' }}{{ number_format($row['amount_idr'], 0, ',', '.') }}
                     </td>

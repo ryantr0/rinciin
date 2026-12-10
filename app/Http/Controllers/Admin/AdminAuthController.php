@@ -48,10 +48,20 @@ class AdminAuthController extends Controller
                 ->withErrors(['email' => 'Email atau password admin tidak sesuai.']);
         }
 
+        $admin = Auth::guard('admin')->user();
+        if ($admin && $admin->isBlockedOrInactive()) {
+            Auth::guard('admin')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'Akun admin Anda sedang diblokir atau dinonaktifkan. Hubungi Superadmin.']);
+        }
+
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
 
-        $admin = Auth::guard('admin')->user();
         $admin?->update(['last_login_at' => now()]);
 
         return redirect()->route('admin.dashboard');

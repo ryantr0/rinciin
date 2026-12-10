@@ -1,171 +1,213 @@
-<x-layouts.admin title="Ringkasan Platform Rinciin" activeTab="dashboard">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-xl sm:text-2xl font-extrabold text-[#18181B]">Ringkasan Platform Rinciin</h1>
-        <div class="flex items-center gap-2">
-            <span class="hidden sm:inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-white border border-[#E4E4E7]">{{ $totalOutlets }} Profil Usaha</span>
-            <span class="hidden sm:inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Login Langsung WA: Aktif</span>
-            <a href="{{ route('admin.billing.index', ['status' => 'pending']) }}" class="h-10 px-4 rounded-xl bg-[#EA580C] text-white text-xs sm:text-sm font-bold inline-flex items-center">
-                Cek Antrean QRIS ({{ $pendingQrisCount }})
-            </a>
-        </div>
-    </div>
-
-    @if ($pendingQrisCount > 0 || $boncosProductsCount > 0)
-        <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="text-xs sm:text-sm font-semibold text-[#DC2626]">
-                Perlu Tindakan: {{ $pendingQrisCount }} tagihan QRIS butuh verifikasi dan {{ $boncosProductsCount }} menu merchant terdeteksi Alarm Boncos.
+<x-layouts.admin title="Dashboard Operasional Admin" activeTab="dashboard" headerTitle="Ringkasan Eksekutif & Customer Intelligence" headerBadge="{{ strtoupper($activeGateway) }}">
+    <div class="space-y-6">
+        {{-- Top Hero & Executive KPI Cards --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="rinciin-orange-card rounded-3xl p-5 text-white space-y-2">
+                <div class="flex items-center justify-between text-[11px] uppercase tracking-wide text-white/85">
+                    <span>Pendapatan Bulan Ini</span>
+                    <span>{{ $paidCountMonth }} Tx</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-normal tabular-nums">@rupiah($monthRevenue)</div>
+                <div class="text-xs text-white/90">
+                    MRR Terproyeksi: @rupiah($estimatedMrr)
+                </div>
             </div>
-            <a href="{{ route('admin.billing.index', ['status' => 'pending']) }}" class="shrink-0 h-9 px-4 rounded-xl bg-[#DC2626] text-white text-xs font-bold inline-flex items-center justify-center">
-                Buka Antrean ->
-            </a>
-        </div>
-    @endif
 
-    {{-- 4 Hero Metric Cards --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="rinciin-orange-card rounded-2xl p-5 text-white">
-            <div class="text-[11px] font-bold uppercase opacity-85">Pendapatan QRIS (Bulan Ini)</div>
-            <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-1">@rupiah($monthRevenue)</div>
-            <div class="text-xs opacity-90 mt-1">{{ $paidCountMonth }} langganan Pro lunas</div>
-        </div>
-        <div class="bg-white rounded-2xl border border-[#E4E4E7] p-5">
-            <div class="text-[11px] font-bold uppercase text-[#71717A]">Akun WA & Outlet</div>
-            <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-1">{{ $totalMerchants }} · {{ $totalOutlets }} Usaha</div>
-            <div class="text-xs text-[#71717A] mt-1">{{ $proUsersCount }} Pro · {{ $freeUsersCount }} Gratis 2x</div>
-        </div>
-        <div class="bg-white rounded-2xl border border-[#E4E4E7] p-5">
-            <div class="text-[11px] font-bold uppercase text-[#71717A]">Hitung Cepat Hari Ini</div>
-            <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-1">{{ $todayCalcCount }} Hitung</div>
-            <div class="text-xs text-[#71717A] mt-1">Simulasi 4 platform delivery</div>
-        </div>
-        <div class="bg-white rounded-2xl border border-[#E4E4E7] p-5">
-            <div class="text-[11px] font-bold uppercase text-[#71717A]">Login Langsung &amp; Arus Kas</div>
-            <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-1">{{ $todayCashEntries }} Entri Kas</div>
-            <div class="text-xs text-[#71717A] mt-1">Login tanpa OTP · {{ $totalMerchants }} akun WA</div>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {{-- Monitor 4 Menu Utama --}}
-        <div class="lg:col-span-6 bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="font-extrabold text-base text-[#18181B]">Monitor 4 Menu Utama User (Hari Ini)</h2>
-                <a href="{{ route('admin.pricing.index') }}" class="px-3 py-1 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-xs font-bold text-[#C2410C]">Mesin Tarif ></a>
+            <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] uppercase tracking-wide text-[#71717A]">
+                    <span>Total Akun &amp; Outlet</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] whitespace-nowrap shrink-0">+{{ $todayNewUsersCount }} Hari Ini</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-normal tabular-nums text-[#18181B]">
+                    {{ number_format($totalMerchants) }} <span class="text-sm text-[#71717A]">akun · {{ number_format($totalOutlets) }} toko</span>
+                </div>
+                <div class="text-xs text-[#71717A]">
+                    Pro {{ $proUsersCount }} · Rekanan {{ $partnerUsersCount }} · Gratis {{ $freeUsersCount }}
+                </div>
             </div>
-            <div class="space-y-2.5 text-sm">
-                <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between">
-                    <div>
-                        <div class="font-bold">1. Hitung Cepat 4 Platform</div>
-                        <div class="text-xs text-[#71717A]">{{ $todayCalcCount }} simulasi hari ini</div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Aktif</span>
+
+            <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] uppercase tracking-wide text-[#71717A]">
+                    <span>Aktif &amp; Retensi 7 Hari</span>
+                    <span class="text-[#15803D]">Sehat</span>
                 </div>
-                <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between">
-                    <div>
-                        <div class="font-bold">2. Produk & Rincian HPP (Pro)</div>
-                        <div class="text-xs text-[#71717A]">{{ $totalProducts }} produk · bahan + kemasan</div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">{{ $boncosProductsCount }} Alarm Boncos</span>
+                <div class="text-2xl sm:text-3xl font-normal tabular-nums text-[#18181B]">{{ number_format($active7dCount) }}</div>
+                <div class="text-xs text-[#71717A]">
+                    Prospek Mentok Kuota 2/2: <a href="{{ route('admin.merchants.index', ['filter' => 'quota_full']) }}" class="text-[#EA580C] hover:underline">{{ $exhaustedFreeCount }} akun</a>
                 </div>
-                <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between">
-                    <div>
-                        <div class="font-bold">3. Penjualan & Daftar Refund</div>
-                        <div class="text-xs text-[#71717A]">{{ $todayPortions }} porsi tercatat hari ini</div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">{{ $todayRefunds }} refund</span>
+            </div>
+
+            <div class="rounded-3xl border p-5 space-y-2 {{ $actionCenterCount > 0 ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-white border-[#E4E4E7]' }}">
+                <div class="flex items-center justify-between text-[11px] uppercase tracking-wide {{ $actionCenterCount > 0 ? 'text-[#DC2626]' : 'text-[#71717A]' }}">
+                    <span>Pusat Tindakan</span>
+                    <span>{{ $pendingQrisCount }} Pending</span>
                 </div>
-                <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between">
-                    <div>
-                        <div class="font-bold">4. Arus Kas per Qty & Satuan</div>
-                        <div class="text-xs text-[#71717A]">{{ $todayCashEntries }} entri buku kas hari ini</div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">13 Satuan Pokok</span>
+                <div class="text-2xl sm:text-3xl font-normal tabular-nums {{ $actionCenterCount > 0 ? 'text-[#DC2626]' : 'text-[#18181B]' }}">{{ $actionCenterCount }}</div>
+                <div class="text-xs">
+                    <a href="{{ route('admin.action-center') }}" class="{{ $actionCenterCount > 0 ? 'text-[#DC2626]' : 'text-[#EA580C]' }} hover:underline">
+                        Buka Antrean Kerja ›
+                    </a>
                 </div>
             </div>
         </div>
 
-        {{-- Antrean Kerja & Langganan Berakhir --}}
-        <div class="lg:col-span-6 bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="font-extrabold text-base text-[#18181B]">Antrean Kerja & Langganan Berakhir</h2>
-                <a href="{{ route('admin.merchants.index') }}" class="px-3 py-1 rounded-full bg-[#FAFAFA] border border-[#E4E4E7] text-xs font-semibold text-[#52525B]">Lihat Merchant ></a>
+        {{-- Live Daily Pulse (4 Pillars Activity) --}}
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 space-y-1">
+                <div class="text-[11px] text-[#71717A]">Hitung Harga Hari Ini</div>
+                <div class="text-xl font-normal tabular-nums text-[#18181B]">{{ number_format($todayCalcCount) }}</div>
             </div>
+            <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 space-y-1">
+                <div class="text-[11px] text-[#71717A]">Porsi Penjualan Hari Ini</div>
+                <div class="text-xl font-normal tabular-nums text-[#18181B]">{{ number_format($todayPortions) }}</div>
+            </div>
+            <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 space-y-1">
+                <div class="text-[11px] text-[#71717A]">Transaksi Kas / Refund</div>
+                <div class="text-xl font-normal tabular-nums text-[#18181B]">{{ $todayCashEntries }} / {{ $todayRefunds }}</div>
+            </div>
+            <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 space-y-1">
+                <div class="text-[11px] text-[#71717A]">Menu Boncos Terdeteksi</div>
+                <div class="text-xl font-normal tabular-nums {{ $boncosProductsCount > 0 ? 'text-[#DC2626]' : 'text-[#15803D]' }}">
+                    <a href="{{ route('admin.customers.boncos') }}" class="hover:underline">{{ number_format($boncosProductsCount) }} menu</a>
+                </div>
+            </div>
+            <div class="bg-[#FAFAFA] rounded-2xl border border-[#E4E4E7] p-4 space-y-1 col-span-2 lg:col-span-1">
+                <div class="text-[11px] text-[#71717A]">OTP WA Hari Ini</div>
+                <div class="text-xl font-normal tabular-nums text-[#18181B]">
+                    {{ $todayOtpCount }}
+                    @if ($todayOtpFailed > 0)
+                        <span class="text-xs text-[#DC2626]">({{ $todayOtpFailed }} gagal)</span>
+                    @endif
+                </div>
+            </div>
+        </div>
 
-            <div class="space-y-2.5">
-                @forelse ($pendingQrisQueue as $qris)
-                    <div class="p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="font-bold text-xs sm:text-sm text-[#DC2626]">QRIS Pending {{ $qris->invoice_code }}</div>
-                            <div class="text-xs text-[#991B1B] truncate">{{ $qris->user?->displayName() }} · @rupiah($qris->amount_idr)</div>
+        {{-- Main Operational Columns --}}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {{-- Left Column: Pending Payments & Expiring Winback --}}
+            <div class="lg:col-span-7 space-y-6">
+                <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-normal text-[#18181B]">Antrean Verifikasi Tagihan ({{ $pendingQrisCount }})</h2>
+                            <p class="text-xs text-[#71717A]">Invoice pending yang menunggu pembayaran atau rekonsiliasi Mayar.</p>
                         </div>
-                        <a href="{{ route('admin.billing.index', ['status' => 'pending']) }}" class="shrink-0 h-9 px-3.5 rounded-xl bg-[#EA580C] text-white text-xs font-bold inline-flex items-center">Konfirmasi</a>
+                        <a href="{{ route('admin.billing.index', ['status' => 'pending']) }}" class="text-xs text-[#EA580C] hover:underline shrink-0">Semua ›</a>
                     </div>
-                @empty
-                    <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#71717A]">Tidak ada antrean QRIS pending saat ini.</div>
-                @endforelse
 
-                @foreach ($expiringSoonUsers as $expUser)
-                    <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="font-bold text-xs sm:text-sm text-[#18181B]">Langganan Habis {{ $expUser->pro_expires_at?->diffForHumans() }}</div>
-                            <div class="text-xs text-[#71717A] truncate">{{ $expUser->displayName() }} ({{ $expUser->formattedWhatsapp() }})</div>
+                    <div class="space-y-2.5">
+                        @forelse ($pendingQrisQueue as $sub)
+                            <div class="p-3.5 rounded-2xl border {{ $sub->user_claimed_paid_at ? 'bg-[#FEF2F2] border-[#FECACA]' : 'bg-[#FAFAFA] border-[#E4E4E7]' }} flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0 space-y-0.5">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="text-sm text-[#18181B]">{{ $sub->invoice_code }}</span>
+                                        <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] text-[#52525B]">{{ strtoupper($sub->gateway_provider) }}</span>
+                                        @if ($sub->user_claimed_paid_at)
+                                            <span class="px-2 py-0.5 rounded-full bg-[#DC2626] text-white text-[10px]">User Klaim Bayar</span>
+                                        @endif
+                                    </div>
+                                    <div class="text-xs text-[#71717A]">
+                                        {{ $sub->user?->displayName() ?? '-' }} ({{ $sub->user?->formattedWhatsapp() ?? '-' }}) · @rupiah($sub->amount_idr)
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <a href="{{ route('admin.billing.show', $sub) }}" class="h-8 px-3 rounded-xl bg-white border border-[#E4E4E7] text-xs text-[#52525B] inline-flex items-center">Detail</a>
+                                    @if (auth('admin')->user()?->isSuperadmin())
+                                        <a href="{{ route('admin.billing.approve.form', $sub) }}" class="h-8 px-3 rounded-xl bg-[#EA580C] text-white text-xs inline-flex items-center">Konfirmasi</a>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#71717A]">
+                                Tidak ada antrean tagihan pending saat ini.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-normal text-[#18181B]">Pro Segera Berakhir (&lt;= 3 Hari)</h2>
+                            <p class="text-xs text-[#71717A]">Kirim pengingat perpanjangan WhatsApp agar retensi tetap terjaga.</p>
                         </div>
-                        <form method="POST" action="{{ route('admin.reminder.wa', $expUser) }}">
-                            @csrf
-                            <button type="submit" class="shrink-0 h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs font-bold text-[#18181B] cursor-pointer">Kirim Info WA</button>
-                        </form>
+                        <a href="{{ route('admin.merchants.index', ['filter' => 'expiring']) }}" class="text-xs text-[#EA580C] hover:underline shrink-0">Filter Segmen ›</a>
                     </div>
-                @endforeach
 
-                <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3">
-                    <div>
-                        <div class="font-bold text-xs sm:text-sm">Audit Biaya 4 Platform</div>
-                        <div class="text-xs text-[#71717A]">Cek kesesuaian potongan wajib & statement settlement</div>
+                    <div class="space-y-2.5">
+                        @forelse ($expiringSoonUsers as $expUser)
+                            <div class="p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <a href="{{ route('admin.merchants.show', $expUser) }}" class="text-sm text-[#18181B] hover:text-[#EA580C] truncate block">
+                                        {{ $expUser->displayName() }}
+                                    </a>
+                                    <div class="text-xs text-[#C2410C]">
+                                        {{ $expUser->formattedWhatsapp() }} · Berakhir {{ $expUser->pro_expires_at?->diffForHumans() }}
+                                    </div>
+                                </div>
+                                <form method="POST" action="{{ route('admin.reminder.wa', $expUser) }}">
+                                    @csrf
+                                    <button type="submit" class="h-8 px-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs cursor-pointer">
+                                        Kirim WA Pengingat
+                                    </button>
+                                </form>
+                            </div>
+                        @empty
+                            <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#71717A]">
+                                Belum ada pelanggan Pro yang masa aktifnya tersisa 3 hari atau kurang.
+                            </div>
+                        @endforelse
                     </div>
-                    <a href="{{ route('admin.pricing.index') }}" class="h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] text-xs font-bold text-[#52525B] inline-flex items-center">Periksa</a>
                 </div>
             </div>
-        </div>
-    </div>
 
-    {{-- Recent Transactions --}}
-    <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
-        <div class="flex items-center justify-between">
-            <h2 class="font-extrabold text-base text-[#18181B]">Transaksi QRIS Terbaru</h2>
-            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">{{ $paidCountMonth }} Lunas · {{ $pendingQrisCount }} Pending</span>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs sm:text-sm">
-                <thead>
-                    <tr class="border-b border-[#E4E4E7] text-[11px] uppercase text-[#71717A]">
-                        <th class="py-2.5 pr-4">ID Order</th>
-                        <th class="py-2.5 pr-4">Usaha / Outlet</th>
-                        <th class="py-2.5 pr-4">WhatsApp</th>
-                        <th class="py-2.5 pr-4">Nominal</th>
-                        <th class="py-2.5 pr-4">Status</th>
-                        <th class="py-2.5">Waktu</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E4E4E7]">
-                    @forelse ($recentTransactions as $tx)
-                        <tr>
-                            <td class="py-3 pr-4 font-bold">{{ $tx->invoice_code }}</td>
-                            <td class="py-3 pr-4 font-semibold">{{ $tx->user?->displayName() }}</td>
-                            <td class="py-3 pr-4 text-[#52525B]">{{ $tx->user?->formattedWhatsapp() }}</td>
-                            <td class="py-3 pr-4 font-bold tabular-nums">@rupiah($tx->amount_idr) QRIS</td>
-                            <td class="py-3 pr-4">
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $tx->status->value === 'paid' ? 'bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]' : ($tx->status->value === 'pending' ? 'bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]' : 'bg-[#F4F4F5] text-[#71717A]') }}">
-                                    {{ strtoupper($tx->status->value) }}
+            {{-- Right Column: Recent Merchants & Recent Transactions --}}
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-base font-normal text-[#18181B]">Pendaftar Terbaru</h2>
+                        <a href="{{ route('admin.merchants.index') }}" class="text-xs text-[#EA580C] hover:underline">Direktori Customer ›</a>
+                    </div>
+                    <div class="space-y-2">
+                        @forelse ($recentUsers as $ru)
+                            <a href="{{ route('admin.merchants.show', $ru) }}" class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#FED7AA] transition">
+                                <div class="min-w-0">
+                                    <div class="text-sm text-[#18181B] truncate">{{ $ru->displayName() }}</div>
+                                    <div class="text-[11px] text-[#71717A] truncate">{{ $ru->formattedWhatsapp() }} · {{ $ru->businessProfiles->count() }} toko</div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] shrink-0 {{ $ru->isProActive() ? 'bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C]' : 'bg-white border border-[#E4E4E7] text-[#52525B]' }}">
+                                    {{ strtoupper($ru->plan_status->value) }}
                                 </span>
-                            </td>
-                            <td class="py-3 text-[#71717A]">{{ $tx->created_at->translatedFormat('d M · H:i') }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="py-6 text-center text-[#71717A]">Belum ada transaksi QRIS.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
+                            </a>
+                        @empty
+                            <div class="text-xs text-[#71717A]">Belum ada akun merchant terdaftar.</div>
+                        @endforelse
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-base font-normal text-[#18181B]">Transaksi Terbaru</h2>
+                        <a href="{{ route('admin.billing.analytics') }}" class="text-xs text-[#EA580C] hover:underline">Analitik MRR ›</a>
+                    </div>
+                    <div class="space-y-2">
+                        @forelse ($recentTransactions as $tx)
+                            <a href="{{ route('admin.billing.show', $tx) }}" class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#FED7AA] transition">
+                                <div class="min-w-0">
+                                    <div class="text-xs text-[#18181B] truncate">{{ $tx->invoice_code }} · {{ $tx->user?->displayName() ?? '-' }}</div>
+                                    <div class="text-[11px] text-[#71717A]">{{ $tx->created_at?->diffForHumans() }}</div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <div class="text-xs text-[#18181B] tabular-nums">@rupiah($tx->amount_idr)</div>
+                                    <div class="text-[10px] {{ $tx->status->value === 'paid' ? 'text-[#15803D]' : 'text-[#C2410C]' }}">{{ strtoupper($tx->status->value) }}</div>
+                                </div>
+                            </a>
+                        @empty
+                            <div class="text-xs text-[#71717A]">Belum ada riwayat transaksi.</div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </x-layouts.admin>

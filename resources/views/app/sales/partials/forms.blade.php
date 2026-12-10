@@ -191,14 +191,17 @@
                     </div>
                 </template>
 
-                <div>
-                    <label for="sale-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Order ID (Opsional)</label>
-                    <input id="sale-order-number"
-                           type="text"
-                           name="order_number"
-                           maxlength="60"
-                           value="{{ old('form_scope') === 'sale' ? old('order_number') : '' }}"
-                           class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="sale-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Order ID (Opsional)</label>
+                        <input id="sale-order-number"
+                               type="text"
+                               name="order_number"
+                               maxlength="60"
+                               value="{{ old('form_scope') === 'sale' ? old('order_number') : '' }}"
+                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#EA580C] outline-none">
+                    </div>
+                    <x-time-input name="sale_time" id="sale-input-time" label="Jam Transaksi" :value="old('form_scope') === 'sale' ? old('sale_time') : null" />
                 </div>
 
                 @if ($storesCount > 0)
@@ -298,7 +301,9 @@
                                     @click="salePlatformCode = '{{ $opt['code'] }}'"
                                     :class="salePlatformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
                                     class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
-                                <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain shrink-0">
+                                <span class="rinciin-logo-plate w-5 h-5 rounded bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                                    <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-3.5 h-3.5 object-contain">
+                                </span>
                                 <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                             </button>
                         @endforeach
@@ -327,7 +332,7 @@
     </div>
 
     {{-- 2. Menu Direfund (Bisa Pilih Banyak Menu + Porsi di Samping Tiap Menu) --}}
-    <div class="bg-white rounded-3xl border border-[#FECACA] p-5 space-y-4">
+    <div class="bg-white rounded-2xl border border-[#FECACA] p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
                 <span class="w-6 h-6 rounded-full bg-[#DC2626] text-white text-xs font-normal flex items-center justify-center shrink-0">2</span>
@@ -343,7 +348,7 @@
             <form method="POST"
                   action="{{ route('app.refunds.store') }}"
                   @submit="if (selectedRefundItems.length === 0) { $event.preventDefault(); refundError = refundStoreTab ? 'Pilih minimal 1 menu yang direfund dan atur porsinya.' : 'Pilih toko dulu untuk memunculkan menu.'; }"
-                  class="space-y-3.5">
+                  class="space-y-4">
                 @csrf
                 <input type="hidden" name="form_scope" value="refund">
                 <input type="hidden" name="sale_date" value="{{ $date->toDateString() }}">
@@ -356,9 +361,33 @@
                     </div>
                 </template>
 
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label for="refund-order-number" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Nomor Order</label>
+                        <input id="refund-order-number"
+                               type="text"
+                               name="order_number"
+                               required
+                               maxlength="60"
+                               value="{{ old('form_scope') === 'refund' ? old('order_number') : '' }}"
+                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#DC2626] outline-none">
+                    </div>
+                    <div>
+                        <label for="refund-customer-name" class="block text-[13px] font-normal text-[#18181B] mb-1.5">Nama Customer</label>
+                        <input id="refund-customer-name"
+                               type="text"
+                               name="customer_name"
+                               required
+                               maxlength="100"
+                               value="{{ old('customer_name') }}"
+                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] focus:border-[#DC2626] outline-none">
+                    </div>
+                    <x-time-input name="sale_time" id="refund-input-time" label="Jam Refund" :value="old('form_scope') === 'refund' ? old('sale_time') : null" />
+                </div>
+
                 @if ($storesCount > 0)
                     <div class="space-y-1.5">
-                        <label class="block text-xs font-normal text-[#18181B]">1. Pilih Toko</label>
+                        <label class="block text-[13px] font-normal text-[#18181B]">1. Pilih Toko</label>
                         <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Catat Refund">
                             @foreach ($storesList as $st)
                                 <button type="button"
@@ -382,7 +411,7 @@
 
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <label class="block text-xs font-normal text-[#18181B]">2. Pilih Menu Direfund <span class="text-[#71717A]">(Bisa lebih dari 1)</span></label>
+                        <label class="block text-[13px] font-normal text-[#18181B]">2. Pilih Menu Direfund <span class="text-[#71717A]">(Bisa lebih dari 1)</span></label>
                         <span x-show="refundStoreTab !== ''" class="text-[11px] text-[#71717A]" x-text="selectedRefundItems.length > 0 ? (selectedRefundItems.length + ' dipilih · ' + totalRefundQty + ' porsi') : (refundProducts.length + ' menu')"></span>
                     </div>
 
@@ -444,7 +473,7 @@
                 </div>
 
                 <div class="space-y-1.5">
-                    <label class="block text-xs font-normal text-[#18181B]">3. Pilih Platform</label>
+                    <label class="block text-[13px] font-normal text-[#18181B]">3. Pilih Platform</label>
                     <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pilih Platform Refund">
                         @foreach ($platformOptions as $opt)
                             <button type="button"
@@ -453,35 +482,24 @@
                                     @click="refundPlatformCode = '{{ $opt['code'] }}'"
                                     :class="refundPlatformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FECACA]'"
                                     class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
-                                <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain shrink-0">
+                                <span class="rinciin-logo-plate w-5 h-5 rounded bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                                    <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-3.5 h-3.5 object-contain">
+                                </span>
                                 <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                             </button>
                         @endforeach
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-normal text-[#18181B] mb-1">Nama Customer</label>
-                        <input type="text" name="customer_name" required value="{{ old('customer_name') }}"
-                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-normal text-[#18181B] mb-1">Nomor Order</label>
-                        <input type="text" name="order_number" required value="{{ old('form_scope') === 'refund' ? old('order_number') : '' }}"
-                               class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
-                    </div>
-                </div>
-
                 <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="block text-xs font-normal text-[#18181B]">Nominal Refund (Otomatis / Bisa Disesuaikan)</label>
-                        <span class="text-[11px] text-[#71717A]" x-show="selectedRefundItems.length > 0" x-cloak x-text="selectedRefundItems.length + ' menu · ' + totalRefundQty + ' porsi'"></span>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label class="block text-[13px] font-normal text-[#18181B]">Nominal Refund (Otomatis / Bisa Disesuaikan)</label>
+                        <span class="text-[11px] text-[#71717A] shrink-0" x-show="selectedRefundItems.length > 0" x-cloak x-text="selectedRefundItems.length + ' menu · ' + totalRefundQty + ' porsi'"></span>
                     </div>
                     <x-rupiah-input name="manual_refund_idr" :value="(int) ($initialRefundDefault ?? 0)" accent="red" required />
                 </div>
 
-                <button type="submit" class="w-full h-12 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-sm transition cursor-pointer">
+                <button type="submit" class="w-full h-11 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] font-normal text-sm transition cursor-pointer">
                     + Simpan Produk Direfund
                 </button>
             </form>

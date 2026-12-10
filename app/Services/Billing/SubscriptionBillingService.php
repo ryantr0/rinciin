@@ -8,6 +8,7 @@ use App\Jobs\SendWhatsAppNotificationJob;
 use App\Models\Admin;
 use App\Models\AdminAuditLog;
 use App\Models\PaymentWebhookLog;
+use App\Models\PromoCode;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\Gateways\GatewayRegistry;
@@ -30,36 +31,76 @@ class SubscriptionBillingService
     ) {
     }
 
-    public function createQrisInvoice(User $user, ?string $paymentMethod = null): Subscription
+    public function createQrisInvoice(User $user, ?string $paymentMethod = null, ?string $promoCode = null): Subscription
     {
         $activeCode = $this->registry->activeCode();
         $channel = $activeCode === 'mayar'
             ? MayarPaymentChannels::normalizeOrFail((string) ($paymentMethod ?? MayarPaymentChannels::DEFAULT_CHANNEL))
             : 'qris';
 
-        // Reuse invoice pending yang cocok (user + paket + gateway + channel) dan belum kedaluwarsa.
-        // Invoice pending untuk channel lain dibiarkan aktif agar pembayaran VA yang terlanjur dibuat tidak putus.
-        $existing = $user->subscriptions()
+        $promo = null;
+        $cleanCode = strtoupper(trim((string) $promoCode));
+        if ($cleanCode !== '') {
+            $promo = PromoCode::query()
+                ->whereRaw('UPPER(code) = ?', [$cleanCode])
+                ->where('is_active', true)
+                ->first();
+
+            if (! $promo) {
+                throw new \InvalidArgumentException('Kode promo tidak ditemukan atau tidak aktif.');
+            }
+            if ($promo->starts_at && $promo->starts_at->isFuture()) {
+                throw new \InvalidArgumentException('Kode promo belum mulai berlaku.');
+            }
+            if ($promo->expires_at && $promo->expires_at->isPast()) {
+                throw new \InvalidArgumentException('Kode promo sudah kedaluwarsa.');
+            }
+            if ($promo->max_uses !== null && $promo->used_count >= $promo->max_uses) {
+                throw new \InvalidArgumentException('Kuota kode promo sudah habis.');
+            }
+        }
+
+        // Reuse invoice pending yang cocok (user + paket + gateway + channel + promo) dan belum kedaluwarsa.
+        $existingQuery = $user->subscriptions()
             ->where('plan_code', 'pro_monthly')
             ->where('status', SubscriptionStatus::Pending)
             ->where('gateway_provider', $activeCode)
             ->where('payment_method', $channel)
             ->whereNotNull('qris_payload')
-            ->where('qris_expires_at', '>', now())
-            ->latest('id')
-            ->first();
+            ->where('qris_expires_at', '>', now());
+
+        if ($promo) {
+            $existingQuery->where('promo_code_id', $promo->id);
+        } else {
+            $existingQuery->whereNull('promo_code_id');
+        }
+
+        $existing = $existingQuery->latest('id')->first();
 
         if ($existing) {
             return $this->syncPendingCheckoutUrl($existing);
         }
 
-        $amount = $this->entitlement->subscriptionPriceIdr();
+        $baseAmount = $this->entitlement->subscriptionPriceIdr();
+        $discountIdr = 0;
+        if ($promo) {
+            $rawDiscount = $promo->discount_type === 'percent'
+                ? (int) round($baseAmount * min(100, max(0, $promo->discount_value)) / 100)
+                : (int) max(0, $promo->discount_value);
+            $amount = max(1000, $baseAmount - $rawDiscount);
+            $discountIdr = max(0, $baseAmount - $amount);
+        } else {
+            $amount = $baseAmount;
+        }
+
         $invoiceCode = $this->generateInvoiceCode();
         $fallbackExpiry = now()->addMinutes(max(15, (int) config('services.qris.expiry_minutes', 60)));
 
         // Tulis order lebih dulu sebelum memanggil Mayar agar kegagalan create tetap meninggalkan jejak audit.
         $subscription = Subscription::query()->create([
             'user_id' => $user->id,
+            'promo_code_id' => $promo?->id,
+            'discount_idr' => $discountIdr,
             'invoice_code' => $invoiceCode,
             'plan_code' => 'pro_monthly',
             'amount_idr' => $amount,

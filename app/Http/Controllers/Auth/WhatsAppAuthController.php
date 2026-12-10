@@ -122,6 +122,12 @@ class WhatsAppAuthController extends Controller
         $existingUser = $candidate['user'];
         $method = $candidate['method'];
 
+        if ($existingUser && $existingUser->isBlocked()) {
+            throw ValidationException::withMessages([
+                'whatsapp_number' => 'Akun ini sedang ditangguhkan sementara oleh Admin.',
+            ]);
+        }
+
         $source = trim((string) ($validated['acquisition_source'] ?? ''));
         $sourceOther = trim((string) ($validated['acquisition_source_other'] ?? ''));
 
@@ -168,12 +174,15 @@ class WhatsAppAuthController extends Controller
         $provisioned = $onboarding->findOrProvisionUser($phone62);
         $user = $provisioned['user'];
 
+        $loginPatch = [
+            'last_login_at' => now(),
+            'last_active_at' => now(),
+        ];
         if ($source !== '' && blank($user->acquisition_source)) {
-            $user->update([
-                'acquisition_source' => $source,
-                'acquisition_source_other' => $source === 'other' ? $sourceOther : null,
-            ]);
+            $loginPatch['acquisition_source'] = $source;
+            $loginPatch['acquisition_source_other'] = $source === 'other' ? $sourceOther : null;
         }
+        $user->forceFill($loginPatch)->save();
 
         Auth::login($user, true);
         $request->session()->regenerate();

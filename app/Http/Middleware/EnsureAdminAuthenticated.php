@@ -19,6 +19,19 @@ class EnsureAdminAuthenticated
             return redirect()->route('admin.login');
         }
 
+        $admin = Auth::guard('admin')->user();
+        if ($admin && $admin->isBlockedOrInactive()) {
+            Auth::guard('admin')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Akun admin tidak aktif.'], 403);
+            }
+
+            return redirect()->route('admin.login')->with('error', 'Akun admin ini sedang dinonaktifkan.');
+        }
+
         return $next($request);
     }
 }

@@ -60,7 +60,7 @@ class DailyLedgerService
         $refunds = $profileIds === []
             ? collect()
             : DailyRefund::query()
-                ->with('businessProfile')
+                ->with(['product', 'businessProfile'])
                 ->whereIn('business_profile_id', $profileIds)
                 ->whereBetween('sale_date', [$startString, $endString])
                 ->orderByDesc('sale_date')
@@ -126,6 +126,10 @@ class DailyLedgerService
                 ->orderByDesc('cached_hpp_idr')
                 ->get();
 
+        $saleGroups = $this->groupByOrder($sales);
+        $refundGroups = $this->groupByOrder($refunds);
+        $platformBreakdown = $this->buildPlatformBreakdown($saleGroups, $refundGroups, $entries);
+
         return [
             'date' => $endString,
             'start_date' => $startString,
@@ -133,12 +137,23 @@ class DailyLedgerService
             'is_single_day' => $isSingleDay,
             'days_count' => $start->diffInDays($end) + 1,
             'sales' => $sales,
+            'sale_groups' => $saleGroups,
             'refunds' => $refunds,
+            'refund_groups' => $refundGroups,
             'entries' => $entries,
             'income_entries' => $entries->where('entry_type', CashflowEntryType::Masuk)->values(),
             'expense_entries' => $entries->where('entry_type', CashflowEntryType::Keluar)->values(),
             'operational_entries' => $entries->where('entry_type', CashflowEntryType::Keluar)->where('expense_category', CashflowExpenseCategory::Operational)->values(),
             'cogs_entries' => $entries->where('entry_type', CashflowEntryType::Keluar)->where('expense_category', CashflowExpenseCategory::CogsPurchase)->values(),
+            'platform_breakdown' => $platformBreakdown,
+            'platform_sales_breakdown' => $platformBreakdown
+                ->filter(fn (array $row): bool => $row['sales_orders_count'] > 0 || $row['refund_orders_count'] > 0)
+                ->sortByDesc('sales_omzet_idr')
+                ->values(),
+            'platform_income_breakdown' => $platformBreakdown
+                ->filter(fn (array $row): bool => $row['total_income_idr'] > 0)
+                ->sortByDesc('total_income_idr')
+                ->values(),
             'total_porsi' => $totalPorsi,
             'omzet_masuk' => $omzetMasuk,
             'hpp_terpakai' => $hppTerpakai,
@@ -156,6 +171,96 @@ class DailyLedgerService
             'boncos_products' => $boncosProducts,
             'has_alarm_boncos' => $boncosProducts->isNotEmpty() || $pendapatanBersihUsaha < 0 || $arusKasBersih < 0,
         ];
+    }
+
+    /**
+     * Kelompokkan entri penjualan/refund berdasarkan nomor order per toko, platform, dan tanggal.
+     *
+     * @param  Collection<int, mixed>  $items
+     * @return Collection<int, Collection<int, mixed>>
+     */
+    private function groupByOrder(Collection $items): Collection
+    {
+        return $items
+            ->groupBy(function ($item): string {
+                $order = trim((string) ($item->order_number ?? ''));
+                if ($order === '') {
+                    return 'single-'.$item->id;
+                }
+
+                $dateKey = $item->sale_date?->toDateString() ?? '';
+
+                return 'order-'.($item->business_profile_id ?? 0).'-'.($item->platform_code ?? 'offline').'-'.$dateKey.'-'.mb_strtolower($order);
+            })
+            ->values();
+    }
+
+    /**
+     * Bangun rincian pendapatan dan penjualan per platform untuk Menu Penjualan dan Arus Kas.
+     *
+     * @param  Collection<int, Collection<int, mixed>>  $saleGroups
+     * @param  Collection<int, Collection<int, mixed>>  $refundGroups
+     * @param  Collection<int, \App\Models\CashflowEntry>  $entries
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function buildPlatformBreakdown(Collection $saleGroups, Collection $refundGroups, Collection $entries): Collection
+    {
+        $options = \App\Models\DailySale::platformOptions();
+        $rows = [];
+
+        foreach ($options as $code => $meta) {
+            $rows[$code] = [
+                'code' => $code,
+                'name' => $meta['name'],
+                'logo' => $meta['logo'],
+                'sales_orders_count' => 0,
+                'sales_items_count' => 0,
+                'sales_porsi_count' => 0,
+                'sales_omzet_idr' => 0,
+                'sales_profit_idr' => 0,
+                'refund_orders_count' => 0,
+                'refund_idr' => 0,
+                'cash_in_count' => 0,
+                'cash_in_extra_idr' => 0,
+                'cash_out_count' => 0,
+                'cash_out_idr' => 0,
+                'total_income_idr' => 0,
+            ];
+        }
+
+        foreach ($saleGroups as $group) {
+            $first = $group->first();
+            $code = isset($rows[$first->platform_code ?? '']) ? $first->platform_code : 'offline';
+            $rows[$code]['sales_orders_count']++;
+            $rows[$code]['sales_items_count'] += $group->count();
+            $rows[$code]['sales_porsi_count'] += (int) $group->sum('qty');
+            $rows[$code]['sales_omzet_idr'] += (int) $group->sum('total_omzet_idr');
+            $rows[$code]['sales_profit_idr'] += (int) $group->sum('total_profit_idr');
+        }
+
+        foreach ($refundGroups as $group) {
+            $first = $group->first();
+            $code = isset($rows[$first->platform_code ?? '']) ? $first->platform_code : 'offline';
+            $rows[$code]['refund_orders_count']++;
+            $rows[$code]['refund_idr'] += (int) $group->sum('manual_refund_idr');
+        }
+
+        foreach ($entries as $entry) {
+            $code = isset($rows[$entry->platform_code ?? '']) ? $entry->platform_code : 'umum';
+            if ($entry->entry_type === CashflowEntryType::Masuk) {
+                $rows[$code]['cash_in_count']++;
+                $rows[$code]['cash_in_extra_idr'] += (int) $entry->amount_idr;
+            } else {
+                $rows[$code]['cash_out_count']++;
+                $rows[$code]['cash_out_idr'] += (int) $entry->amount_idr;
+            }
+        }
+
+        foreach ($rows as $code => $row) {
+            $rows[$code]['total_income_idr'] = $row['sales_omzet_idr'] + $row['cash_in_extra_idr'];
+        }
+
+        return collect(array_values($rows));
     }
 
     /**

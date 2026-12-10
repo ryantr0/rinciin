@@ -36,24 +36,26 @@
             </div>
         @endif
 
-        {{-- Baris Paling Atas: Preset Periode & Dropdown Rekap (PDF / CSV) --}}
-        <div class="flex items-center justify-between gap-2.5">
+        {{-- Baris Paling Atas: Preset Periode, Jam Realtime & Dropdown Rekap (PDF / CSV) --}}
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-1.5">
                 <a href="{{ route('app.cashflow.index', array_merge(['start_date' => $todayDate->toDateString(), 'end_date' => $todayDate->toDateString()], $tokoQuery)) }}"
-                   class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center border transition {{ $isTodayActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
+                   class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center whitespace-nowrap border transition {{ $isTodayActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
                     Hari Ini
                 </a>
                 <a href="{{ route('app.cashflow.index', array_merge(['start_date' => $todayDate->copy()->subDays(6)->toDateString(), 'end_date' => $todayDate->toDateString()], $tokoQuery)) }}"
-                   class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center border transition {{ $isSevenDaysActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
+                   class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center whitespace-nowrap border transition {{ $isSevenDaysActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
                     7 Hari
                 </a>
                 <a href="{{ route('app.cashflow.index', array_merge(['start_date' => $todayDate->copy()->startOfMonth()->toDateString(), 'end_date' => $todayDate->toDateString()], $tokoQuery)) }}"
-                   class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center border transition {{ $isMonthActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
+                   class="h-9 px-3 rounded-full text-xs font-normal inline-flex items-center whitespace-nowrap border transition {{ $isMonthActive ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]' }}">
                     Bulan Ini
                 </a>
             </div>
 
-            <div class="relative shrink-0" x-data="{ rekapOpen: false }" @click.outside="rekapOpen = false">
+            <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+                <x-realtime-clock-pill label="Jam" />
+                <div class="relative shrink-0" x-data="{ rekapOpen: false }" @click.outside="rekapOpen = false">
                 <button type="button"
                         @click="rekapOpen = !rekapOpen"
                         aria-haspopup="true"
@@ -81,6 +83,7 @@
                         <span>Download CSV</span>
                         <span class="px-1.5 py-0.5 rounded bg-[#F4F4F5] border border-[#E4E4E7] text-[#52525B] text-[10px]">CSV</span>
                     </a>
+                </div>
                 </div>
             </div>
         </div>
@@ -153,15 +156,74 @@
                     + Input Arus Kas
                 </a>
 
-                {{-- Daftar Pemasukan (Hijau) --}}
+                {{-- Rincian Pemasukan per Platform --}}
+                @include('app.partials.platform-income-breakdown', [
+                    'rows' => $summary['platform_income_breakdown'] ?? collect(),
+                    'mode' => 'cashflow',
+                    'title' => 'Rincian Pemasukan per Platform',
+                ])
+
+                {{-- Daftar Pemasukan: Penjualan Terhubung + Pemasukan Kas Lain (Hijau) --}}
                 <div class="space-y-2.5">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <h2 class="font-normal text-sm text-[#18181B]">
                             {{ $summary['is_single_day'] ? 'Pemasukan Hari Ini' : 'Pemasukan Periode Ini' }}
                         </h2>
+                        @if (($summary['omzet_masuk'] ?? 0) > 0)
+                            <a href="{{ route('app.sales.index', array_merge(['date' => $endDate->toDateString()], $tokoQuery)) }}"
+                               class="text-[11px] font-normal text-[#15803D] hover:underline shrink-0">
+                                Penjualan: +@rupiah($summary['omzet_masuk']) ›
+                            </a>
+                        @endif
                     </div>
+
+                    @if (($summary['sale_groups'] ?? collect())->isNotEmpty())
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between px-0.5">
+                                <span class="text-[11px] font-normal text-[#15803D]">Penjualan Terhubung ({{ $summary['sale_groups']->count() }} order · {{ $summary['total_porsi'] }} porsi)</span>
+                            </div>
+                            @foreach ($summary['sale_groups'] as $group)
+                                @php
+                                    $firstSale = $group->first();
+                                    $groupOmzet = (int) $group->sum('total_omzet_idr');
+                                    $groupQty = (int) $group->sum('qty');
+                                    $saleUrl = route('app.sales.index', ['date' => $firstSale->sale_date->toDateString()]);
+                                @endphp
+                                <a href="{{ $saleUrl }}"
+                                   class="block p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] transition text-xs space-y-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                            @if ($firstSale->order_number)
+                                                <span class="font-normal text-sm text-[#18181B] tabular-nums">{{ $firstSale->order_number }}</span>
+                                            @endif
+                                            @include('app.sales.partials.origin-badges', ['entry' => $firstSale, 'tone' => 'sale', 'compact' => true])
+                                            <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">Penjualan</span>
+                                            @if ($firstSale->resolvedTimeLabel() !== '-')
+                                                <span class="text-[10px] text-[#52525B] tabular-nums">{{ $firstSale->resolvedTimeLabel() }} WIB</span>
+                                            @endif
+                                        </div>
+                                        <span class="font-normal text-[#15803D] tabular-nums shrink-0">+@rupiah($groupOmzet)</span>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-2 text-[11px] text-[#52525B]">
+                                        <span class="truncate">
+                                            @if (! $summary['is_single_day'])
+                                                {{ $firstSale->sale_date->translatedFormat('d M Y') }} ·
+                                            @endif
+                                            {{ $group->map(fn ($s) => $s->product_name_snapshot.' ('.$s->qty.' porsi)')->implode(', ') }}
+                                        </span>
+                                        <span class="text-[#15803D] shrink-0 whitespace-nowrap">{{ $groupQty }} porsi · Detail ›</span>
+                                    </div>
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+
                     <div class="space-y-2">
                         @foreach ($summary['income_entries'] as $inc)
+                            @php
+                                $incQtyUnit = $inc->formattedQuantityWithUnit();
+                                $incTime = $inc->resolvedTimeLabel();
+                            @endphp
                             <div class="p-3 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2 text-xs">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -174,11 +236,24 @@
                                             {{ $inc->platformLabel() }}
                                         </span>
                                     </div>
-                                    <div class="text-[#15803D] mt-0.5">
-                                        @if (! $summary['is_single_day'])
-                                            {{ $inc->cash_date->translatedFormat('d M Y') }} ·
-                                        @endif
-                                        {{ $inc->formattedQty() }} {{ $inc->unit_name }} · Input Arus Kas
+                                    @if (filled($inc->notes))
+                                        <div class="text-[11px] text-[#52525B] mt-0.5">{{ $inc->notes }}</div>
+                                    @endif
+                                    <div class="text-[#15803D] mt-0.5 tabular-nums">
+                                        @php
+                                            $incMeta = [];
+                                            if (! $summary['is_single_day']) {
+                                                $incMeta[] = $inc->cash_date->translatedFormat('d M Y');
+                                            }
+                                            if ($incTime !== '-') {
+                                                $incMeta[] = $incTime.' WIB';
+                                            }
+                                            if ($incQtyUnit !== null) {
+                                                $incMeta[] = $incQtyUnit;
+                                            }
+                                            $incMeta[] = 'Input Arus Kas';
+                                        @endphp
+                                        {{ implode(' · ', $incMeta) }}
                                     </div>
                                     <div class="flex gap-3 mt-1.5">
                                         <a href="{{ route('app.cashflow.entry.edit', $inc) }}" class="text-[11px] font-normal text-[#18181B] underline">Ubah</a>
@@ -193,7 +268,7 @@
                                 <span class="font-normal text-[#16A34A] tabular-nums shrink-0">+@rupiah($inc->amount_idr)</span>
                             </div>
                         @endforeach
-                        @if ($summary['income_entries']->isEmpty())
+                        @if ($summary['income_entries']->isEmpty() && ($summary['sale_groups'] ?? collect())->isEmpty())
                             <div class="text-xs text-[#71717A] p-3 rounded-xl bg-[#FAFAFA]">Belum ada pemasukan kas pada periode ini.</div>
                         @endif
                     </div>
@@ -209,6 +284,10 @@
 
                     <div class="space-y-2">
                         @foreach ($summary['expense_entries'] as $exp)
+                            @php
+                                $expQtyUnit = $exp->formattedQuantityWithUnit();
+                                $expTime = $exp->resolvedTimeLabel();
+                            @endphp
                             <div class="p-3 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-between gap-2 text-xs">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -221,11 +300,24 @@
                                             {{ $exp->platformLabel() }}
                                         </span>
                                     </div>
-                                    <div class="text-[#991B1B] mt-0.5">
-                                        @if (! $summary['is_single_day'])
-                                            {{ $exp->cash_date->translatedFormat('d M Y') }} ·
-                                        @endif
-                                        {{ $exp->formattedQty() }} {{ $exp->unit_name }} · {{ $exp->expense_category->label() }}
+                                    @if (filled($exp->notes))
+                                        <div class="text-[11px] text-[#52525B] mt-0.5">{{ $exp->notes }}</div>
+                                    @endif
+                                    <div class="text-[#991B1B] mt-0.5 tabular-nums">
+                                        @php
+                                            $expMeta = [];
+                                            if (! $summary['is_single_day']) {
+                                                $expMeta[] = $exp->cash_date->translatedFormat('d M Y');
+                                            }
+                                            if ($expTime !== '-') {
+                                                $expMeta[] = $expTime.' WIB';
+                                            }
+                                            if ($expQtyUnit !== null) {
+                                                $expMeta[] = $expQtyUnit;
+                                            }
+                                            $expMeta[] = $exp->expense_category->label();
+                                        @endphp
+                                        {{ implode(' · ', $expMeta) }}
                                     </div>
                                     <div class="flex gap-3 mt-1.5">
                                         <a href="{{ route('app.cashflow.entry.edit', $exp) }}" class="text-[11px] font-normal text-[#18181B] underline">Ubah</a>

@@ -45,8 +45,8 @@
                 <input type="hidden" name="platform_code" :value="platformCode">
 
                 <div class="space-y-1.5">
-                    <label class="block text-xs font-normal text-[#18181B]">Platform Refund</label>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Pilih Platform Refund">
+                    <label class="block text-[13px] font-normal text-[#18181B]">Platform Refund</label>
+                    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pilih Platform Refund">
                         @foreach ($platformOptions as $opt)
                             <button type="button"
                                     role="radio"
@@ -54,7 +54,9 @@
                                     @click="platformCode = '{{ $opt['code'] }}'"
                                     :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FECACA]'"
                                     class="h-10 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
-                                <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain shrink-0">
+                                <span class="rinciin-logo-plate w-5 h-5 rounded bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                                    <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-3.5 h-3.5 object-contain">
+                                </span>
                                 <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                             </button>
                         @endforeach
@@ -63,57 +65,77 @@
 
                 @if ($products->isNotEmpty())
                     <input type="hidden" name="product_id" :value="refundProductId">
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-xs font-normal text-[#18181B] mb-1.5">Menu Direfund</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Pilih Menu Direfund">
-                                @foreach ($products as $prod)
-                                    <button type="button"
-                                            role="radio"
-                                            :aria-checked="(String(refundProductId) === '{{ $prod->id }}').toString()"
-                                            @click="refundProductId = '{{ $prod->id }}'"
-                                            :class="String(refundProductId) === '{{ $prod->id }}'
-                                                ? 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#DC2626]'
-                                                : 'border border-[#E4E4E7] bg-[#FAFAFA] text-[#18181B] hover:border-[#FECACA]'"
-                                            class="px-3.5 py-2.5 rounded-xl text-left transition cursor-pointer flex items-center justify-between gap-2">
-                                        <span class="text-xs sm:text-sm font-normal truncate">{{ $prod->name }}</span>
-                                        <span class="text-[11px] font-normal tabular-nums shrink-0 opacity-85">@rupiah($prod->offline_price_idr)</span>
-                                    </button>
-                                @endforeach
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-normal text-[#18181B] mb-1.5">Porsi</label>
-                            <div class="rinciin-input-group flex items-center justify-between h-11 rounded-xl border border-[#E4E4E7] bg-white px-2 max-w-[180px]">
-                                <button type="button" @click="refundQty = Math.max(1, refundQty - 1)" class="w-8 h-8 rounded-lg bg-[#F4F4F5] font-normal text-base text-[#18181B] cursor-pointer">-</button>
-                                <input type="number" name="qty" x-model.number="refundQty" min="1" required class="w-12 text-center font-normal text-sm tabular-nums outline-none">
-                                <button type="button" @click="refundQty = refundQty + 1" class="w-8 h-8 rounded-lg bg-[#FEF2F2] border border-[#FECACA] font-normal text-base text-[#DC2626] cursor-pointer">+</button>
-                            </div>
+                    <input type="hidden" name="qty" :value="refundQty">
+                    <div class="space-y-2">
+                        <label class="block text-[13px] font-normal text-[#18181B]">Menu Direfund <span class="text-[#71717A]">(Porsi di samping menu)</span></label>
+                        <div class="space-y-2" role="radiogroup" aria-label="Pilih Menu Direfund">
+                            @foreach ($products as $prod)
+                                <div role="radio"
+                                     :aria-checked="(String(refundProductId) === '{{ $prod->id }}').toString()"
+                                     @click="if (String(refundProductId) !== '{{ $prod->id }}') { refundProductId = '{{ $prod->id }}'; refundQty = Math.max(1, parseInt(refundQty || 1, 10) || 1); }"
+                                     :class="String(refundProductId) === '{{ $prod->id }}'
+                                         ? 'border-2 border-[#DC2626] bg-[#FEF2F2]'
+                                         : 'border border-[#E4E4E7] bg-[#FAFAFA] hover:border-[#FECACA]'"
+                                     class="px-3 py-2.5 rounded-xl transition cursor-pointer flex items-center justify-between gap-2.5">
+                                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition"
+                                              :class="String(refundProductId) === '{{ $prod->id }}' ? 'bg-[#DC2626] border-[#DC2626] text-white' : 'bg-white border-[#D4D4D8] text-transparent'">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                            </svg>
+                                        </span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-xs sm:text-sm font-normal text-[#18181B] truncate">{{ $prod->name }}</div>
+                                            <div class="text-[11px] font-normal tabular-nums text-[#71717A]">@rupiah($prod->offline_price_idr) / porsi</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center gap-1 shrink-0" @click.stop>
+                                        <button type="button"
+                                                @click="if (String(refundProductId) !== '{{ $prod->id }}') { refundProductId = '{{ $prod->id }}'; refundQty = 1; } else { refundQty = Math.max(1, refundQty - 1); }"
+                                                aria-label="Kurangi porsi refund"
+                                                class="w-7 h-7 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#DC2626] font-normal text-sm text-[#18181B] flex items-center justify-center cursor-pointer transition">-</button>
+                                        <input type="number"
+                                               min="1"
+                                               max="1000"
+                                               aria-label="Jumlah porsi refund {{ $prod->name }}"
+                                               :value="String(refundProductId) === '{{ $prod->id }}' ? refundQty : 0"
+                                               @input="refundProductId = '{{ $prod->id }}'; refundQty = Math.max(1, Math.min(1000, parseInt($event.target.value || 1, 10) || 1))"
+                                               :class="String(refundProductId) === '{{ $prod->id }}' ? 'text-[#DC2626]' : 'text-[#71717A]'"
+                                               class="w-10 h-7 text-center font-normal text-xs sm:text-sm tabular-nums bg-white border border-[#E4E4E7] rounded-lg outline-none focus:border-[#DC2626]">
+                                        <button type="button"
+                                                @click="if (String(refundProductId) !== '{{ $prod->id }}') { refundProductId = '{{ $prod->id }}'; refundQty = 1; } else { refundQty = Math.min(1000, refundQty + 1); }"
+                                                aria-label="Tambah porsi refund"
+                                                class="w-7 h-7 rounded-lg bg-[#FEF2F2] border border-[#FECACA] hover:bg-[#FEE2E2] font-normal text-sm text-[#DC2626] flex items-center justify-center cursor-pointer transition">+</button>
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
                     </div>
                 @else
                     <div>
-                        <label class="block text-xs font-normal text-[#18181B] mb-1.5">Menu Direfund</label>
+                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Menu Direfund</label>
                         <input type="text" name="item_note" required value="{{ old('item_note', $refund->item_note) }}"
                                class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
                     </div>
                 @endif
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nama Customer</label>
+                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Nama Customer</label>
                         <input type="text" name="customer_name" required value="{{ old('customer_name', $refund->customer_name) }}"
                                class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nomor Order</label>
+                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Nomor Order</label>
                         <input type="text" name="order_number" required value="{{ old('order_number', $refund->order_number) }}"
                                class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal focus:border-[#DC2626] outline-none">
                     </div>
+                    <x-time-input name="sale_time" id="edit-refund-time" label="Jam Refund" :value="old('sale_time', $refund->resolvedTimeLabel() !== '-' ? $refund->resolvedTimeLabel() : null)" :liveDefault="false" />
                 </div>
 
                 <div>
-                    <label class="block text-xs font-normal text-[#18181B] mb-1.5">Nominal Refund (Rp)</label>
+                    <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Nominal Refund (Rp)</label>
                     <x-rupiah-input name="manual_refund_idr" :value="old('manual_refund_idr', $refund->manual_refund_idr)" accent="red" required />
                 </div>
 

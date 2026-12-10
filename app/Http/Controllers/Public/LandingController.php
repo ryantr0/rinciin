@@ -155,11 +155,13 @@ class LandingController extends Controller
         }
 
         $waConfigured = $gateway->isConfigured();
+        $incidents = \App\Models\StatusIncident::query()->latest('id')->limit(8)->get();
 
         return view('public.status', [
             'dbOk' => $dbOk,
             'waLabel' => $waConfigured ? 'Tersambung (VexaHost Gateway)' : 'Mode Lokal Siaga',
             'qrisGateway' => AppSetting::getValue('active_qris_gateway', 'manual_static'),
+            'incidents' => $incidents,
         ]);
     }
 

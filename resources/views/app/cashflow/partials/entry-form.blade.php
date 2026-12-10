@@ -10,11 +10,11 @@
          entryType: '{{ old('entry_type', 'keluar') }}',
          expenseCategory: '{{ old('expense_category', 'operational') }}',
          platformCode: '{{ old('platform_code', 'offline') }}',
-         unitChoice: '{{ old('unit_choice', $units->first()?->name ?? 'Kg') }}',
+         unitChoice: '{{ old('unit_choice', '') }}',
          amount: {{ (int) old('amount_idr', 0) }}
      }">
     <div class="flex items-center justify-between gap-2">
-        <h2 class="font-normal text-base text-[#18181B]">Input Arus Kas (Detail Qty &amp; Satuan)</h2>
+        <h2 class="font-normal text-base text-[#18181B]">Input Arus Kas</h2>
         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-normal bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">Masuk &amp; Keluar</span>
     </div>
 
@@ -25,15 +25,18 @@
         <input type="hidden" name="expense_category" :value="expenseCategory">
         <input type="hidden" name="platform_code" :value="platformCode">
 
-        <div>
-            <label for="cashflow-input-date" class="block text-xs font-normal text-[#18181B] mb-1.5">Tanggal Transaksi</label>
-            <input id="cashflow-input-date"
-                   type="date"
-                   name="cash_date"
-                   value="{{ old('cash_date', $date->toDateString()) }}"
-                   max="{{ now()->toDateString() }}"
-                   required
-                   class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] tabular-nums outline-none focus:border-[#EA580C]">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+                <label for="cashflow-input-date" class="block text-xs font-normal text-[#18181B] mb-1.5">Tanggal Transaksi</label>
+                <input id="cashflow-input-date"
+                       type="date"
+                       name="cash_date"
+                       value="{{ old('cash_date', $date->toDateString()) }}"
+                       max="{{ now()->toDateString() }}"
+                       required
+                       class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] tabular-nums outline-none focus:border-[#EA580C]">
+            </div>
+            <x-time-input name="transacted_time" id="cashflow-input-time" label="Jam Transaksi" :value="old('transacted_time')" />
         </div>
 
         @if ($storesCount > 0)
@@ -98,29 +101,45 @@
                             @click="platformCode = '{{ $opt['code'] }}'"
                             :class="platformCode === '{{ $opt['code'] }}' ? 'border-2 border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]' : 'border border-[#E4E4E7] bg-white text-[#18181B] hover:border-[#FED7AA]'"
                             class="h-11 px-2.5 rounded-xl flex items-center gap-2 transition cursor-pointer text-left">
-                        <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-5 h-5 object-contain shrink-0">
+                        <span class="rinciin-logo-plate w-6 h-6 rounded-md bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                            <img src="{{ $opt['logo'] }}" alt="{{ $opt['name'] }}" class="w-4 h-4 object-contain">
+                        </span>
                         <span class="text-xs font-normal truncate">{{ $opt['name'] }}</span>
                     </button>
                 @endforeach
             </div>
         </div>
 
-        <div>
-            <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">3. Keterangan / Nama Item</label>
-            <input type="text" name="description" required value="{{ old('description') }}"
-                   :class="entryType === 'masuk' ? 'border-[#16A34A]' : 'border-[#DC2626]'"
-                   class="w-full h-11 px-3.5 rounded-xl border bg-white text-sm font-normal outline-none">
+        <div class="space-y-3">
+            <div>
+                <label for="cashflow-input-description"
+                       class="block text-[13px] font-medium text-[#18181B] mb-1.5"
+                       x-text="entryType === 'masuk' ? '3. Nama Pemasukan' : '3. Nama Pengeluaran'">3. Nama Pengeluaran</label>
+                <input id="cashflow-input-description"
+                       type="text" name="description" required value="{{ old('description') }}"
+                       :class="entryType === 'masuk' ? 'border-[#16A34A]' : 'border-[#DC2626]'"
+                       class="w-full h-11 px-3.5 rounded-xl border bg-white text-sm font-normal outline-none">
+            </div>
+            <div>
+                <label for="cashflow-input-notes" class="block text-[13px] font-medium text-[#18181B] mb-1.5">Deskripsi (Opsional)</label>
+                <textarea id="cashflow-input-notes"
+                          name="notes"
+                          rows="2"
+                          maxlength="500"
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal text-[#18181B] outline-none focus:border-[#EA580C]">{{ old('notes') }}</textarea>
+            </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
             <div>
-                <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">4. Kuantitas / Qty</label>
-                <input type="number" name="qty" step="0.01" min="0.01" required value="{{ old('qty', '1') }}"
+                <label for="cashflow-input-qty" class="block text-[13px] font-medium text-[#18181B] mb-1.5">4. Kuantitas / Qty (Opsional)</label>
+                <input id="cashflow-input-qty" type="number" name="qty" step="0.01" min="0.01" value="{{ old('qty') }}"
                        class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-medium tabular-nums outline-none focus:border-[#EA580C]">
             </div>
             <div>
-                <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Jenis Satuan</label>
-                <select name="unit_choice" x-model="unitChoice" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal outline-none focus:border-[#EA580C]">
+                <label for="cashflow-input-unit" class="block text-[13px] font-medium text-[#18181B] mb-1.5">Jenis Satuan (Opsional)</label>
+                <select id="cashflow-input-unit" name="unit_choice" x-model="unitChoice" class="w-full h-11 px-3 rounded-xl border border-[#E4E4E7] bg-white text-sm font-normal outline-none focus:border-[#EA580C]">
+                    <option value="">Tanpa Satuan (Opsional)</option>
                     @foreach ($units as $unit)
                         <option value="{{ $unit->name }}">{{ $unit->name }}</option>
                     @endforeach

@@ -19,6 +19,7 @@ class DailySale extends Model
         'order_number',
         'platform_code',
         'sale_date',
+        'sale_time',
         'qty',
         'unit_offline_price_idr',
         'unit_hpp_idr',

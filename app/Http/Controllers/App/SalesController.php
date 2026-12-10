@@ -91,6 +91,7 @@ class SalesController extends Controller
 
         $validated = $request->validate([
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
+            'sale_time' => ['nullable', 'date_format:H:i'],
             'order_number' => ['nullable', 'string', 'max:60'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
             'items' => ['required_without:product_id', 'array', 'min:1', 'max:100'],
@@ -126,9 +127,10 @@ class SalesController extends Controller
             ? trim((string) $validated['order_number'])
             : null;
         $platformCode = $validated['platform_code'] ?? 'offline';
+        $saleTime = filled($validated['sale_time'] ?? null) ? $validated['sale_time'] : now()->format('H:i');
         $totalQty = 0;
 
-        DB::transaction(function () use ($requestedItems, $ownedProducts, $validated, $orderNumber, $platformCode, $user, $entitlement, &$totalQty): void {
+        DB::transaction(function () use ($requestedItems, $ownedProducts, $validated, $orderNumber, $platformCode, $saleTime, $user, $entitlement, &$totalQty): void {
             foreach ($requestedItems as $pid => $qty) {
                 /** @var Product $product */
                 $product = $ownedProducts->get($pid);
@@ -145,6 +147,7 @@ class SalesController extends Controller
                     'order_number' => $orderNumber,
                     'platform_code' => $platformCode,
                     'sale_date' => $validated['sale_date'],
+                    'sale_time' => $saleTime,
                     'qty' => $qty,
                     'unit_offline_price_idr' => $unitPrice,
                     'unit_hpp_idr' => $unitHpp,
@@ -196,6 +199,7 @@ class SalesController extends Controller
         $platformKeys = implode(',', array_keys(DailySale::platformOptions()));
 
         $validated = $request->validate([
+            'sale_time' => ['nullable', 'date_format:H:i'],
             'order_number' => ['nullable', 'string', 'max:60'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
             'qty' => ['required', 'integer', 'min:1', 'max:100000'],
@@ -210,6 +214,9 @@ class SalesController extends Controller
             'total_omzet_idr' => $totalOmzet,
             'total_profit_idr' => $totalProfit,
         ];
+        if (array_key_exists('sale_time', $validated) && filled($validated['sale_time'])) {
+            $updatePayload['sale_time'] = $validated['sale_time'];
+        }
         if (array_key_exists('order_number', $validated)) {
             $updatePayload['order_number'] = filled($validated['order_number']) ? trim((string) $validated['order_number']) : null;
         }
@@ -254,6 +261,7 @@ class SalesController extends Controller
         $validated = $request->validate([
             'business_profile_id' => ['nullable', 'integer'],
             'sale_date' => ['required', 'date', 'before_or_equal:today'],
+            'sale_time' => ['nullable', 'date_format:H:i'],
             'items' => ['nullable', 'array', 'max:100'],
             'items.*.product_id' => ['required_with:items', 'integer'],
             'items.*.qty' => ['required_with:items', 'integer', 'min:1', 'max:1000'],
@@ -281,6 +289,7 @@ class SalesController extends Controller
         $customerName = trim($validated['customer_name']);
         $orderNumber = trim($validated['order_number']);
         $platformCode = $validated['platform_code'] ?? 'offline';
+        $saleTime = filled($validated['sale_time'] ?? null) ? $validated['sale_time'] : now()->format('H:i');
         $totalRefundIdr = (int) $validated['manual_refund_idr'];
 
         if ($requestedItems !== []) {
@@ -313,6 +322,7 @@ class SalesController extends Controller
                 $customerName,
                 $orderNumber,
                 $platformCode,
+                $saleTime,
                 $user,
                 $entitlement
             ): void {
@@ -331,6 +341,7 @@ class SalesController extends Controller
                         'business_profile_id' => $owned->business_profile_id,
                         'product_id' => $owned->id,
                         'sale_date' => $validated['sale_date'],
+                        'sale_time' => $saleTime,
                         'item_note' => "{$owned->name} ({$qty} porsi)",
                         'qty' => $qty,
                         'customer_name' => $customerName,
@@ -364,6 +375,7 @@ class SalesController extends Controller
             $customerName,
             $orderNumber,
             $platformCode,
+            $saleTime,
             $totalRefundIdr,
             $user,
             $entitlement
@@ -372,6 +384,7 @@ class SalesController extends Controller
                 'business_profile_id' => $targetProfile->id,
                 'product_id' => null,
                 'sale_date' => $validated['sale_date'],
+                'sale_time' => $saleTime,
                 'item_note' => $itemNote,
                 'qty' => $qty,
                 'customer_name' => $customerName,
@@ -417,6 +430,7 @@ class SalesController extends Controller
         $platformKeys = implode(',', array_keys(DailyRefund::platformOptions()));
 
         $validated = $request->validate([
+            'sale_time' => ['nullable', 'date_format:H:i'],
             'product_id' => ['required_without:item_note', 'nullable', 'integer'],
             'item_note' => ['required_without:product_id', 'nullable', 'string', 'max:150'],
             'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
@@ -451,6 +465,9 @@ class SalesController extends Controller
         ];
         if (array_key_exists('platform_code', $validated) && filled($validated['platform_code'])) {
             $refundPayload['platform_code'] = $validated['platform_code'];
+        }
+        if (array_key_exists('sale_time', $validated) && filled($validated['sale_time'])) {
+            $refundPayload['sale_time'] = $validated['sale_time'];
         }
 
         $refund->update($refundPayload);

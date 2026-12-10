@@ -16,6 +16,7 @@ class DailyRefund extends Model
         'business_profile_id',
         'product_id',
         'sale_date',
+        'sale_time',
         'item_note',
         'qty',
         'customer_name',

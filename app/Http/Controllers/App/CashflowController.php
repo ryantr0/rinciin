@@ -165,16 +165,18 @@ class CashflowController extends Controller
         $validated = $request->validate([
             'business_profile_id' => ['nullable', 'integer'],
             'cash_date' => ['required', 'date', 'before_or_equal:today'],
+            'transacted_time' => ['nullable', 'date_format:H:i'],
             'entry_type' => ['required', 'in:masuk,keluar'],
             'expense_category' => ['nullable', 'in:operational,cogs_purchase'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
             'description' => ['required', 'string', 'max:150'],
-            'qty' => ['required', 'numeric', 'gt:0', 'max:999999'],
-            'unit_choice' => ['required', 'string', 'max:40'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'qty' => ['nullable', 'numeric', 'gt:0', 'max:999999'],
+            'unit_choice' => ['nullable', 'string', 'max:40'],
             'custom_unit_name' => ['nullable', 'required_if:unit_choice,Lainnya', 'string', 'max:24'],
             'amount_idr' => ['required', 'integer', 'min:100', 'max:1000000000'],
         ], [
-            'description.required' => 'Keterangan atau nama item wajib diisi.',
+            'description.required' => 'Nama pengeluaran atau item wajib diisi.',
             'qty.gt' => 'Kuantitas harus lebih dari 0.',
             'custom_unit_name.required_if' => 'Ketik nama satuan manual saat memilih Lainnya.',
             'amount_idr.min' => 'Nominal minimal Rp 100.',
@@ -185,8 +187,12 @@ class CashflowController extends Controller
             $activeProfile
         );
 
-        $isCustom = $validated['unit_choice'] === 'Lainnya';
-        $unitName = $isCustom ? trim((string) $validated['custom_unit_name']) : trim((string) $validated['unit_choice']);
+        $unitChoice = trim((string) ($validated['unit_choice'] ?? ''));
+        $isCustom = $unitChoice === 'Lainnya';
+        $unitName = $isCustom
+            ? (filled($validated['custom_unit_name'] ?? null) ? trim((string) $validated['custom_unit_name']) : null)
+            : ($unitChoice !== '' ? $unitChoice : null);
+        $qtyValue = filled($validated['qty'] ?? null) ? (float) $validated['qty'] : null;
 
         $category = $validated['entry_type'] === 'masuk'
             ? CashflowExpenseCategory::OtherIncome
@@ -195,11 +201,13 @@ class CashflowController extends Controller
         CashflowEntry::query()->create([
             'business_profile_id' => $targetStore->id,
             'cash_date' => $validated['cash_date'],
+            'transacted_time' => filled($validated['transacted_time'] ?? null) ? $validated['transacted_time'] : now()->format('H:i'),
             'entry_type' => CashflowEntryType::from($validated['entry_type']),
             'expense_category' => $category,
             'platform_code' => $validated['platform_code'] ?? 'offline',
             'description' => trim($validated['description']),
-            'qty' => (float) $validated['qty'],
+            'notes' => filled($validated['notes'] ?? null) ? trim((string) $validated['notes']) : null,
+            'qty' => $qtyValue,
             'unit_name' => $unitName,
             'is_custom_unit' => $isCustom,
             'amount_idr' => (int) $validated['amount_idr'],
@@ -220,12 +228,14 @@ class CashflowController extends Controller
 
         $validated = $request->validate([
             'cash_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'transacted_time' => ['nullable', 'date_format:H:i'],
             'entry_type' => ['required', 'in:masuk,keluar'],
             'expense_category' => ['nullable', 'in:operational,cogs_purchase'],
             'platform_code' => ['nullable', "in:{$platformKeys}"],
             'description' => ['required', 'string', 'max:150'],
-            'qty' => ['required', 'numeric', 'gt:0', 'max:999999'],
-            'unit_name' => ['required', 'string', 'max:40'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'qty' => ['nullable', 'numeric', 'gt:0', 'max:999999'],
+            'unit_name' => ['nullable', 'string', 'max:40'],
             'amount_idr' => ['required', 'integer', 'min:100', 'max:1000000000'],
         ]);
 
@@ -235,12 +245,22 @@ class CashflowController extends Controller
 
         $entry->update([
             'cash_date' => $validated['cash_date'] ?? $entry->cash_date->toDateString(),
+            'transacted_time' => array_key_exists('transacted_time', $validated) && filled($validated['transacted_time'])
+                ? $validated['transacted_time']
+                : $entry->transacted_time,
             'entry_type' => CashflowEntryType::from($validated['entry_type']),
             'expense_category' => $category,
             'platform_code' => $validated['platform_code'] ?? $entry->platform_code ?? 'offline',
             'description' => trim($validated['description']),
-            'qty' => (float) $validated['qty'],
-            'unit_name' => trim($validated['unit_name']),
+            'notes' => array_key_exists('notes', $validated)
+                ? (filled($validated['notes']) ? trim((string) $validated['notes']) : null)
+                : $entry->notes,
+            'qty' => array_key_exists('qty', $validated)
+                ? (filled($validated['qty']) ? (float) $validated['qty'] : null)
+                : $entry->qty,
+            'unit_name' => array_key_exists('unit_name', $validated)
+                ? (filled($validated['unit_name']) ? trim((string) $validated['unit_name']) : null)
+                : $entry->unit_name,
             'amount_idr' => (int) $validated['amount_idr'],
         ]);
 
