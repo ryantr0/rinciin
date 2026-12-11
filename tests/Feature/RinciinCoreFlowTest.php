@@ -591,8 +591,12 @@ class RinciinCoreFlowTest extends TestCase
             'campaign_ids' => [$premium->id, $ongkir->id, $grabOngkir->id],
         ])->assertRedirect();
 
-        // Campaign khusus GrabFood otomatis terfilter dan tidak masuk rincian perhitungan ShopeeFood
+        // Campaign nonaktif (shopee_ongkir) dan khusus GrabFood otomatis terfilter dan tidak masuk rincian perhitungan ShopeeFood
         $latestCalc = \App\Models\PriceCalculation::query()->latest('id')->firstOrFail();
+        $this->assertDatabaseMissing('calculation_campaigns', [
+            'calculation_id' => $latestCalc->id,
+            'campaign_id' => $ongkir->id,
+        ]);
         $this->assertDatabaseMissing('calculation_campaigns', [
             'calculation_id' => $latestCalc->id,
             'campaign_id' => $grabOngkir->id,
@@ -1856,7 +1860,10 @@ class RinciinCoreFlowTest extends TestCase
         $calcPage = $this->actingAs($user)->get(route('app.calculator.index'))->assertOk();
         $calcPage
             ->assertSee('Paket Subsidi Eksklusif Premium+')
+            ->assertSee('Paket Subsidi Eksklusif Standard')
             ->assertSee('Iklan &amp; Layanan Lainnya', false)
+            ->assertDontSee('Voucher Diskon Ongkir ShopeeFood')
+            ->assertDontSee('Paket Subsidi Eksklusif Premium<', false)
             ->assertDontSee('Checkout Murah (Undangan BD)')
             ->assertDontSee('ShopeeFood Deals &amp; Live (Keranjang Oren)', false)
             ->assertDontSee('ShopeeFood Ads (Biaya Iklan Klik)')
@@ -1917,10 +1924,12 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($admin, 'admin')->get(route('admin.pricing.index'))
             ->assertOk()
             ->assertSee('Daftar Campaign, Voucher &amp; Promo per Platform', false)
-            ->assertSee('22 Item Aktif', false)
+            ->assertSee('20 Item Aktif', false)
             ->assertSee('Diskon Puas Jakarta (Tier Cuan)')
             ->assertSee('Tambahan Diskon Ongkir 10rb')
             ->assertSee('Campaign Nonaktif / Arsip Historis')
+            ->assertSee('Voucher Diskon Ongkir ShopeeFood')
+            ->assertSee('Paket Subsidi Eksklusif Premium')
             ->assertSee('Checkout Murah (Undangan BD)')
             ->assertSee('Efektif 22.2% + Rp 1.110')
             ->assertSee('Bebas Komisi 0%');

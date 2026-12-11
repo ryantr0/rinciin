@@ -166,7 +166,7 @@ class RinciinCoreSeeder extends Seeder
                 'ad_vat_rate' => 0.0000,
                 'deduct_before_commission' => false,
                 'is_separate_ad_fee' => false,
-                'is_active' => true,
+                'is_active' => false,
                 'sort_order' => 3,
             ],
             [
@@ -200,7 +200,7 @@ class RinciinCoreSeeder extends Seeder
                 'ad_vat_rate' => 0.0000,
                 'deduct_before_commission' => true,
                 'is_separate_ad_fee' => false,
-                'is_active' => true,
+                'is_active' => false,
                 'sort_order' => 5,
             ],
             [

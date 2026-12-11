@@ -38,10 +38,12 @@ class PricingEngineServiceTest extends TestCase
         $this->assertSame(0, Campaign::query()->where('is_active', true)->whereIn('code', ['voucher_standar', 'platform_mandatory', 'flash_sale'])->count());
         $this->assertSame(0, Campaign::query()->where('is_active', true)->whereNull('platform_id')->count());
         $this->assertSame(0, Campaign::query()->where('campaign_group', Campaign::GROUP_MERCHANT_PROMO)->count());
-        $this->assertSame(22, Campaign::query()->where('is_active', true)->count());
+        $this->assertSame(20, Campaign::query()->where('is_active', true)->count());
 
         // Item opsional/nol-potongan tetap tersimpan di DB dalam kondisi nonaktif agar kalkulator bersih dan Admin tetap bisa mengaktifkannya
-        $this->assertSame(12, Campaign::query()->where('is_active', false)->whereIn('code', [
+        $this->assertSame(14, Campaign::query()->where('is_active', false)->whereIn('code', [
+            'shopee_ongkir',
+            'shopee_paket_premium',
             'shopee_checkout_murah',
             'shopee_deals_live',
             'shopee_ads_cpc',
@@ -75,6 +77,7 @@ class PricingEngineServiceTest extends TestCase
 
         $shopeePremium = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
         $shopeeOngkir = Campaign::query()->where('code', 'shopee_ongkir')->firstOrFail();
+        $shopeeOngkir->is_active = true;
         $grabOngkir = Campaign::query()->where('code', 'grab_ongkir')->firstOrFail();
         $grabCofund = Campaign::query()->where('code', 'grab_cofund_promo')->firstOrFail();
 
@@ -252,6 +255,8 @@ class PricingEngineServiceTest extends TestCase
 
         $paketPremium = Campaign::query()->where('code', 'shopee_paket_premium')->firstOrFail(); // 3500 pre-komisi
         $ongkir = Campaign::query()->where('code', 'shopee_ongkir')->firstOrFail(); // 5000 post-komisi
+        $paketPremium->is_active = true;
+        $ongkir->is_active = true;
         $paketStandard = Campaign::query()->where('code', 'shopee_paket_standard')->firstOrFail();
         $premiumPlus = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
 
@@ -262,6 +267,7 @@ class PricingEngineServiceTest extends TestCase
         $this->assertSame(10000, $post['platform_cut_idr']);
 
         $this->assertTrue($pricing->hasConflictingCampaigns($shopee, [$paketStandard->id, $premiumPlus->id]));
+        $paketPremium->update(['is_active' => true]);
         $this->assertTrue($pricing->hasConflictingCampaigns($shopee, [$paketPremium->id, $premiumPlus->id]));
         $this->assertFalse($pricing->hasConflictingCampaigns($shopee, [$premiumPlus->id, $ongkir->id]));
     }
