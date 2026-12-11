@@ -148,17 +148,17 @@
                     </div>
                     <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7]">
                         <div class="text-[11px] font-bold text-[#71717A]">2. ESTIMASI UANG DITERIMA</div>
-                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 20.235</div>
+                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 20.125</div>
                         <div class="text-xs text-[#52525B] mt-1">Menjaga target harga offline warung</div>
                     </div>
                     <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7]">
                         <div class="text-[11px] font-bold text-[#71717A]">3. ESTIMASI HARGA SHOPEEFOOD</div>
-                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 35.500</div>
-                        <div class="text-xs text-[#52525B] mt-1">Potongan Rp 6.745 + Voucher Rp 8.520</div>
+                        <div class="text-xl font-extrabold tabular-nums mt-1">Rp 37.500</div>
+                        <div class="text-xs text-[#52525B] mt-1">Potongan Rp 8.375 + Voucher Rp 9.000</div>
                     </div>
                     <div class="p-4 rounded-2xl rinciin-orange-card text-white">
                         <div class="text-[11px] font-bold opacity-85">4. ESTIMASI UNTUNG / PORSI</div>
-                        <div class="text-xl font-extrabold tabular-nums mt-1">+Rp 6.235</div>
+                        <div class="text-xl font-extrabold tabular-nums mt-1">+Rp 6.125</div>
                         <div class="text-xs opacity-90 mt-1">Aman Untung · Tidak memicu Boncos</div>
                     </div>
                 </div>

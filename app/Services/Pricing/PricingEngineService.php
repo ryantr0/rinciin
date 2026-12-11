@@ -111,7 +111,7 @@ class PricingEngineService
         $baseEffectiveCommissionRate = $commissionRate * (1.0 + $vatRate);
         $effectiveFixedFee = (int) round($fixedFee * (1.0 + $vatRate));
 
-        [$premiumCampaign, $ongkirCampaign] = $this->detectShopeePremiumOngkirPair($platform, $allCampaigns);
+        [$premiumCampaign, $ongkirCampaign, $ongkirInsideCap] = $this->detectShopeeCappedPackage($platform, $allCampaigns);
 
         $preCommissionDeduction = 0;
         $campaignBreakdown = [];
@@ -148,23 +148,29 @@ class PricingEngineService
             }
 
             $vatMultiplier = 1.0 + max(0.0, (float) ($campaign->ad_vat_rate ?? 0.0));
-            $baseDeduction = (int) $campaign->subsidy_idr
-                + (int) round($sellingPriceIdr * (float) $campaign->promo_rate);
-            $deduction = (int) round($baseDeduction * $vatMultiplier);
+            $isShopeeCappedPkg = $premiumCampaign && $campaign->id === $premiumCampaign->id;
 
-            $isSeparateAd = (bool) ($campaign->is_separate_ad_fee ?? false);
-            $reducesCommissionBase = ! $isSeparateAd && (bool) $campaign->deduct_before_commission;
+            if ($isShopeeCappedPkg) {
+                // Paket Premium+ (24%) & Standard (22%) ShopeeFood mencakup Voucher Makanan + Voucher Pengiriman
+                // dalam satu batas cap promo_rate. Komisi 25% hanya dikurangi porsi Voucher Makanan (bukan ongkir).
+                $totalCapPromo = (int) round($sellingPriceIdr * (float) $campaign->promo_rate * $vatMultiplier);
+                $ongkirCap = min($ongkirInsideCap, $totalCapPromo);
+                $foodVoucherPart = max(0, $totalCapPromo - $ongkirCap);
 
-            // Di paket Premium+ ShopeeFood, total subsidi promo (makanan + ongkir) masuk batas 24% subtotal:
-            // porsi ongkir dikeluarkan dari potongan Voucher Makanan agar tidak memotong komisi dua kali.
-            if ($premiumCampaign && $ongkirCampaign && $campaign->id === $premiumCampaign->id) {
-                $ongkirCap = min((int) $ongkirCampaign->subsidy_idr, $deduction);
-                $deduction = max(0, $deduction - $ongkirCap);
-                $reducesCommissionBase = true;
-            }
+                $deduction = $ongkirCampaign ? $foodVoucherPart : $totalCapPromo;
+                $isSeparateAd = false;
+                $preCommissionDeduction += $foodVoucherPart;
+            } else {
+                $baseDeduction = (int) $campaign->subsidy_idr
+                    + (int) round($sellingPriceIdr * (float) $campaign->promo_rate);
+                $deduction = (int) round($baseDeduction * $vatMultiplier);
 
-            if ($reducesCommissionBase) {
-                $preCommissionDeduction += $deduction;
+                $isSeparateAd = (bool) ($campaign->is_separate_ad_fee ?? false);
+                $reducesCommissionBase = ! $isSeparateAd && (bool) $campaign->deduct_before_commission;
+
+                if ($reducesCommissionBase) {
+                    $preCommissionDeduction += $deduction;
+                }
             }
 
             if ($isSeparateAd) {
@@ -262,26 +268,34 @@ class PricingEngineService
     }
 
     /**
+     * Deteksi paket ShopeeFood bercap total promo (Premium+ 24% / Standard 22%) dan porsi ongkir bawaannya.
+     *
      * @param  Collection<int, Campaign>  $allCampaigns
-     * @return array{0: ?Campaign, 1: ?Campaign}
+     * @return array{0: ?Campaign, 1: ?Campaign, 2: int}
      */
-    private function detectShopeePremiumOngkirPair(Platform $platform, Collection $allCampaigns): array
+    private function detectShopeeCappedPackage(Platform $platform, Collection $allCampaigns): array
     {
         if ($platform->code !== 'shopeefood') {
-            return [null, null];
+            return [null, null, 0];
         }
 
         $cappedPackage = $allCampaigns->first(
             fn (Campaign $c) => in_array($c->code, ['voucher_premium', 'shopee_paket_standard'], true)
                 && (float) $c->promo_rate > 0.0
         );
-        $ongkir = $allCampaigns->firstWhere('code', 'shopee_ongkir');
 
-        if (! $cappedPackage || ! $ongkir || (int) $ongkir->subsidy_idr <= 0) {
-            return [null, null];
+        if (! $cappedPackage) {
+            return [null, null, 0];
         }
 
-        return [$cappedPackage, $ongkir];
+        $ongkir = $allCampaigns->firstWhere('code', 'shopee_ongkir');
+        if ($ongkir && (int) $ongkir->subsidy_idr > 0) {
+            return [$cappedPackage, $ongkir, (int) $ongkir->subsidy_idr];
+        }
+
+        $builtInOngkir = max(0, (int) $cappedPackage->subsidy_idr);
+
+        return [$cappedPackage, null, $builtInOngkir];
     }
 
     /**
@@ -294,7 +308,7 @@ class PricingEngineService
         float $effectiveCommissionRate,
         int $effectiveFixedFee
     ): float {
-        [$premiumCampaign, $ongkirCampaign] = $this->detectShopeePremiumOngkirPair($platform, $allCampaigns);
+        [$premiumCampaign, $ongkirCampaign, $ongkirInsideCap] = $this->detectShopeeCappedPackage($platform, $allCampaigns);
 
         $preSubsidiRp = 0;
         $preRate = 0.0;
@@ -307,14 +321,19 @@ class PricingEngineService
             }
 
             if ($premiumCampaign && $ongkirCampaign && $campaign->id === $ongkirCampaign->id) {
-                // Dalam mode Premium+ + Ongkir, subsidi ongkir masuk cap 24% sehingga efek net-nya hanya c * V_o.
+                // Dalam mode Premium+/Standard + Ongkir terpisah, subsidi ongkir masuk cap sehingga efek net-nya hanya c * V_o.
                 continue;
             }
 
             $vatMultiplier = 1.0 + max(0.0, (float) ($campaign->ad_vat_rate ?? 0.0));
-            $effectiveRp = (int) round((int) $campaign->subsidy_idr * $vatMultiplier);
+            $isShopeeCappedPkg = $premiumCampaign && $campaign->id === $premiumCampaign->id;
+            $effectiveRp = $isShopeeCappedPkg
+                ? 0
+                : (int) round((int) $campaign->subsidy_idr * $vatMultiplier);
             $effectivePromoRate = (float) $campaign->promo_rate * $vatMultiplier;
-            $reducesBase = ! (bool) ($campaign->is_separate_ad_fee ?? false) && (bool) $campaign->deduct_before_commission;
+            $reducesBase = $isShopeeCappedPkg
+                ? true
+                : (! (bool) ($campaign->is_separate_ad_fee ?? false) && (bool) $campaign->deduct_before_commission);
 
             if ($reducesBase) {
                 $preSubsidiRp += $effectiveRp;
@@ -330,7 +349,6 @@ class PricingEngineService
             throw new InvalidArgumentException('Total faktor potongan melebihi batas aman (0.90). Periksa pengaturan platform.');
         }
 
-        $ongkirInsideCap = ($premiumCampaign && $ongkirCampaign) ? (int) $ongkirCampaign->subsidy_idr : 0;
         $numerator = $targetKantongIdr
             + ((1.0 - $effectiveCommissionRate) * $preSubsidiRp)
             + ($effectiveCommissionRate * $ongkirInsideCap)
@@ -339,17 +357,32 @@ class PricingEngineService
 
         $rawPrice = $numerator / $retentionFactor;
 
-        // Jika harga terlalu kecil sehingga cap promo_rate < ongkir, hitung dengan ongkir penuh di luar cap
-        if ($premiumCampaign && $ongkirCampaign && ($rawPrice * (float) $premiumCampaign->promo_rate) < $ongkirInsideCap) {
-            $fallbackRetention = ((1.0 - $effectiveCommissionRate) * (1.0 - ($preRate - (float) $premiumCampaign->promo_rate))) - $postRate;
-            if ($fallbackRetention > 0.10) {
-                $fallbackNumerator = $targetKantongIdr
-                    + ((1.0 - $effectiveCommissionRate) * ($preSubsidiRp - (int) $premiumCampaign->subsidy_idr))
-                    + $effectiveFixedFee
-                    + $postSubsidiRp
-                    + $ongkirInsideCap;
+        // Jika harga terlalu kecil sehingga cap promo_rate < ongkir:
+        if ($premiumCampaign && $ongkirInsideCap > 0 && ($rawPrice * (float) $premiumCampaign->promo_rate) < $ongkirInsideCap) {
+            $capRate = (float) $premiumCampaign->promo_rate;
+            if ($ongkirCampaign) {
+                // Ongkir terpisah melebihi cap -> ongkir penuh di luar cap
+                $fallbackRetention = ((1.0 - $effectiveCommissionRate) * (1.0 - ($preRate - $capRate))) - $postRate;
+                if ($fallbackRetention > 0.10) {
+                    $fallbackNumerator = $targetKantongIdr
+                        + ((1.0 - $effectiveCommissionRate) * $preSubsidiRp)
+                        + $effectiveFixedFee
+                        + $postSubsidiRp
+                        + $ongkirInsideCap;
 
-                return $fallbackNumerator / $fallbackRetention;
+                    return $fallbackNumerator / $fallbackRetention;
+                }
+            } else {
+                // Ongkir bawaan tetap di dalam cap (Vm = 0, seluruh cap menjadi porsi ongkir non-pengurang komisi)
+                $fallbackRetention = ((1.0 - $effectiveCommissionRate) * (1.0 - ($preRate - $capRate))) - ($postRate + $capRate);
+                if ($fallbackRetention > 0.10) {
+                    $fallbackNumerator = $targetKantongIdr
+                        + ((1.0 - $effectiveCommissionRate) * $preSubsidiRp)
+                        + $effectiveFixedFee
+                        + $postSubsidiRp;
+
+                    return $fallbackNumerator / $fallbackRetention;
+                }
             }
         }
 

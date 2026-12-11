@@ -105,7 +105,7 @@ class RinciinCoreFlowTest extends TestCase
 
         // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
         $res = $this->actingAs($user)->get('/app/hitung-cepat');
-        $res->assertOk()->assertSee('Rp 35.500')->assertSee('+Rp 6.235');
+        $res->assertOk()->assertSee('Rp 37.500')->assertSee('+Rp 6.125');
         $this->assertDatabaseHas('products', [
             'business_profile_id' => $user->businessProfiles()->firstOrFail()->id,
             'is_sample' => true,
@@ -1830,7 +1830,7 @@ class RinciinCoreFlowTest extends TestCase
         $landing = $this->get('/')->assertOk();
         $landing
             ->assertSee('Paket Subsidi Eksklusif Premium+')
-            ->assertSee('Rp 35.500')
+            ->assertSee('Rp 37.500')
             ->assertDontSee('voucher_standar')
             ->assertDontSee('Standard+');
 
@@ -1861,9 +1861,19 @@ class RinciinCoreFlowTest extends TestCase
         $calcPage
             ->assertSee('Paket Subsidi Eksklusif Premium+')
             ->assertSee('Paket Subsidi Eksklusif Standard')
+            ->assertSee('Diskon Puas Jakarta (Tier Cuan)')
+            ->assertSee('Diskon Ongkir Min. Rp 50.000')
+            ->assertSee('Tambahan Diskon Ongkir 10rb')
+            ->assertSee('Super Deals GrabFood (Siang / Sore / Malam)')
+            ->assertSee('Langganan Hemat Ongkir Rp 3.000')
+            ->assertSee('Langganan Hemat Ongkir Rp 5.000')
             ->assertSee('Iklan &amp; Layanan Lainnya', false)
             ->assertDontSee('Voucher Diskon Ongkir ShopeeFood')
             ->assertDontSee('Paket Subsidi Eksklusif Premium<', false)
+            ->assertDontSee('Promo Co-Funding GrabFood')
+            ->assertDontSee('GrabAds (Iklan per Order + Pajak)')
+            ->assertDontSee('GrabFood Dine Out (Makan di Tempat)')
+            ->assertDontSee('Ambil Sendiri (Self Pick-Up)')
             ->assertDontSee('Checkout Murah (Undangan BD)')
             ->assertDontSee('ShopeeFood Deals &amp; Live (Keranjang Oren)', false)
             ->assertDontSee('ShopeeFood Ads (Biaya Iklan Klik)')
@@ -1924,12 +1934,16 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($admin, 'admin')->get(route('admin.pricing.index'))
             ->assertOk()
             ->assertSee('Daftar Campaign, Voucher &amp; Promo per Platform', false)
-            ->assertSee('20 Item Aktif', false)
+            ->assertSee('16 Item Aktif', false)
             ->assertSee('Diskon Puas Jakarta (Tier Cuan)')
             ->assertSee('Tambahan Diskon Ongkir 10rb')
             ->assertSee('Campaign Nonaktif / Arsip Historis')
             ->assertSee('Voucher Diskon Ongkir ShopeeFood')
             ->assertSee('Paket Subsidi Eksklusif Premium')
+            ->assertSee('Promo Co-Funding GrabFood')
+            ->assertSee('GrabAds (Iklan per Order + Pajak)')
+            ->assertSee('GrabFood Dine Out (Makan di Tempat)')
+            ->assertSee('Ambil Sendiri (Self Pick-Up)')
             ->assertSee('Checkout Murah (Undangan BD)')
             ->assertSee('Efektif 22.2% + Rp 1.110')
             ->assertSee('Bebas Komisi 0%');

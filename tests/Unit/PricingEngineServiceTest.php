@@ -23,11 +23,13 @@ class PricingEngineServiceTest extends TestCase
 
         $result = $pricing->simulate(20000, 14000, $shopee, $campaigns);
 
-        $this->assertSame(35500, $result['recommended_price_idr']);
-        $this->assertSame(6745, $result['platform_cut_idr']);
-        $this->assertSame(8520, $result['campaign_cut_idr']);
-        $this->assertSame(20235, $result['net_payout_idr']);
-        $this->assertSame(6235, $result['net_profit_idr']);
+        // Premium+ (cap 24% sudah mencakup porsi Voucher Pengiriman Rp 5.000 bawaan paket):
+        // (20.000 + 0.25*5.000) / 0.57 = 37.280 -> Rp 37.500; Promo 9.000 (Vm 4.000 + Vo 5.000), Komisi 25%*(37.500-4.000)=8.375 -> Net 20.125
+        $this->assertSame(37500, $result['recommended_price_idr']);
+        $this->assertSame(8375, $result['platform_cut_idr']);
+        $this->assertSame(9000, $result['campaign_cut_idr']);
+        $this->assertSame(20125, $result['net_payout_idr']);
+        $this->assertSame(6125, $result['net_profit_idr']);
         $this->assertFalse($result['is_loss_alert']);
     }
 
@@ -38,16 +40,20 @@ class PricingEngineServiceTest extends TestCase
         $this->assertSame(0, Campaign::query()->where('is_active', true)->whereIn('code', ['voucher_standar', 'platform_mandatory', 'flash_sale'])->count());
         $this->assertSame(0, Campaign::query()->where('is_active', true)->whereNull('platform_id')->count());
         $this->assertSame(0, Campaign::query()->where('campaign_group', Campaign::GROUP_MERCHANT_PROMO)->count());
-        $this->assertSame(20, Campaign::query()->where('is_active', true)->count());
+        $this->assertSame(16, Campaign::query()->where('is_active', true)->count());
 
         // Item opsional/nol-potongan tetap tersimpan di DB dalam kondisi nonaktif agar kalkulator bersih dan Admin tetap bisa mengaktifkannya
-        $this->assertSame(14, Campaign::query()->where('is_active', false)->whereIn('code', [
+        $this->assertSame(18, Campaign::query()->where('is_active', false)->whereIn('code', [
             'shopee_ongkir',
             'shopee_paket_premium',
             'shopee_checkout_murah',
             'shopee_deals_live',
             'shopee_ads_cpc',
             'shopee_ongkir_xtra',
+            'grab_cofund_promo',
+            'grab_ads_cpo',
+            'grab_dine_out',
+            'grab_self_pickup',
             'gofood_promo_awal_maksimal',
             'gofood_mode_hemat',
             'gofood_ads_ppc',
@@ -80,6 +86,33 @@ class PricingEngineServiceTest extends TestCase
         $shopeeOngkir->is_active = true;
         $grabOngkir = Campaign::query()->where('code', 'grab_ongkir')->firstOrFail();
         $grabCofund = Campaign::query()->where('code', 'grab_cofund_promo')->firstOrFail();
+        $grabCofund->is_active = true;
+
+        // ShopeeFood Order #161 (07 Des 2026): 1x Mie Ayam Pangsit (Offline 17.500), Subtotal 32.500, Vo 4.000, Vm 3.800 (24% cap), Komisi 7.175 -> Net 17.525
+        $shopeeOngkir4k = clone $shopeeOngkir;
+        $shopeeOngkir4k->subsidy_idr = 4000;
+        $order161 = $pricing->evaluatePrice(32500, 0, $shopee, collect([$shopeePremium, $shopeeOngkir4k]));
+        $this->assertSame(7175, $order161['platform_cut_idr']);
+        $this->assertSame(7800, $order161['campaign_cut_idr']);
+        $this->assertSame(17525, $order161['net_payout_idr']);
+
+        // Cukup centang Paket Subsidi Eksklusif Premium+ saja (ongkir Rp 5.000 sudah built-in dalam cap 24%):
+        // Mie Ayam Original (13.500) -> 26.000, Mie Ayam Pangsit (17.500) -> 33.000, Mie Ayam Komplit (19.500) -> 36.500, Hemat 1 (28.500) -> 52.500
+        $mieOri = $pricing->simulate(13500, 9016, $shopee, collect([$shopeePremium]));
+        $this->assertSame(26000, $mieOri['recommended_price_idr']);
+        $this->assertGreaterThanOrEqual(13500, $mieOri['net_payout_idr']);
+
+        $miePangsit = $pricing->simulate(17500, 10276, $shopee, collect([$shopeePremium]));
+        $this->assertSame(33000, $miePangsit['recommended_price_idr']);
+        $this->assertGreaterThanOrEqual(17500, $miePangsit['net_payout_idr']);
+
+        $mieKomplit = $pricing->simulate(19500, 11156, $shopee, collect([$shopeePremium]));
+        $this->assertSame(36500, $mieKomplit['recommended_price_idr']);
+        $this->assertGreaterThanOrEqual(19500, $mieKomplit['net_payout_idr']);
+
+        $hemat1BuiltIn = $pricing->simulate(28500, 17000, $shopee, collect([$shopeePremium]));
+        $this->assertSame(52500, $hemat1BuiltIn['recommended_price_idr']);
+        $this->assertGreaterThanOrEqual(28500, $hemat1BuiltIn['net_payout_idr']);
 
         // ShopeeFood Order #3371004941339136531: Subtotal 78.000, Premium+ 24% cap (Vo 5.000 + Vm 13.720), Komisi 16.070 -> Net 43.210
         $order3371 = $pricing->evaluatePrice(78000, 0, $shopee, collect([$shopeePremium, $shopeeOngkir]));
@@ -239,6 +272,7 @@ class PricingEngineServiceTest extends TestCase
 
         // Iklan terpisah GrabAds 8.000 + PPN 11% (8.880) di luar potongan komisi order
         $grabAds = Campaign::query()->where('code', 'grab_ads_cpo')->firstOrFail();
+        $grabAds->is_active = true;
         $gfAds = $pricing->evaluatePrice(74000, 30000, $grab, collect([$grabOngkir, $grabAds]));
         $this->assertSame(14800, $gfAds['platform_cut_idr']);
         $this->assertSame(11880, $gfAds['campaign_cut_idr']);

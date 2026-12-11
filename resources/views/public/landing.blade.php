@@ -242,10 +242,10 @@
                                     <div class="relative rounded-2xl border border-[#FED7AA] bg-[#FFF7ED] p-3.5 overflow-hidden space-y-2.5">
                                         <div class="select-none blur-md opacity-75 pointer-events-none space-y-2">
                                             <div class="text-[11px] text-[#C2410C]">Estimasi Harga Jual</div>
-                                            <div class="text-2xl font-medium tabular-nums text-[#18181B]" x-text="preview?.masked_price || 'Rp 35.500'"></div>
+                                            <div class="text-2xl font-medium tabular-nums text-[#18181B]" x-text="preview?.masked_price || 'Rp 37.500'"></div>
                                             <div class="space-y-1 border-t border-[#FED7AA] pt-2 text-[11px] text-[#52525B]">
-                                                <div class="flex justify-between"><span>Estimasi Uang Diterima</span><span x-text="preview ? 'Rp ' + Number(preview.net_payout_idr || 0).toLocaleString('id-ID') : 'Rp 20.235'"></span></div>
-                                                <div class="flex justify-between"><span>Estimasi Untung Bersih</span><span x-text="preview ? '+Rp ' + Number(preview.net_profit_idr || 0).toLocaleString('id-ID') : '+Rp 6.235'"></span></div>
+                                                <div class="flex justify-between"><span>Estimasi Uang Diterima</span><span x-text="preview ? 'Rp ' + Number(preview.net_payout_idr || 0).toLocaleString('id-ID') : 'Rp 20.125'"></span></div>
+                                                <div class="flex justify-between"><span>Estimasi Untung Bersih</span><span x-text="preview ? '+Rp ' + Number(preview.net_profit_idr || 0).toLocaleString('id-ID') : '+Rp 6.125'"></span></div>
                                             </div>
                                         </div>
 
@@ -279,8 +279,8 @@
                             <span>Estimasi Harga Jual</span>
                             <span class="w-2 h-2 rounded-full bg-[#4ADE80]"></span>
                         </div>
-                        <div class="text-2xl font-bold tabular-nums tracking-tight">Rp 35.500</div>
-                        <div class="text-xs text-[#DCFCE7] tabular-nums">+Rp 6.235 estimasi untung / porsi</div>
+                        <div class="text-2xl font-bold tabular-nums tracking-tight">Rp 37.500</div>
+                        <div class="text-xs text-[#DCFCE7] tabular-nums">+Rp 6.125 estimasi untung / porsi</div>
                     </div>
 
                     <div data-fm-hero-item class="space-y-2.5 pt-1">
@@ -732,18 +732,18 @@
                             <div>
                                 <div class="text-xs text-[#71717A]">Estimasi Harga Aplikasi</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-[#18181B]"
-                                     x-text="compareMode === 'rinciin' ? 'Rp 35.500' : 'Rp 22.000'"></div>
+                                     x-text="compareMode === 'rinciin' ? 'Rp 37.500' : 'Rp 22.000'"></div>
                             </div>
                             <div>
                                 <div class="text-xs text-[#71717A]">Potongan Channel</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-[#EA580C]"
-                                     x-text="compareMode === 'rinciin' ? '-Rp 15.265' : '-Rp 6.800'"></div>
+                                     x-text="compareMode === 'rinciin' ? '-Rp 17.375' : '-Rp 6.800'"></div>
                             </div>
                             <div class="col-span-2 sm:col-span-1">
                                 <div class="text-xs text-[#71717A]">Estimasi Untung Diterima</div>
                                 <div class="text-xl sm:text-2xl font-bold tabular-nums tracking-tight transition-colors duration-300"
                                      :class="compareMode === 'rinciin' ? 'text-[#15803D]' : 'text-[#DC2626]'"
-                                     x-text="compareMode === 'rinciin' ? '+Rp 6.235' : '-Rp 2.400'"></div>
+                                     x-text="compareMode === 'rinciin' ? '+Rp 6.125' : '-Rp 2.400'"></div>
                             </div>
                         </div>
 
@@ -988,11 +988,11 @@
                                     <div data-fm-phone-item class="rinciin-orange-card rounded-xl p-2.5 sm:p-3.5 text-white grid grid-cols-3 gap-1.5 sm:gap-2">
                                         <div>
                                             <div class="text-[8px] sm:text-[10px] opacity-80 truncate">SHOPEEFOOD</div>
-                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="35500" data-fm-prefix="Rp ">Rp 35.500</div>
+                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="37500" data-fm-prefix="Rp ">Rp 37.500</div>
                                         </div>
                                         <div>
                                             <div class="text-[8px] sm:text-[10px] opacity-80 truncate">UNTUNG</div>
-                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="6235" data-fm-prefix="+Rp ">+Rp 6.235</div>
+                                            <div class="text-[11px] sm:text-base font-medium tabular-nums" data-fm-count="6125" data-fm-prefix="+Rp ">+Rp 6.125</div>
                                         </div>
                                         <div>
                                             <div class="text-[8px] sm:text-[10px] opacity-80 truncate">SALDO KAS</div>
@@ -1440,7 +1440,7 @@
             preview: null,
             loginUrl: '{{ route('login') }}',
             islandIdx: 0,
-            islandLabels: ['4 Channel', 'ShopeeFood Rp 35.500', 'Hitung Akurat'],
+            islandLabels: ['4 Channel', 'ShopeeFood Rp 37.500', 'Hitung Akurat'],
             get islandTicker() {
                 if (this.hasCalculated) return 'Hasil Siap';
                 return this.islandLabels[this.islandIdx] || '4 Channel';
