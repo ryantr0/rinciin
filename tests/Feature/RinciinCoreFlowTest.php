@@ -567,7 +567,7 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertSame(0, Campaign::query()->where('is_active', true)->where('code', 'voucher_standar')->count());
         $paketStandard = Campaign::query()->where('code', 'shopee_paket_standard')->firstOrFail();
         $premium = Campaign::query()->where('code', 'voucher_premium')->firstOrFail();
-        $flash = Campaign::query()->where('code', 'shopee_flash_sale')->firstOrFail();
+        $ongkir = Campaign::query()->where('code', 'shopee_ongkir')->firstOrFail();
 
         $this->actingAs($user)->post('/app/hitung-cepat', [
             'product_id' => $menu->id,
@@ -583,12 +583,12 @@ class RinciinCoreFlowTest extends TestCase
             'campaign_ids' => [$paketStandard->id, $premium->id],
         ])->assertStatus(422);
 
-        // Salah satu Voucher Eksklusif + Flash Sale tetap valid di ShopeeFood
+        // Salah satu Voucher Eksklusif + Voucher Ongkir tetap valid di ShopeeFood
         $grabOngkir = Campaign::query()->where('code', 'grab_ongkir')->firstOrFail();
         $this->actingAs($user)->post('/app/hitung-cepat', [
             'product_id' => $menu->id,
             'platform_code' => 'shopeefood',
-            'campaign_ids' => [$premium->id, $flash->id, $grabOngkir->id],
+            'campaign_ids' => [$premium->id, $ongkir->id, $grabOngkir->id],
         ])->assertRedirect();
 
         // Campaign khusus GrabFood otomatis terfilter dan tidak masuk rincian perhitungan ShopeeFood
@@ -1857,8 +1857,15 @@ class RinciinCoreFlowTest extends TestCase
         $calcPage
             ->assertSee('Paket Subsidi Eksklusif Premium+')
             ->assertSee('Iklan &amp; Layanan Lainnya', false)
+            ->assertDontSee('Checkout Murah (Undangan BD)')
+            ->assertDontSee('ShopeeFood Deals &amp; Live (Keranjang Oren)', false)
+            ->assertDontSee('ShopeeFood Ads (Biaya Iklan Klik)')
+            ->assertDontSee('Voucher Gratis Ongkir Xtra (ShopeePay)')
+            ->assertDontSee('GoFood PLUS (Langganan Pembeli)')
+            ->assertDontSee('Co-Branding Banner Toko (Gratis)')
             ->assertDontSee('Promo Mandiri')
-            ->assertSee('Promo Maksimal / Mega Promo GoFood')
+            ->assertSee('Promo Maksimal Reguler GoFood')
+            ->assertSee('Menu Banting Harga GoFood')
             ->assertDontSee('voucher_standar')
             ->assertDontSee('Standard+')
             ->assertDontSee('font-bold', false)
@@ -1881,22 +1888,23 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertSame(7215, $goCalc->platform_cut_idr);
         $this->assertSame(20285, $goCalc->net_payout_idr);
 
-        // Hitung Maxim Food (0% bebas komisi) + Harga Coret Mandiri Rp 2.000
-        $maximDiskon = Campaign::query()->where('code', 'maxim_diskon_mandiri')->firstOrFail();
+        // Hitung Maxim Food (0% bebas komisi) + promo mandiri manual 10% dari user
         $this->actingAs($user)->post('/app/hitung-cepat', [
             'product_id' => $product->id,
             'platform_code' => 'maxim',
-            'campaign_ids' => [$maximDiskon->id],
+            'custom_promos' => [
+                ['name' => 'Diskon Mandiri Toko', 'percent' => 10],
+            ],
         ])->assertRedirect();
 
         $maximCalc = \App\Models\PriceCalculation::query()
             ->where('business_profile_id', $profile->id)
             ->latest('id')
             ->firstOrFail();
-        $this->assertSame(22000, $maximCalc->recommended_price_idr);
+        $this->assertSame(22500, $maximCalc->recommended_price_idr);
         $this->assertSame(0, $maximCalc->platform_cut_idr);
-        $this->assertSame(2000, $maximCalc->campaign_cut_idr);
-        $this->assertSame(20000, $maximCalc->net_payout_idr);
+        $this->assertSame(2250, $maximCalc->campaign_cut_idr);
+        $this->assertSame(20250, $maximCalc->net_payout_idr);
 
         // 3. Admin /admin/harga menampilkan promo terkelompok per platform, edit atribut baru & jaga sandbox konflik
         $admin = Admin::query()->create([
@@ -1909,7 +1917,11 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($admin, 'admin')->get(route('admin.pricing.index'))
             ->assertOk()
             ->assertSee('Daftar Campaign, Voucher &amp; Promo per Platform', false)
-            ->assertSee('40 Item Aktif', false)
+            ->assertSee('22 Item Aktif', false)
+            ->assertSee('Diskon Puas Jakarta (Tier Cuan)')
+            ->assertSee('Tambahan Diskon Ongkir 10rb')
+            ->assertSee('Campaign Nonaktif / Arsip Historis')
+            ->assertSee('Checkout Murah (Undangan BD)')
             ->assertSee('Efektif 22.2% + Rp 1.110')
             ->assertSee('Bebas Komisi 0%');
 

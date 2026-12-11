@@ -166,7 +166,10 @@
                                     <div>
                                         <div class="flex items-center justify-between gap-1 mb-1">
                                             <label class="text-[11px] font-medium text-[#18181B]">Campaign / Voucher / Promo</label>
-                                            <span x-show="platformCode === 'shopeefood'" x-cloak class="text-[9px] text-[#C2410C] bg-[#FFF7ED] px-1.5 py-0.5 rounded-full">Eksklusif pilih 1</span>
+                                            <span x-show="platformCode === 'shopeefood' || platformCode === 'gofood'"
+                                                  x-cloak
+                                                  class="text-[9px] text-[#C2410C] bg-[#FFF7ED] px-1.5 py-0.5 rounded-full"
+                                                  x-text="platformCode === 'gofood' ? 'Maksimal pilih 1' : 'Eksklusif pilih 1'"></span>
                                         </div>
                                         <div class="space-y-1">
                                             @foreach ($campaigns->where('is_active', true)->filter(fn ($c) => $c->is_mandatory || $c->campaign_group === 'co_funding') as $camp)

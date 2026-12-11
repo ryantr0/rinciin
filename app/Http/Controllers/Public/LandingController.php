@@ -97,9 +97,13 @@ class LandingController extends Controller
             ->all();
 
         if ($pricing->hasConflictingCampaigns($platform, $allowedCampaignIds)) {
+            $msg = $platform->code === 'shopeefood'
+                ? 'Untuk ShopeeFood, cukup pilih salah satu Paket Subsidi Eksklusif karena tidak dapat digabung bersamaan.'
+                : "Untuk {$platform->name}, cukup pilih salah satu dari grup promo eksklusif yang sama.";
+
             return response()->json([
                 'ok' => false,
-                'message' => 'Untuk ShopeeFood, cukup pilih salah satu Paket Subsidi Eksklusif atau Checkout Murah karena tidak dapat digabung bersamaan.',
+                'message' => $msg,
             ], 422);
         }
 

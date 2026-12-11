@@ -200,7 +200,9 @@ class CalculatorController extends Controller
             ->all();
 
         if ($pricing->hasConflictingCampaigns($platform, $allowedCampaignIds)) {
-            $msg = 'Untuk ShopeeFood, cukup pilih salah satu Paket Subsidi Eksklusif atau Checkout Murah karena promo eksklusif tidak dapat digabung bersamaan.';
+            $msg = $platform->code === 'shopeefood'
+                ? 'Untuk ShopeeFood, cukup pilih salah satu Paket Subsidi Eksklusif karena promo eksklusif tidak dapat digabung bersamaan.'
+                : "Untuk {$platform->name}, cukup pilih salah satu dari grup promo eksklusif yang sama.";
             if ($request->expectsJson()) {
                 return response()->json(['message' => $msg], 422);
             }

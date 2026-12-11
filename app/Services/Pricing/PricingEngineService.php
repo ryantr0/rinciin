@@ -271,14 +271,17 @@ class PricingEngineService
             return [null, null];
         }
 
-        $premium = $allCampaigns->firstWhere('code', 'voucher_premium');
+        $cappedPackage = $allCampaigns->first(
+            fn (Campaign $c) => in_array($c->code, ['voucher_premium', 'shopee_paket_standard'], true)
+                && (float) $c->promo_rate > 0.0
+        );
         $ongkir = $allCampaigns->firstWhere('code', 'shopee_ongkir');
 
-        if (! $premium || ! $ongkir || (float) $premium->promo_rate <= 0.0 || (int) $ongkir->subsidy_idr <= 0) {
+        if (! $cappedPackage || ! $ongkir || (int) $ongkir->subsidy_idr <= 0) {
             return [null, null];
         }
 
-        return [$premium, $ongkir];
+        return [$cappedPackage, $ongkir];
     }
 
     /**

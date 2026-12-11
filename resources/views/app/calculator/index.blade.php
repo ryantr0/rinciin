@@ -324,7 +324,10 @@
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-1.5">
                                 <label class="text-[13px] font-medium text-[#18181B]">Campaign / Voucher / Promo</label>
-                                <span x-show="selectedPlatform === 'shopeefood'" x-cloak class="text-[11px] text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] px-2 py-0.5 rounded-full">Subsidi Eksklusif pilih 1</span>
+                                <span x-show="selectedPlatform === 'shopeefood' || selectedPlatform === 'gofood'"
+                                      x-cloak
+                                      class="text-[11px] text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] px-2 py-0.5 rounded-full"
+                                      x-text="selectedPlatform === 'gofood' ? 'Promo Maksimal pilih 1' : 'Subsidi Eksklusif pilih 1'"></span>
                             </div>
                             <template x-for="cid in visibleSelectedCampaignIds" :key="'camp-hidden-' + cid">
                                 <input type="hidden" name="campaign_ids[]" :value="cid">
