@@ -229,7 +229,9 @@
                                     <div class="block w-full px-3 py-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] overflow-hidden space-y-1.5">
                                         <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#E4E4E7]">
                                             <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                                <span class="font-normal text-[17px] text-[#18181B] tracking-tight tabular-nums leading-none">{{ $first->order_number }}</span>
+                                                @if ($first->order_number)
+                                                    <span class="font-normal text-[17px] text-[#18181B] tracking-tight tabular-nums leading-none">{{ $first->order_number }}</span>
+                                                @endif
                                                 @include('app.sales.partials.origin-badges', ['entry' => $first, 'tone' => 'sale', 'compact' => true])
                                                 <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] font-normal text-[#15803D] leading-none shrink-0">Terjual</span>
                                                 <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] font-normal text-[#52525B] leading-none shrink-0">{{ $group->count() }} menu · {{ $group->sum('qty') }} porsi</span>
@@ -317,7 +319,9 @@
                                     <div class="block w-full px-3 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] overflow-hidden space-y-1.5">
                                         <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#FECACA]">
                                             <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                                <span class="font-normal text-[17px] text-[#991B1B] tracking-tight tabular-nums leading-none">{{ $firstRefund->order_number }}</span>
+                                                @if ($firstRefund->order_number)
+                                                    <span class="font-normal text-[17px] text-[#991B1B] tracking-tight tabular-nums leading-none">{{ $firstRefund->order_number }}</span>
+                                                @endif
                                                 @include('app.sales.partials.origin-badges', ['entry' => $firstRefund, 'tone' => 'refund', 'compact' => true])
                                                 <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#991B1B] leading-none shrink-0">Refund</span>
                                                 <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#991B1B] leading-none shrink-0">{{ $group->count() }} menu · {{ $groupRefundQty }} porsi</span>

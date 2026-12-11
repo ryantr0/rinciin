@@ -34,6 +34,15 @@
             ? "Sisa {$daysLeft} hari aktif (s.d. ".$user->pro_expires_at->translatedFormat('d M Y').')'
             : 'Sisa '.max(1, $hoursLeft).' jam aktif';
     }
+    $resolvedTier = $user?->resolvedPlanTier() ?? \App\Models\User::PLAN_TIER_FREE;
+    $resolvedTierLabel = $user?->planTierLabel() ?? 'Gratis';
+    $isTrialUnlockActive = $user?->isTrialUnlockActive() ?? false;
+    $trialDaysLeft = ($isTrialUnlockActive && $user?->trial_unlock_ends_at)
+        ? max(1, (int) ceil(max(0, now()->diffInHours($user->trial_unlock_ends_at, false)) / 24))
+        : 0;
+    $isUpgradeOfferWindow = ($user?->isUpgradeOfferWindowActive() ?? false) && $resolvedTier !== \App\Models\User::PLAN_TIER_PRO_MAX;
+    $layoutUpgradeOffers = $isUpgradeOfferWindow && $user ? $entitlement->availableUpgradeOffers($user) : [];
+    $primaryUpgradeOffer = $layoutUpgradeOffers !== [] ? reset($layoutUpgradeOffers) : null;
 @endphp
 <!DOCTYPE html>
 <html lang="id"
@@ -210,12 +219,19 @@
                         </div>
 
                         @if ($isPro)
-                            <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 space-y-1">
+                            <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-normal text-[#C2410C]">Paket Unlimited</span>
-                                    <span class="px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] text-[#EA580C]">Pro Aktif</span>
+                                    <span class="text-xs font-normal text-[#C2410C]">Paket {{ $resolvedTierLabel }}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] text-[#EA580C]">
+                                        {{ $isTrialUnlockActive ? 'Trial 7 Hari' : 'Aktif' }}
+                                    </span>
                                 </div>
-                                <div class="text-xs text-[#18181B]">{{ $proRemainingLabel ?? 'Langganan Unlimited aktif' }}</div>
+                                <div class="text-xs text-[#18181B]">{{ $proRemainingLabel ?? 'Langganan aktif' }}</div>
+                                @if ($resolvedTier !== \App\Models\User::PLAN_TIER_PRO_MAX)
+                                    <a href="{{ route('app.billing.paywall') }}" class="inline-block text-[11px] font-normal text-[#EA580C] hover:underline">
+                                        Upgrade Paket ›
+                                    </a>
+                                @endif
                             </div>
                         @else
                             <div class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] p-3 space-y-2">
@@ -258,9 +274,31 @@
                 @if ($user?->plan_status?->value === 'expired')
                     <div class="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="text-sm text-[#991B1B]">
-                            <span class="font-normal">Masa Pro Anda sudah berakhir.</span> Data lama Anda tetap aman tersimpan. Perpanjang Rp 12.000/bulan via QRIS untuk lanjut catat Rincian HPP, Penjualan &amp; Arus Kas.
+                            <span class="font-normal">Masa langganan Anda sudah berakhir.</span> Data lama Anda tetap aman tersimpan. Perpanjang mulai Rp 24.999/bulan via QRIS untuk lanjut memakai semua fitur.
                         </div>
-                        <a href="{{ route('app.billing.paywall') }}" class="shrink-0 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-normal text-center">Perpanjang QRIS</a>
+                        <a href="{{ route('app.billing.paywall') }}" class="shrink-0 px-4 py-2.5 rounded-xl bg-[#EA580C] text-white text-sm font-normal text-center">Perpanjang Sekarang</a>
+                    </div>
+                @endif
+
+                {{-- Banner Free Offer 7 Hari Full Akses / Offer Upgrade Hari ke-8 s.d. ke-14 --}}
+                @if ($isTrialUnlockActive && $user?->trial_unlock_ends_at)
+                    <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="text-xs sm:text-sm text-[#C2410C]">
+                            <span>Free Offer 7 Hari Full Akses aktif (sisa {{ $trialDaysLeft }} hari, s.d. {{ $user->trial_unlock_ends_at->translatedFormat('d M Y') }}).</span>
+                            <span class="text-[#52525B]"> Nikmati Rincian HPP, Arus Kas &amp; Unlimited Toko gratis.</span>
+                        </div>
+                        <a href="{{ route('app.billing.paywall') }}" class="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-[#FED7AA] hover:border-[#EA580C] text-[#C2410C] text-xs font-normal text-center transition">
+                            Lihat Paket
+                        </a>
+                    </div>
+                @elseif ($primaryUpgradeOffer && $user?->upgrade_offer_ends_at)
+                    <div class="rounded-2xl bg-[#FFF7ED] border border-[#EA580C] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="text-xs sm:text-sm text-[#C2410C]">
+                            <span>Offer Diskon Upgrade s.d. {{ $user->upgrade_offer_ends_at->translatedFormat('d M Y') }}: Naik ke {{ $primaryUpgradeOffer['target_label'] }} cukup bayar @rupiah($primaryUpgradeOffer['payable_idr']) (masa aktif +1 minggu).</span>
+                        </div>
+                        <a href="{{ route('app.billing.paywall', ['tier' => $primaryUpgradeOffer['target_tier']]) }}" class="shrink-0 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal text-center transition">
+                            Upgrade Sekarang
+                        </a>
                     </div>
                 @endif
 

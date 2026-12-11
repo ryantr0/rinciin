@@ -12,6 +12,7 @@ use App\Models\PromoCode;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Admin\ActionCenterService;
+use App\Services\Billing\EntitlementService;
 use App\Services\Billing\Gateways\GatewayRegistry;
 use App\Services\Billing\Mayar\MayarApiException;
 use App\Services\Billing\SubscriptionBillingService;
@@ -89,16 +90,18 @@ class BillingAdminController extends Controller
             'totalCount' => Subscription::query()->count(),
             'proActiveCount' => User::query()->where('plan_status', PlanStatus::Pro)->whereNull('anonymized_at')->count(),
             'partnerCount' => User::query()->where('is_partner', true)->whereNull('anonymized_at')->count(),
-            'priceIdr' => (int) AppSetting::getValue('subscription_price_idr', 12000),
-            'freeQuota' => (int) AppSetting::getValue('free_calc_quota', 2),
+            'priceIdr' => (int) AppSetting::getValue('subscription_price_idr', 24999),
+            'proPlusPriceIdr' => (int) AppSetting::getValue('pro_plus_price_idr', 39999),
+            'proMaxPriceIdr' => (int) AppSetting::getValue('pro_max_price_idr', 49999),
+            'freeQuota' => (int) AppSetting::getValue('free_calc_quota', 3),
             'activeGateway' => $registry->activeCode(),
             'promoCodes' => $promoCodes,
         ]);
     }
 
-    public function analytics(Request $request): View
+    public function analytics(Request $request, EntitlementService $entitlement): View
     {
-        $priceIdr = max(1000, (int) AppSetting::getValue('subscription_price_idr', 12000));
+        $priceIdr = $entitlement->planMonthlyPriceIdr(User::PLAN_TIER_PRO);
 
         // Hanya hitung transaksi berbayar asli (bukan akun partner/kompensasi gratis Rp 0)
         $paidBaseQuery = fn () => Subscription::query()
@@ -107,12 +110,14 @@ class BillingAdminController extends Controller
             ->whereNotNull('paid_at')
             ->whereHas('user', fn ($q) => $q->where('is_partner', false));
 
-        $paidActiveUsers = User::query()
+        $activePaidUserModels = User::query()
             ->where('plan_status', PlanStatus::Pro)
             ->where('is_partner', false)
             ->whereNull('anonymized_at')
             ->where(fn ($q) => $q->whereNull('pro_expires_at')->orWhere('pro_expires_at', '>', now()))
-            ->count();
+            ->get(['id', 'plan_status', 'plan_tier']);
+
+        $paidActiveUsers = $activePaidUserModels->count();
 
         $partnerActiveUsers = User::query()
             ->where('plan_status', PlanStatus::Pro)
@@ -121,7 +126,9 @@ class BillingAdminController extends Controller
             ->where(fn ($q) => $q->whereNull('pro_expires_at')->orWhere('pro_expires_at', '>', now()))
             ->count();
 
-        $mrrIdr = $paidActiveUsers * $priceIdr;
+        $mrrIdr = (int) $activePaidUserModels->sum(
+            fn (User $u): int => $entitlement->planMonthlyPriceIdr($u->plan_tier ?: User::PLAN_TIER_PRO)
+        );
         $arrIdr = $mrrIdr * 12;
 
         $thisMonthStart = now()->startOfMonth();
@@ -254,8 +261,10 @@ class BillingAdminController extends Controller
     public function editSettings(GatewayRegistry $registry): View
     {
         return view('admin.billing.settings', [
-            'priceIdr' => (int) AppSetting::getValue('subscription_price_idr', 12000),
-            'freeQuota' => (int) AppSetting::getValue('free_calc_quota', 2),
+            'priceIdr' => (int) AppSetting::getValue('subscription_price_idr', 24999),
+            'proPlusPriceIdr' => (int) AppSetting::getValue('pro_plus_price_idr', 39999),
+            'proMaxPriceIdr' => (int) AppSetting::getValue('pro_max_price_idr', 49999),
+            'freeQuota' => (int) AppSetting::getValue('free_calc_quota', 3),
             'activeGateway' => $registry->activeCode(),
             'promoCodes' => PromoCode::query()->latest('id')->get(),
         ]);
@@ -283,12 +292,20 @@ class BillingAdminController extends Controller
     {
         $validated = $request->validate([
             'subscription_price_idr' => ['required', 'integer', 'min:1000', 'max:1000000'],
+            'pro_plus_price_idr' => ['nullable', 'integer', 'min:1000', 'max:2000000'],
+            'pro_max_price_idr' => ['nullable', 'integer', 'min:1000', 'max:5000000'],
             'free_calc_quota' => ['required', 'integer', 'min:0', 'max:20'],
             'active_qris_gateway' => ['required', 'in:manual_static,mayar,midtrans,xendit'],
         ]);
 
         $adminId = Auth::guard('admin')->id();
         AppSetting::setValue('subscription_price_idr', (int) $validated['subscription_price_idr'], $adminId);
+        if (isset($validated['pro_plus_price_idr'])) {
+            AppSetting::setValue('pro_plus_price_idr', (int) $validated['pro_plus_price_idr'], $adminId);
+        }
+        if (isset($validated['pro_max_price_idr'])) {
+            AppSetting::setValue('pro_max_price_idr', (int) $validated['pro_max_price_idr'], $adminId);
+        }
         AppSetting::setValue('free_calc_quota', (int) $validated['free_calc_quota'], $adminId);
         AppSetting::setValue('active_qris_gateway', $validated['active_qris_gateway'], $adminId);
 
@@ -298,8 +315,8 @@ class BillingAdminController extends Controller
             'action_code' => 'UPDATE_BILLING_SETTINGS',
             'target_type' => AppSetting::class,
             'target_id' => 0,
-            'target_label' => 'Harga Pro & Gateway',
-            'reason_note' => "Harga Rp {$validated['subscription_price_idr']} · Kuota {$validated['free_calc_quota']} · Gateway {$validated['active_qris_gateway']}",
+            'target_label' => 'Harga Paket & Gateway',
+            'reason_note' => "Pro Rp {$validated['subscription_price_idr']} · Kuota {$validated['free_calc_quota']} · Gateway {$validated['active_qris_gateway']}",
             'ip_address' => $request->ip(),
             'created_at' => now(),
         ]);
@@ -330,7 +347,7 @@ class BillingAdminController extends Controller
 
         ActionCenterService::invalidate();
 
-        return redirect()->route('admin.billing.show', $subscription)->with('success', "Invoice {$subscription->invoice_code} disetujui & akun Pro diaktifkan 30 hari.");
+        return redirect()->route('admin.billing.show', $subscription)->with('success', "Invoice {$subscription->invoice_code} ({$subscription->planDisplayLabel()}) disetujui & akun aktif.");
     }
 
     public function reconcileSingle(

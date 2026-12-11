@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
+use App\Models\User;
 use App\Services\Billing\EntitlementService;
 use App\Services\Billing\Gateways\GatewayRegistry;
 use App\Services\Billing\Mayar\MayarPaymentChannels;
@@ -20,14 +21,56 @@ class BillingController extends Controller
     public function paywall(Request $request, EntitlementService $entitlement, GatewayRegistry $registry): View|RedirectResponse
     {
         $user = $request->user();
+        $isProActive = $user->isProActive();
+        $currentTier = $user->resolvedPlanTier();
+        $isNearRenewal = $user->pro_expires_at !== null && $user->pro_expires_at->lte(now()->addDays(14));
 
-        if ($user->isProActive()) {
+        if ($isProActive && $currentTier === User::PLAN_TIER_PRO_MAX && ! $request->boolean('renew') && ! $isNearRenewal) {
             return redirect()->route('app.billing.history');
         }
 
         $feature = (string) $request->query('feature', EntitlementService::FEATURE_CALCULATOR);
         $activeGateway = $registry->activeCode();
         $channels = $activeGateway === 'mayar' ? MayarPaymentChannels::activeChannels() : [];
+
+        $planCatalog = $entitlement->planCatalog();
+        $cycleCatalog = $entitlement->cycleCatalog();
+        $isFirstTimePurchase = $entitlement->isFirstTimePurchase($user);
+        $canChooseCycles = $entitlement->canChooseMultiMonthCycles($user);
+        $upgradeOffers = $entitlement->availableUpgradeOffers($user);
+
+        $requestedTier = (string) old('plan_tier', (string) $request->query('tier', ''));
+        $requestedCycle = (string) old('billing_cycle', (string) $request->query('cycle', EntitlementService::CYCLE_1M));
+        $wantsRenew = $request->boolean('renew');
+
+        if ($isFirstTimePurchase) {
+            $selectedTier = in_array($requestedTier, User::PAID_PLAN_TIERS, true)
+                ? $requestedTier
+                : User::PLAN_TIER_PRO_MAX;
+            $selectedCycle = EntitlementService::CYCLE_1M;
+            $selectedAsUpgrade = false;
+        } elseif ($upgradeOffers !== [] && ! $wantsRenew) {
+            $selectedTier = isset($upgradeOffers[$requestedTier])
+                ? $requestedTier
+                : (string) array_key_first($upgradeOffers);
+            $selectedCycle = EntitlementService::CYCLE_1M;
+            $selectedAsUpgrade = true;
+        } else {
+            $fallbackTier = in_array($currentTier, User::PAID_PLAN_TIERS, true) ? $currentTier : User::PLAN_TIER_PRO;
+            $selectedTier = in_array($requestedTier, User::PAID_PLAN_TIERS, true) ? $requestedTier : $fallbackTier;
+            $selectedCycle = ($canChooseCycles && in_array($requestedCycle, EntitlementService::VALID_CYCLES, true))
+                ? $requestedCycle
+                : EntitlementService::CYCLE_1M;
+            $selectedAsUpgrade = false;
+        }
+
+        if ($isFirstTimePurchase) {
+            $initialPriceIdr = (int) $entitlement->firstPurchasePricing($selectedTier)['price_idr'];
+        } elseif ($selectedAsUpgrade && isset($upgradeOffers[$selectedTier])) {
+            $initialPriceIdr = (int) $upgradeOffers[$selectedTier]['payable_idr'];
+        } else {
+            $initialPriceIdr = $entitlement->priceForPlanAndCycle($selectedTier, $selectedCycle);
+        }
 
         $pendingSubscriptions = $user->subscriptions()
             ->where('status', SubscriptionStatus::Pending)
@@ -38,7 +81,7 @@ class BillingController extends Controller
             ->get();
 
         return view('app.billing.paywall', [
-            'priceIdr' => $entitlement->subscriptionPriceIdr(),
+            'priceIdr' => $initialPriceIdr,
             'quotaUsed' => $entitlement->usedCount($user, $feature),
             'quotaLimit' => $entitlement->freeQuotaLimit(),
             'featureLabel' => $entitlement->featureLabel($feature),
@@ -47,6 +90,24 @@ class BillingController extends Controller
             'channels' => $channels,
             'selectedChannel' => old('payment_method', (string) $request->query('channel', MayarPaymentChannels::DEFAULT_CHANNEL)),
             'pendingSubscriptions' => $pendingSubscriptions,
+            'planCatalog' => $planCatalog,
+            'cycleCatalog' => $cycleCatalog,
+            'isFirstTimePurchase' => $isFirstTimePurchase,
+            'isMandatoryFirstPro' => $isFirstTimePurchase,
+            'canChooseCycles' => $canChooseCycles,
+            'upgradeOffers' => $upgradeOffers,
+            'isProActive' => $isProActive,
+            'currentTier' => $currentTier,
+            'currentTierLabel' => $user->planTierLabel($currentTier),
+            'effectiveTier' => $user->effectivePlanTier(),
+            'isTrialActive' => $user->isTrialUnlockActive(),
+            'trialEndsAt' => $user->trial_unlock_ends_at,
+            'isUpgradeOfferWindow' => $user->isUpgradeOfferWindowActive(),
+            'offerEndsAt' => $user->upgrade_offer_ends_at,
+            'selectedTier' => $selectedTier,
+            'selectedCycle' => $selectedCycle,
+            'selectedAsUpgrade' => $selectedAsUpgrade,
+            'wantsRenew' => $wantsRenew,
         ]);
     }
 
@@ -57,6 +118,9 @@ class BillingController extends Controller
 
         $rules = [
             'promo_code' => ['nullable', 'string', 'max:40'],
+            'plan_tier' => ['nullable', 'string', Rule::in(User::PAID_PLAN_TIERS)],
+            'billing_cycle' => ['nullable', 'string', Rule::in(EntitlementService::VALID_CYCLES)],
+            'as_upgrade' => ['nullable', 'boolean'],
         ];
         if ($activeCode === 'mayar') {
             $rules['payment_method'] = ['nullable', 'string', Rule::in(MayarPaymentChannels::activeCodes())];
@@ -64,6 +128,8 @@ class BillingController extends Controller
 
         $validated = $request->validate($rules, [
             'payment_method.in' => 'Metode pembayaran yang dipilih tidak tersedia.',
+            'plan_tier.in' => 'Paket langganan yang dipilih tidak tersedia.',
+            'billing_cycle.in' => 'Durasi langganan yang dipilih tidak tersedia.',
         ]);
 
         if ($activeCode === 'mayar') {
@@ -74,7 +140,10 @@ class BillingController extends Controller
             $subscription = $billing->createQrisInvoice(
                 $request->user(),
                 $paymentMethod,
-                $validated['promo_code'] ?? null
+                $validated['promo_code'] ?? null,
+                $validated['plan_tier'] ?? null,
+                $validated['billing_cycle'] ?? null,
+                $request->boolean('as_upgrade')
             );
         } catch (\Throwable $e) {
             return redirect()

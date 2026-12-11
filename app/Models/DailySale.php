@@ -17,6 +17,7 @@ class DailySale extends Model
         'product_id',
         'product_name_snapshot',
         'order_number',
+        'order_group_key',
         'platform_code',
         'sale_date',
         'sale_time',

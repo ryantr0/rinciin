@@ -14,12 +14,16 @@ class CalculationCampaign extends Model
         'campaign_id',
         'label_snapshot',
         'deduction_idr',
+        'is_custom',
+        'custom_rate_percent',
     ];
 
     protected function casts(): array
     {
         return [
             'deduction_idr' => 'integer',
+            'is_custom' => 'boolean',
+            'custom_rate_percent' => 'integer',
         ];
     }
 

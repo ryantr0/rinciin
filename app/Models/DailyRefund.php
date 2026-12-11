@@ -21,6 +21,7 @@ class DailyRefund extends Model
         'qty',
         'customer_name',
         'order_number',
+        'order_group_key',
         'platform_code',
         'manual_refund_idr',
     ];

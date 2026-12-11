@@ -43,7 +43,7 @@ class AdminWaBroadcast extends Model
     {
         return [
             'all' => 'Semua Merchant Aktif',
-            'free_exhausted' => 'Gratis Mentok Kuota 2/2 (Prospek Hot)',
+            'free_exhausted' => 'Gratis Mentok Kuota (Prospek Hot)',
             'expiring_soon' => 'Pro Akan Berakhir (<= 3 Hari)',
             'pro' => 'Pelanggan Pro Aktif',
             'boncos' => 'Merchant Terdeteksi Alarm Boncos',

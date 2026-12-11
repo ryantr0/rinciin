@@ -182,7 +182,7 @@ class DashboardController extends Controller
     public function sendWaReminder(Request $request, User $user): RedirectResponse
     {
         $expiryLabel = $user->pro_expires_at?->translatedFormat('d M Y') ?? 'segera';
-        $message = "Halo {$user->displayName()}, paket Rinciin Pro Anda akan berakhir pada {$expiryLabel}. Perpanjang Rp 12.000 via QRIS agar pencatatan HPP, penjualan & arus kas tetap lancar.";
+        $message = "Halo {$user->displayName()}, paket {$user->planTierLabel()} Rinciin Anda akan berakhir pada {$expiryLabel}. Perpanjang via QRIS agar pencatatan harga jual, HPP, penjualan & arus kas tetap lancar.";
         $adminId = Auth::guard('admin')->id();
 
         if (config('queue.default') !== 'sync') {

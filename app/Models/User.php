@@ -68,6 +68,17 @@ class User extends Authenticatable
         return $label;
     }
 
+    public const PLAN_TIER_FREE = 'free';
+    public const PLAN_TIER_PRO = 'pro';
+    public const PLAN_TIER_PRO_PLUS = 'pro_plus';
+    public const PLAN_TIER_PRO_MAX = 'pro_max';
+
+    public const PAID_PLAN_TIERS = [
+        self::PLAN_TIER_PRO,
+        self::PLAN_TIER_PRO_PLUS,
+        self::PLAN_TIER_PRO_MAX,
+    ];
+
     protected $fillable = [
         'whatsapp_number',
         'full_name_optional',
@@ -79,6 +90,14 @@ class User extends Authenticatable
         'free_sales_used',
         'free_cashflow_used',
         'plan_status',
+        'plan_tier',
+        'trial_unlock_tier',
+        'trial_unlock_ends_at',
+        'upgrade_offer_starts_at',
+        'upgrade_offer_ends_at',
+        'upgrade_offer_consumed_at',
+        'has_used_full_trial',
+        'has_completed_first_cycle',
         'appearance_mode',
         'theme_color',
         'security_mode',
@@ -109,6 +128,12 @@ class User extends Authenticatable
         return [
             'whatsapp_verified_at' => 'datetime',
             'pro_expires_at' => 'datetime',
+            'trial_unlock_ends_at' => 'datetime',
+            'upgrade_offer_starts_at' => 'datetime',
+            'upgrade_offer_ends_at' => 'datetime',
+            'upgrade_offer_consumed_at' => 'datetime',
+            'has_used_full_trial' => 'boolean',
+            'has_completed_first_cycle' => 'boolean',
             'last_login_at' => 'datetime',
             'last_active_at' => 'datetime',
             'blocked_at' => 'datetime',
@@ -267,6 +292,65 @@ class User extends Authenticatable
         }
 
         return $this->pro_expires_at === null || $this->pro_expires_at->isFuture();
+    }
+
+    public function resolvedPlanTier(): string
+    {
+        if (! $this->isProActive()) {
+            return self::PLAN_TIER_FREE;
+        }
+
+        $tier = (string) ($this->plan_tier ?? '');
+        if (in_array($tier, self::PAID_PLAN_TIERS, true)) {
+            return $tier;
+        }
+
+        // Akun Pro eksisting / legacy sebelum skema 3 tier tetap memperoleh akses penuh (grandfathered).
+        return self::PLAN_TIER_PRO_MAX;
+    }
+
+    public function isTrialUnlockActive(): bool
+    {
+        return $this->isProActive()
+            && $this->trial_unlock_ends_at !== null
+            && $this->trial_unlock_ends_at->isFuture();
+    }
+
+    public function effectivePlanTier(): string
+    {
+        if ($this->isTrialUnlockActive()) {
+            $trialTier = (string) ($this->trial_unlock_tier ?? '');
+
+            return in_array($trialTier, self::PAID_PLAN_TIERS, true)
+                ? $trialTier
+                : self::PLAN_TIER_PRO_MAX;
+        }
+
+        return $this->resolvedPlanTier();
+    }
+
+    public function isUpgradeOfferWindowActive(): bool
+    {
+        if (! $this->isProActive() || $this->upgrade_offer_consumed_at !== null) {
+            return false;
+        }
+
+        if ($this->upgrade_offer_starts_at === null || $this->upgrade_offer_ends_at === null) {
+            return false;
+        }
+
+        return now()->greaterThanOrEqualTo($this->upgrade_offer_starts_at)
+            && now()->lessThanOrEqualTo($this->upgrade_offer_ends_at);
+    }
+
+    public function planTierLabel(?string $tier = null): string
+    {
+        return match ($tier ?? $this->resolvedPlanTier()) {
+            self::PLAN_TIER_PRO => 'Pro',
+            self::PLAN_TIER_PRO_PLUS => 'Pro+',
+            self::PLAN_TIER_PRO_MAX => 'Pro Max',
+            default => 'Gratis',
+        };
     }
 
     public function resolvedAppearanceMode(): string

@@ -227,6 +227,26 @@
          }"
          class="space-y-5">
 
+        @if (($isHppLockedByPlan ?? false) || ($isStoreLocked ?? false))
+            <div class="rounded-3xl bg-[#FFF7ED] border border-[#EA580C] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="text-sm text-[#C2410C]">
+                        {{ ($isStoreLocked ?? false) ? 'Cabang Ini Sedang Terkunci Sementara' : 'Rincian HPP Lengkap Tersedia di Paket Pro+ & Pro Max' }}
+                    </div>
+                    <p class="text-xs text-[#52525B]">
+                        Data HPP lama Anda tetap aman tersimpan dan bisa dilihat kembali. Upgrade paket untuk lanjut mengedit rincian bahan per porsi &amp; kemasan.
+                        @if (! empty($proPlusOffer))
+                            Cukup bayar selisih @rupiah($proPlusOffer['payable_idr']) untuk naik ke {{ $proPlusOffer['target_label'] }}.
+                        @endif
+                    </p>
+                </div>
+                <a href="{{ route('app.billing.paywall', ['reason' => ($isStoreLocked ?? false) ? 'store_locked' : 'plan_upgrade', 'feature' => 'hpp', 'tier' => 'pro_plus']) }}"
+                   class="shrink-0 h-11 px-5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-normal inline-flex items-center justify-center transition">
+                    {{ ! empty($proPlusOffer) ? 'Naik ke Pro+ (Rp '.number_format((int) $proPlusOffer['payable_idr'], 0, ',', '.').')' : 'Upgrade ke Pro+' }}
+                </a>
+            </div>
+        @endif
+
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div class="w-full sm:w-auto grid grid-cols-2 sm:flex sm:items-center gap-2">
                 <button type="button"
@@ -486,9 +506,16 @@
                     </div>
                 </div>
 
-                <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
-                    Simpan Rincian HPP
-                </button>
+                @if (($isHppLockedByPlan ?? false) || ($isStoreLocked ?? false))
+                    <a href="{{ route('app.billing.paywall', ['reason' => ($isStoreLocked ?? false) ? 'store_locked' : 'plan_upgrade', 'feature' => 'hpp', 'tier' => 'pro_plus']) }}"
+                       class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm inline-flex items-center justify-center transition">
+                        Buka Edit Rincian HPP dengan Paket Pro+
+                    </a>
+                @else
+                    <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
+                        Simpan Rincian HPP
+                    </button>
+                @endif
                 @if (!($isPro ?? false))
                     <div class="text-center text-xs font-normal text-[#71717A]">
                         Sisa {{ $remainingHppQuota ?? 0 }}x simpan gratis Rincian HPP sebelum paket Pro

@@ -60,10 +60,15 @@
             {{-- Rincian HPP (Bahan per Porsi & Kemasan) --}}
             <div class="rounded-2xl border border-[#E4E4E7] p-4 sm:p-5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-sm font-normal text-[#18181B]">Rincian HPP (Bahan per Porsi &amp; Kemasan)</h3>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="text-sm font-normal text-[#18181B]">Rincian HPP (Bahan per Porsi &amp; Kemasan)</h3>
+                        @if ($isHppLockedByPlan ?? false)
+                            <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] text-[#C2410C]">Paket Pro+</span>
+                        @endif
+                    </div>
                     <a href="{{ route('app.products.hpp.edit', $product) }}"
                        class="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal inline-flex items-center transition">
-                        Atur Rincian HPP -&gt;
+                        {{ ($isHppLockedByPlan ?? false) ? 'Lihat Rincian HPP ->' : 'Atur Rincian HPP ->' }}
                     </a>
                 </div>
 

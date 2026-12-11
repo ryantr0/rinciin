@@ -9,6 +9,7 @@ use App\Models\BusinessProfile;
 use App\Models\CashflowDay;
 use App\Models\CashflowEntry;
 use App\Models\CashflowUnit;
+use App\Models\User;
 use App\Services\Billing\EntitlementService;
 use App\Services\Ledger\CashflowExportService;
 use App\Services\Ledger\DailyLedgerService;
@@ -26,6 +27,7 @@ class CashflowController extends Controller
         [$startDate, $endDate] = $this->resolveRange($request);
         $user = $request->user();
         $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
+        $upgradeOffers = $entitlement->availableUpgradeOffers($user);
 
         return view('app.cashflow.index', [
             'startDate' => $startDate,
@@ -39,6 +41,9 @@ class CashflowController extends Controller
             'platformOptions' => CashflowEntry::platformOptions(),
             'isPro' => $user->isProActive(),
             'remainingCashflowQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_CASHFLOW),
+            'isCashflowLockedByPlan' => $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW),
+            'lockedStoreIds' => $entitlement->lockedStoreIds($user),
+            'proPlusOffer' => $upgradeOffers[User::PLAN_TIER_PRO_PLUS] ?? null,
         ]);
     }
 
@@ -49,6 +54,7 @@ class CashflowController extends Controller
         $date = $this->parseDate($request->query('date'));
         $user = $request->user();
         $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
+        $upgradeOffers = $entitlement->availableUpgradeOffers($user);
 
         return view('app.cashflow.create', [
             'date' => $date,
@@ -60,6 +66,9 @@ class CashflowController extends Controller
             'platformOptions' => CashflowEntry::platformOptions(),
             'isPro' => $user->isProActive(),
             'remainingCashflowQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_CASHFLOW),
+            'isCashflowLockedByPlan' => $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW),
+            'lockedStoreIds' => $entitlement->lockedStoreIds($user),
+            'proPlusOffer' => $upgradeOffers[User::PLAN_TIER_PRO_PLUS] ?? null,
         ]);
     }
 
@@ -114,6 +123,14 @@ class CashflowController extends Controller
         $user = $request->user();
 
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_CASHFLOW)) {
+            if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW)) {
+                return redirect()->route('app.billing.paywall', [
+                    'reason' => 'plan_upgrade',
+                    'feature' => EntitlementService::FEATURE_CASHFLOW,
+                    'tier' => User::PLAN_TIER_PRO_PLUS,
+                ]);
+            }
+
             return redirect()->route('app.billing.paywall', [
                 'reason' => 'quota_exceeded',
                 'feature' => EntitlementService::FEATURE_CASHFLOW,
@@ -130,6 +147,13 @@ class CashflowController extends Controller
             isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
             $activeProfile
         );
+
+        if ($entitlement->isStoreLocked($user, (int) $targetStore->id)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
 
         CashflowDay::query()->updateOrCreate(
             [
@@ -154,6 +178,14 @@ class CashflowController extends Controller
         $user = $request->user();
 
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_CASHFLOW)) {
+            if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW)) {
+                return redirect()->route('app.billing.paywall', [
+                    'reason' => 'plan_upgrade',
+                    'feature' => EntitlementService::FEATURE_CASHFLOW,
+                    'tier' => User::PLAN_TIER_PRO_PLUS,
+                ]);
+            }
+
             return redirect()->route('app.billing.paywall', [
                 'reason' => 'quota_exceeded',
                 'feature' => EntitlementService::FEATURE_CASHFLOW,
@@ -186,6 +218,13 @@ class CashflowController extends Controller
             isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
             $activeProfile
         );
+
+        if ($entitlement->isStoreLocked($user, (int) $targetStore->id)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
 
         $unitChoice = trim((string) ($validated['unit_choice'] ?? ''));
         $isCustom = $unitChoice === 'Lainnya';
@@ -220,9 +259,24 @@ class CashflowController extends Controller
             ->with('success', 'Catatan arus kas berhasil disimpan.');
     }
 
-    public function updateEntry(Request $request, CashflowEntry $entry): RedirectResponse
+    public function updateEntry(Request $request, CashflowEntry $entry, EntitlementService $entitlement): RedirectResponse
     {
-        abort_if(! $request->user()->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
+        $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
+
+        if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'plan_upgrade',
+                'feature' => EntitlementService::FEATURE_CASHFLOW,
+                'tier' => User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
+        if ($entitlement->isStoreLocked($user, (int) $entry->business_profile_id)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
 
         $platformKeys = implode(',', array_keys(CashflowEntry::platformOptions()));
 
@@ -269,9 +323,24 @@ class CashflowController extends Controller
             ->with('success', 'Catatan arus kas berhasil diperbarui.');
     }
 
-    public function destroyEntry(Request $request, CashflowEntry $entry): RedirectResponse
+    public function destroyEntry(Request $request, CashflowEntry $entry, EntitlementService $entitlement): RedirectResponse
     {
-        abort_if(! $request->user()->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
+        $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $entry->business_profile_id), 403);
+
+        if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'plan_upgrade',
+                'feature' => EntitlementService::FEATURE_CASHFLOW,
+                'tier' => User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
+        if ($entitlement->isStoreLocked($user, (int) $entry->business_profile_id)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
 
         $cashDate = $entry->cash_date->toDateString();
         $entry->delete();
@@ -281,21 +350,39 @@ class CashflowController extends Controller
             ->with('success', 'Catatan arus kas dihapus.');
     }
 
-    public function exportPdf(Request $request, CashflowExportService $exporter)
+    public function exportPdf(Request $request, CashflowExportService $exporter, EntitlementService $entitlement)
     {
+        $user = $request->user();
+        if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'plan_upgrade',
+                'feature' => EntitlementService::FEATURE_CASHFLOW,
+                'tier' => User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
+
         /** @var BusinessProfile $activeProfile */
         $activeProfile = $request->attributes->get('activeProfile');
-        $storeScope = $request->user()->resolveStoreScope($request->query('toko'), $activeProfile);
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
         [$startDate, $endDate] = $this->resolveRange($request);
 
         return $exporter->downloadPdf($storeScope['scope'], $startDate, $endDate);
     }
 
-    public function exportCsv(Request $request, CashflowExportService $exporter)
+    public function exportCsv(Request $request, CashflowExportService $exporter, EntitlementService $entitlement)
     {
+        $user = $request->user();
+        if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_CASHFLOW)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'plan_upgrade',
+                'feature' => EntitlementService::FEATURE_CASHFLOW,
+                'tier' => User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
+
         /** @var BusinessProfile $activeProfile */
         $activeProfile = $request->attributes->get('activeProfile');
-        $storeScope = $request->user()->resolveStoreScope($request->query('toko'), $activeProfile);
+        $storeScope = $user->resolveStoreScope($request->query('toko'), $activeProfile);
         [$startDate, $endDate] = $this->resolveRange($request);
 
         return $exporter->downloadCsv($storeScope['scope'], $startDate, $endDate);

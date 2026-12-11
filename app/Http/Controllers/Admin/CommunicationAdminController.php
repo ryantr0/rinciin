@@ -24,7 +24,7 @@ class CommunicationAdminController extends Controller
 {
     public function broadcastIndex(): View
     {
-        $freeQuota = (int) AppSetting::getValue('free_calc_quota', 2);
+        $freeQuota = (int) AppSetting::getValue('free_calc_quota', 3);
 
         $audienceCounts = [
             'all' => $this->audienceQuery('all', $freeQuota)->count(),
@@ -58,7 +58,7 @@ class CommunicationAdminController extends Controller
         ]);
 
         $adminId = Auth::guard('admin')->id();
-        $freeQuota = (int) AppSetting::getValue('free_calc_quota', 2);
+        $freeQuota = (int) AppSetting::getValue('free_calc_quota', 3);
         $segment = $validated['audience_segment'];
         $template = trim($validated['message_template']);
 
@@ -149,7 +149,7 @@ class CommunicationAdminController extends Controller
     public function exportContacts(Request $request): StreamedResponse
     {
         $segment = (string) $request->query('segment', 'all');
-        $freeQuota = (int) AppSetting::getValue('free_calc_quota', 2);
+        $freeQuota = (int) AppSetting::getValue('free_calc_quota', 3);
         $validKeys = array_keys(AdminWaBroadcast::audienceLabels());
         if (! in_array($segment, $validKeys, true)) {
             $segment = 'all';

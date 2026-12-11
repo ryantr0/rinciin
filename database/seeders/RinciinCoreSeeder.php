@@ -834,8 +834,10 @@ class RinciinCoreSeeder extends Seeder
     private function seedSettings(): void
     {
         $defaults = [
-            'subscription_price_idr' => 12000,
-            'free_calc_quota' => 2,
+            'subscription_price_idr' => 24999,
+            'pro_plus_price_idr' => 39999,
+            'pro_max_price_idr' => 49999,
+            'free_calc_quota' => 3,
             'new_wa_registration_locked' => false,
             'active_qris_gateway' => config('services.qris.default_gateway', 'manual_static'),
             'demo_blur_config' => [
@@ -918,7 +920,7 @@ MD,
 ## 1. Tambah Kategori Dulu, Lalu Tambah Menu
 Sebelum menyimpan menu baru, buat minimal 1 kategori menu usaha Anda terlebih dahulu. Setelah itu isi Nama Menu, pilih Kategori, dan masukkan Harga Offline di warung. Menu yang sedang habis atau tidak dijual sementara bisa dinonaktifkan pakai toggle tanpa dihapus.
 
-## 2. Rincian Bahan per Porsi & Kemasan (Gratis 2x Simpan)
+## 2. Rincian Bahan per Porsi & Kemasan (Gratis 3x Simpan)
 Buka tombol **Detail** pada daftar menu lalu pilih **Atur Rincian HPP** untuk mengisi **1. Rincian Bahan per Porsi** dan **2. Kemasan & Bungkus** lengkap dengan nama item, takaran serta satuan, dan biaya per porsi (atau tempel langsung dari catatan HP). Rincian HPP tidak memakai pilihan platform supaya modal warung tetap murni.
 
 ## 3. Deteksi Alarm Boncos Otomatis
@@ -979,19 +981,19 @@ MD,
             [
                 'slug' => 'langganan-dan-qris',
                 'section' => 'akun',
-                'title' => 'Uji Coba Gratis & Langganan QRIS',
-                'summary' => 'Penjelasan kuota 2 kali hitung gratis, aktivasi paket tanpa batas Rp 12.000 per bulan via QRIS, dan konfirmasi manual.',
-                'read_minutes' => 3,
+                'title' => 'Uji Coba Gratis & Paket Langganan',
+                'summary' => 'Penjelasan kuota 3 kali gratis per fitur, paket Pro / Pro+ / Pro Max, bonus Free Offer 7 Hari Full Akses, diskon upgrade selisih, dan pilihan durasi.',
+                'read_minutes' => 4,
                 'sort_order' => 8,
                 'body_markdown' => <<<'MD'
-## 1. Uji Coba Gratis 2x di Setiap Fitur
-Semua 4 menu utama terbuka langsung untuk dicoba. Akun baru dapat mencoba **2 kali Hitung Cepat, 2 kali simpan Rincian HPP, 2 kali catat Penjualan/Refund, dan 2 kali input Arus Kas** secara gratis, serta bebas mengelola daftar produk dasar.
+## 1. Uji Coba Gratis 3x di Setiap Fitur
+Semua 4 menu utama terbuka langsung untuk dicoba. Akun baru dapat mencoba **3 kali Hitung Cepat, 3 kali simpan Rincian HPP, 3 kali catat Penjualan/Refund, dan 3 kali input Arus Kas** secara gratis, serta bebas mengelola 1 toko aktif.
 
-## 2. Aktivasi Pro Rp 12.000 per Bulan via QRIS
-Saat menekan klik/simpan ke-3 pada fitur yang kuota gratisnya habis, muncul halaman pembayaran QRIS Rp 12.000 untuk membuka akses penuh tanpa batas di semua menu selama 30 hari.
+## 2. Pilihan 3 Paket + Promo Diskon 20% Pembelian Awal Pro Max
+Anda bisa memilih **Pro (Rp 24.999/bln)**, **Pro+ (Rp 39.999/bln)**, atau langsung **Pro Max (Rp 49.999/bln)** dengan **diskon 20% khusus pembelian pertama menjadi Rp 39.999**. Pelanggan baru paket Pro & Pro+ juga langsung mendapatkan **Free Offer 7 Hari Full Akses** untuk mencoba semua fitur lengkap.
 
-## 3. Simpan QRIS & Tombol Saya Sudah Bayar
-Anda bisa menyimpan gambar QRIS ke galeri HP lalu membayarnya lewat GoPay, DANA, OVO, atau m-Banking. Klik **Saya Sudah Bayar** untuk memeriksa status lunas secara instan.
+## 3. Offer Diskon Upgrade Selisih & Pilihan Durasi (3 Bln / 6 Bln / 1 Thn)
+Setelah 7 hari, tersedia upgrade selisih murni tanpa bayar penuh: dari **Pro ke Pro+ cukup Rp 14.999**, dari **Pro ke Pro Max cukup Rp 24.999**, dan dari **Pro+ ke Pro Max cukup Rp 9.999**. Jika tidak upgrade, data HPP, Arus Kas & cabang lama tetap aman tersimpan dan bisa dibuka kembali kapan saja. Setelah bulan pertama, tersedia juga pilihan durasi hemat **3 Bulan, 6 Bulan, dan 1 Tahun**.
 MD,
             ],
             [

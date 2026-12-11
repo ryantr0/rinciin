@@ -245,7 +245,7 @@
                                         :aria-selected="(Number(formStoreId) === Number(st.id)).toString()"
                                         :class="Number(formStoreId) === Number(st.id) ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
                                         class="h-10 px-3.5 rounded-full border text-xs font-normal transition cursor-pointer"
-                                        x-text="st.name">
+                                        x-text="st.is_locked ? (st.name + ' (Terkunci)') : st.name">
                                 </button>
                             </template>
                         </div>
@@ -334,14 +334,27 @@
                         <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', 0)" required />
                     </div>
 
+                    <div>
+                        <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Modal HPP per Porsi (Opsional)</label>
+                        <x-rupiah-input name="manual_hpp_idr" :value="old('manual_hpp_idr', 0)" />
+                        <p class="text-[11px] text-[#71717A] mt-1">Isi langsung total modal per porsi jika tidak perlu memecah bahan satu per satu.</p>
+                    </div>
+
                     <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 flex items-center justify-between gap-2">
                         <div>
-                            <div class="font-normal text-[13px] text-[#18181B]">Rincian HPP</div>
+                            <div class="font-normal text-[13px] text-[#18181B]">Rincian HPP Lengkap</div>
                             <div class="text-xs text-[#C2410C]">Pecah bahan per porsi &amp; kemasan per menu</div>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-normal shrink-0">
-                            {{ auth()->user()->isProActive() ? 'Pro Aktif' : 'Gratis 2x Simpan' }}
-                        </span>
+                        @if ($isHppLockedByPlan ?? false)
+                            <a href="{{ route('app.billing.paywall', ['reason' => 'plan_upgrade', 'feature' => 'hpp', 'tier' => 'pro_plus']) }}"
+                               class="px-2.5 py-0.5 rounded-full bg-white border border-[#EA580C] text-[#C2410C] text-[11px] font-normal shrink-0">
+                                Paket Pro+
+                            </a>
+                        @else
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-normal shrink-0">
+                                {{ auth()->user()->isProActive() ? (auth()->user()->isTrialUnlockActive() ? 'Trial 7 Hari' : auth()->user()->planTierLabel().' Aktif') : 'Gratis '.($freeQuotaLimit ?? 3).'x Simpan' }}
+                            </span>
+                        @endif
                     </div>
 
                     <button type="submit"

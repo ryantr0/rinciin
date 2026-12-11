@@ -3,16 +3,36 @@
         {{-- Left Column: Multi-Profil Switcher + Form Data Akun --}}
         <div class="lg:col-span-7 bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-6">
             <div class="space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="font-normal text-base text-[#18181B]">Kelola & Tambah Profil Usaha</h2>
-                    <a href="{{ route('app.profile.businesses.create') }}" class="inline-flex items-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal">
-                        + Tambah Profil Usaha
-                    </a>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="font-normal text-base text-[#18181B]">Kelola &amp; Tambah Profil Usaha</h2>
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#FAFAFA] border border-[#E4E4E7] text-[11px] text-[#52525B]">
+                            {{ $maxStores === null ? $profiles->count().' Toko · Unlimited' : $profiles->count().' / '.$maxStores.' Toko' }}
+                        </span>
+                    </div>
+                    @if ($canCreateStore ?? true)
+                        <a href="{{ route('app.profile.businesses.create') }}" class="inline-flex items-center h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal">
+                            + Tambah Profil Usaha
+                        </a>
+                    @else
+                        <a href="{{ route('app.billing.paywall', ['reason' => 'store_limit', 'tier' => $user->effectivePlanTier() === 'pro_plus' ? 'pro_max' : 'pro_plus']) }}"
+                           class="inline-flex items-center h-10 px-4 rounded-xl bg-[#FFF7ED] border border-[#EA580C] text-[#C2410C] text-xs font-normal">
+                            Upgrade untuk Tambah Toko
+                        </a>
+                    @endif
                 </div>
+
+                @if (! empty($lockedStoreIds))
+                    <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] px-3.5 py-2.5 text-xs text-[#C2410C] flex flex-wrap items-center justify-between gap-2">
+                        <span>Cabang tambahan dikunci sementara sesuai batas paket {{ $user->planTierLabel() }}. Data menu &amp; transaksi lama tetap aman.</span>
+                        <a href="{{ route('app.billing.paywall', ['reason' => 'store_locked', 'tier' => $user->effectivePlanTier() === 'pro_plus' ? 'pro_max' : 'pro_plus']) }}" class="underline shrink-0">Buka Kembali ›</a>
+                    </div>
+                @endif
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     @foreach ($profiles as $prof)
-                        <div class="rounded-2xl border p-3.5 flex flex-col justify-between gap-3 {{ $prof->is_default ? 'border-[#FED7AA] bg-[#FFF7ED]' : 'border-[#E4E4E7] bg-[#FAFAFA]' }}">
+                        @php $isStoreLocked = in_array((int) $prof->id, $lockedStoreIds ?? [], true); @endphp
+                        <div class="rounded-2xl border p-3.5 flex flex-col justify-between gap-3 {{ $isStoreLocked ? 'border-[#E4E4E7] bg-[#F4F4F5]/70' : ($prof->is_default ? 'border-[#FED7AA] bg-[#FFF7ED]' : 'border-[#E4E4E7] bg-[#FAFAFA]') }}">
                             <div class="flex items-start gap-3 min-w-0">
                                 @if ($prof->photoUrl())
                                     <img src="{{ $prof->photoUrl() }}" alt="{{ $prof->business_name_optional }}" class="w-12 h-12 rounded-2xl object-cover border border-[#FED7AA] shrink-0">
@@ -27,6 +47,9 @@
                                         @if ($prof->is_default)
                                             <span class="px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C] shrink-0">Utama</span>
                                         @endif
+                                        @if ($isStoreLocked)
+                                            <span class="px-2 py-0.5 rounded-full bg-white border border-[#FECACA] text-[10px] font-normal text-[#DC2626] shrink-0">Terkunci</span>
+                                        @endif
                                     </div>
                                     @if ($prof->category_optional)
                                         <div class="text-xs font-normal text-[#71717A] truncate">{{ $prof->category_optional }}</div>
@@ -39,7 +62,12 @@
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E4E4E7]">
-                                <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-normal text-[#18181B] hover:text-[#EA580C] hover:underline">Ubah Detail &amp; Foto</a>
+                                @if ($isStoreLocked)
+                                    <a href="{{ route('app.billing.paywall', ['reason' => 'store_locked', 'tier' => $user->effectivePlanTier() === 'pro_plus' ? 'pro_max' : 'pro_plus']) }}"
+                                       class="text-xs font-normal text-[#C2410C] hover:underline">Upgrade untuk Buka</a>
+                                @else
+                                    <a href="{{ route('app.profile.businesses.edit', $prof) }}" class="text-xs font-normal text-[#18181B] hover:text-[#EA580C] hover:underline">Ubah Detail &amp; Foto</a>
+                                @endif
                                 @if ($profiles->count() > 1)
                                     <a href="{{ route('app.profile.businesses.delete', $prof) }}"
                                        data-swal-destroy-url="{{ route('app.profile.businesses.destroy', $prof) }}"
@@ -477,19 +505,34 @@
             <div class="bg-white rounded-3xl border border-[#E4E4E7] p-6 space-y-4">
                 <h3 class="font-normal text-base text-[#18181B]">Status Langganan & Keluar Akun</h3>
 
-                <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex items-center justify-between gap-3">
-                    <div>
+                <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="space-y-0.5">
                         <div class="font-normal text-sm text-[#18181B]">
-                            {{ $user->isProActive() ? 'Rinciin Unlimited (Rp 12.000/bulan)' : 'Paket Uji Coba Gratis (2x Hitung)' }}
+                            @if ($user->isProActive())
+                                Paket {{ $user->planTierLabel() }}
+                                @if ($user->isTrialUnlockActive())
+                                    <span class="text-xs text-[#C2410C]">(Trial 7 Hari Full Akses)</span>
+                                @endif
+                            @else
+                                Paket Gratis ({{ $freeQuotaLimit ?? 3 }}x per Fitur)
+                            @endif
                         </div>
                         <div class="text-xs text-[#C2410C]">
-                            {{ $user->isProActive() ? 'Aktif sampai '.($user->pro_expires_at?->translatedFormat('d M Y') ?? '-') : 'Aktifkan QRIS untuk akses semua menu' }}
+                            {{ $user->isProActive() ? 'Aktif sampai '.($user->pro_expires_at?->translatedFormat('d M Y') ?? '-') : 'Aktifkan Pro mulai Rp 24.999/bulan + Trial 7 hari full akses' }}
                         </div>
                     </div>
-                    <a href="{{ $user->isProActive() ? route('app.billing.history') : route('app.billing.paywall') }}"
-                       class="px-3 py-1.5 rounded-xl bg-[#EA580C] text-white text-xs font-normal shrink-0">
-                        {{ $user->isProActive() ? 'Riwayat' : 'Upgrade' }}
-                    </a>
+                    <div class="flex items-center gap-2 shrink-0">
+                        @if ($user->isProActive() && ! empty($upgradeOffers))
+                            <a href="{{ route('app.billing.paywall') }}"
+                               class="px-3 py-1.5 rounded-xl bg-[#EA580C] text-white text-xs font-normal">
+                                Upgrade
+                            </a>
+                        @endif
+                        <a href="{{ $user->isProActive() ? route('app.billing.history') : route('app.billing.paywall') }}"
+                           class="px-3 py-1.5 rounded-xl {{ $user->isProActive() && ! empty($upgradeOffers) ? 'bg-white border border-[#FED7AA] text-[#C2410C]' : 'bg-[#EA580C] text-white' }} text-xs font-normal">
+                            {{ $user->isProActive() ? 'Riwayat' : 'Aktifkan Pro' }}
+                        </a>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

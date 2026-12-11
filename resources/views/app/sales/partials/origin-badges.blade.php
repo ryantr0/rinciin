@@ -5,11 +5,18 @@
 ])
 @php
     $isRefund = $tone === 'refund';
-    $plateBorder = $isRefund ? 'border-[#FECACA]' : 'border-[#E4E4E7]';
-    $storeImgBorder = $isRefund ? 'border-[#FECACA]' : 'border-[#FED7AA]';
+    $isIncome = $tone === 'income';
+    $plateBorder = $isRefund
+        ? 'border-[#FECACA]'
+        : ($isIncome ? 'border-[#BBF7D0]' : 'border-[#E4E4E7]');
+    $storeImgBorder = $isRefund
+        ? 'border-[#FECACA]'
+        : ($isIncome ? 'border-[#BBF7D0]' : 'border-[#FED7AA]');
     $storeColors = $isRefund
         ? 'bg-white border-[#FECACA] text-[#DC2626]'
-        : 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]';
+        : ($isIncome
+            ? 'bg-white border-[#BBF7D0] text-[#15803D]'
+            : 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]');
 @endphp
 <span class="rinciin-logo-plate inline-flex items-center justify-center {{ $compact ? 'h-5 px-1.5' : 'h-6 px-2' }} rounded-full bg-white border {{ $plateBorder }} shrink-0" title="{{ $entry->platformLabel() }}">
     <img src="{{ $entry->platformLogo() }}" alt="{{ $entry->platformLabel() }}" class="{{ $compact ? 'h-3' : 'h-3.5' }} w-auto object-contain shrink-0">

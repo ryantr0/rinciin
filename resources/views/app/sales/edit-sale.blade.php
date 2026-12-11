@@ -1,5 +1,7 @@
 @php
     $platformOptions = $platformOptions ?? \App\Models\DailySale::salesPlatformOptions();
+    $siblingList = $siblingSales ?? collect();
+    $orderTotalMenus = $siblingList->count() + 1;
 @endphp
 <x-layouts.app title="Ubah Jumlah Terjual" activeMenu="sales" headerTitle="Ubah Jumlah Terjual" :backUrl="route('app.sales.index', ['date' => $sale->sale_date->toDateString()])" :headerBadge="$sale->sale_date->translatedFormat('d M Y')">
     <div class="max-w-lg mx-auto space-y-5"
@@ -25,6 +27,11 @@
                 </div>
                 <h2 class="font-normal text-lg text-[#18181B]">{{ $sale->product_name_snapshot }}</h2>
                 <div class="text-xs text-[#71717A]">Harga Offline @rupiah($sale->unit_offline_price_idr) · Modal HPP @rupiah($sale->unit_hpp_idr) / porsi</div>
+                @if ($siblingList->isNotEmpty())
+                    <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-3 py-2 text-[11px] text-[#C2410C] leading-relaxed">
+                        Order ini berisi {{ $orderTotalMenus }} menu: {{ $siblingList->pluck('product_name_snapshot')->prepend($sale->product_name_snapshot)->implode(', ') }}.
+                    </div>
+                @endif
             </div>
 
             <form method="POST" action="{{ route('app.sales.update', $sale) }}"
@@ -69,8 +76,25 @@
                     </div>
                 </div>
 
+                @if ($siblingList->isNotEmpty())
+                    <label class="flex items-start gap-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] px-3 py-2.5 cursor-pointer">
+                        <input type="hidden" name="apply_to_order" value="0">
+                        <input type="checkbox"
+                               name="apply_to_order"
+                               value="1"
+                               {{ old('apply_to_order', '1') ? 'checked' : '' }}
+                               class="mt-0.5 w-4 h-4 rounded border-[#D4D4D8] accent-[#EA580C] shrink-0">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-normal text-[#18181B]">Terapkan Order ID, Jam &amp; Platform ke semua {{ $orderTotalMenus }} menu di order ini</span>
+                            <span class="block text-[11px] text-[#71717A] mt-0.5">Agar seluruh menu di order ini tetap jadi 1 kartu di Penjualan dan Arus Kas.</span>
+                        </span>
+                    </label>
+                @endif
+
                 <div>
-                    <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Jumlah Porsi Terjual</label>
+                    <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">
+                        {{ $siblingList->isNotEmpty() ? 'Jumlah Porsi Terjual ('.$sale->product_name_snapshot.')' : 'Jumlah Porsi Terjual' }}
+                    </label>
                     <div class="flex items-center justify-between h-12 rounded-xl border border-[#E4E4E7] bg-white px-2.5">
                         <button type="button" @click="qty = Math.max(1, qty - 1)" class="w-9 h-9 rounded-lg bg-[#F4F4F5] font-normal text-base text-[#18181B] cursor-pointer">-</button>
                         <div class="flex items-center gap-1.5">

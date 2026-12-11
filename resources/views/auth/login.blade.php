@@ -30,7 +30,7 @@
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs shrink-0 mt-0.5">2</span>
-                        <span>Semua 4 menu utama langsung terbuka untuk dicoba (2x gratis per fitur).</span>
+                        <span>Semua 4 menu utama langsung terbuka untuk dicoba (3x gratis per fitur).</span>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs shrink-0 mt-0.5">3</span>

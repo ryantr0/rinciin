@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\Platform;
 use App\Models\PriceCalculation;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\Billing\EntitlementService;
 use App\Services\Pricing\PricingEngineService;
 use Illuminate\Http\JsonResponse;
@@ -131,9 +132,14 @@ class CalculatorController extends Controller
             'platform_code' => ['required', 'string', 'exists:platforms,code'],
             'campaign_ids' => ['array'],
             'campaign_ids.*' => ['integer', 'exists:campaigns,id'],
+            'custom_promos' => ['nullable', 'array', 'max:5'],
+            'custom_promos.*.name' => ['nullable', 'string', 'max:120'],
+            'custom_promos.*.percent' => ['nullable', 'integer', 'min:1', 'max:100'],
         ], [
             'product_id.required' => 'Pilih menu terlebih dahulu.',
             'platform_code.required' => 'Pilih 1 platform pengantaran.',
+            'custom_promos.*.percent.min' => 'Persentase potongan promo minimal 1%.',
+            'custom_promos.*.percent.max' => 'Persentase potongan promo maksimal 100%.',
         ]);
 
         /** @var Product|null $product */
@@ -148,15 +154,33 @@ class CalculatorController extends Controller
 
         $targetProfile = $product->businessProfile;
 
+        if ($entitlement->isStoreLocked($user, (int) $targetProfile->id)) {
+            $nextTier = $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS
+                ? User::PLAN_TIER_PRO_MAX
+                : User::PLAN_TIER_PRO_PLUS;
+            $paywallUrl = route('app.billing.paywall', ['reason' => 'store_locked', 'tier' => $nextTier]);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'code' => 'ERR_STORE_LOCKED',
+                    'message' => 'Cabang ini sedang terkunci sesuai batas paket aktif. Upgrade untuk membuka kembali.',
+                    'paywall_url' => $paywallUrl,
+                ], 402);
+            }
+
+            return redirect($paywallUrl);
+        }
+
         if (! $product->is_active) {
             return back()->with('error', 'Menu sedang nonaktif. Aktifkan kembali di halaman Tambah Menu.');
         }
 
         if (! $entitlement->canCalculateQuickPrice($user)) {
+            $quotaLimit = $entitlement->freeQuotaLimit();
             if ($request->expectsJson()) {
                 return response()->json([
                     'code' => 'ERR_QUOTA_EXCEEDED',
-                    'message' => 'Jatah gratis 2x hitung sudah habis. Aktifkan Rinciin Pro Rp 12.000/bulan.',
+                    'message' => "Jatah gratis {$quotaLimit}x hitung sudah habis. Aktifkan Rinciin Pro mulai Rp 24.999/bulan.",
                     'paywall_url' => route('app.billing.paywall', ['reason' => 'quota_exceeded', 'feature' => 'calculator']),
                 ], 402);
             }
@@ -184,13 +208,32 @@ class CalculatorController extends Controller
             return back()->withInput()->with('error', $msg);
         }
 
-        $calculation = $pricing->calculateAndPersist(
-            $targetProfile,
-            $product,
-            $platform,
-            $allowedCampaignIds,
-            isDemoUnlock: false
-        );
+        $customPromos = collect($validated['custom_promos'] ?? [])
+            ->map(fn ($row): array => [
+                'name' => trim((string) ($row['name'] ?? '')),
+                'percent' => max(0, min(100, (int) ($row['percent'] ?? 0))),
+            ])
+            ->filter(fn (array $row): bool => $row['name'] !== '' && $row['percent'] >= 1)
+            ->values()
+            ->all();
+
+        try {
+            $calculation = $pricing->calculateAndPersist(
+                $targetProfile,
+                $product,
+                $platform,
+                $allowedCampaignIds,
+                isDemoUnlock: false,
+                customPromos: $customPromos
+            );
+        } catch (\InvalidArgumentException) {
+            $msg = 'Total gabungan potongan promo terlalu besar untuk dihitung. Kurangi nilai potongan promo lalu coba lagi.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $msg], 422);
+            }
+
+            return back()->withInput()->with('error', $msg);
+        }
 
         $entitlement->consumeFreeCalculation($user);
 

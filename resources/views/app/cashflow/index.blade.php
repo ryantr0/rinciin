@@ -17,6 +17,24 @@
 @endphp
 <x-layouts.app title="Arus Kas Harian" activeMenu="cashflow" headerTitle="Arus Kas Harian" :headerBadge="$rangeBadge">
     <div class="space-y-4">
+        @if ($isCashflowLockedByPlan ?? false)
+            <div class="rounded-3xl bg-[#FFF7ED] border border-[#EA580C] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="text-sm text-[#C2410C]">Fitur Arus Kas &amp; Rekap PDF/CSV Tersedia di Paket Pro+ &amp; Pro Max</div>
+                    <p class="text-xs text-[#52525B]">
+                        Seluruh catatan arus kas lama Anda tetap aman tersimpan dan bisa dilihat di bawah. Upgrade paket untuk lanjut mencatat pemasukan, pengeluaran &amp; ekspor rekap.
+                        @if (! empty($proPlusOffer))
+                            Cukup bayar selisih @rupiah($proPlusOffer['payable_idr']) untuk naik ke {{ $proPlusOffer['target_label'] }}.
+                        @endif
+                    </p>
+                </div>
+                <a href="{{ route('app.billing.paywall', ['reason' => 'plan_upgrade', 'feature' => 'cashflow', 'tier' => 'pro_plus']) }}"
+                   class="shrink-0 h-11 px-5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-normal inline-flex items-center justify-center transition">
+                    {{ ! empty($proPlusOffer) ? 'Naik ke Pro+ (Rp '.number_format((int) $proPlusOffer['payable_idr'], 0, ',', '.').')' : 'Upgrade ke Pro+' }}
+                </a>
+            </div>
+        @endif
+
         @if ($storesCount > 0)
             <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Pilih Toko Arus Kas">
                 <a href="{{ route('app.cashflow.index', ['start_date' => $startDate->toDateString(), 'end_date' => $endDate->toDateString(), 'toko' => 'all']) }}"
@@ -152,9 +170,15 @@
                     </div>
                 </div>
 
-                <a href="{{ route('app.cashflow.create', array_merge(['date' => $endDate->toDateString()], $tokoQuery)) }}" class="lg:hidden w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm flex items-center justify-center">
-                    + Input Arus Kas
-                </a>
+                @if ($isCashflowLockedByPlan ?? false)
+                    <a href="{{ route('app.billing.paywall', ['reason' => 'plan_upgrade', 'feature' => 'cashflow', 'tier' => 'pro_plus']) }}" class="lg:hidden w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm flex items-center justify-center">
+                        Upgrade ke Pro+ untuk Input Arus Kas
+                    </a>
+                @else
+                    <a href="{{ route('app.cashflow.create', array_merge(['date' => $endDate->toDateString()], $tokoQuery)) }}" class="lg:hidden w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm flex items-center justify-center">
+                        + Input Arus Kas
+                    </a>
+                @endif
 
                 {{-- Rincian Pemasukan per Platform --}}
                 @include('app.partials.platform-income-breakdown', [
@@ -166,7 +190,7 @@
                 {{-- Daftar Pemasukan: Penjualan Terhubung + Pemasukan Kas Lain (Hijau) --}}
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <h2 class="font-normal text-sm text-[#18181B]">
+                        <h2 class="font-normal text-sm text-[#15803D]">
                             {{ $summary['is_single_day'] ? 'Pemasukan Hari Ini' : 'Pemasukan Periode Ini' }}
                         </h2>
                         @if (($summary['omzet_masuk'] ?? 0) > 0)
@@ -187,33 +211,69 @@
                                     $firstSale = $group->first();
                                     $groupOmzet = (int) $group->sum('total_omzet_idr');
                                     $groupQty = (int) $group->sum('qty');
-                                    $saleUrl = route('app.sales.index', ['date' => $firstSale->sale_date->toDateString()]);
                                 @endphp
-                                <a href="{{ $saleUrl }}"
-                                   class="block p-3 rounded-2xl bg-[#FAFAFA] hover:bg-[#FFF7ED] border border-[#E4E4E7] hover:border-[#FED7AA] transition text-xs space-y-1">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                            @if ($firstSale->order_number)
-                                                <span class="font-normal text-sm text-[#18181B] tabular-nums">{{ $firstSale->order_number }}</span>
-                                            @endif
-                                            @include('app.sales.partials.origin-badges', ['entry' => $firstSale, 'tone' => 'sale', 'compact' => true])
-                                            <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] font-normal text-[#15803D]">Penjualan</span>
-                                            @if ($firstSale->resolvedTimeLabel() !== '-')
-                                                <span class="text-[10px] text-[#52525B] tabular-nums">{{ $firstSale->resolvedTimeLabel() }} WIB</span>
-                                            @endif
+                                @if ($group->count() === 1)
+                                    <a href="{{ route('app.sales.edit', $firstSale) }}"
+                                       class="block p-3 rounded-2xl bg-[#F0FDF4] hover:bg-[#DCFCE7] border border-[#BBF7D0] hover:border-[#86EFAC] transition text-xs space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                @if ($firstSale->order_number)
+                                                    <span class="font-normal text-sm text-[#18181B] tabular-nums">{{ $firstSale->order_number }}</span>
+                                                @endif
+                                                @include('app.sales.partials.origin-badges', ['entry' => $firstSale, 'tone' => 'income', 'compact' => true])
+                                                <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">Penjualan</span>
+                                                @if ($firstSale->resolvedTimeLabel() !== '-')
+                                                    <span class="text-[10px] text-[#15803D] tabular-nums">{{ $firstSale->resolvedTimeLabel() }} WIB</span>
+                                                @endif
+                                            </div>
+                                            <span class="font-normal text-[#16A34A] tabular-nums shrink-0">+@rupiah($groupOmzet)</span>
                                         </div>
-                                        <span class="font-normal text-[#15803D] tabular-nums shrink-0">+@rupiah($groupOmzet)</span>
+                                        <div class="flex items-center justify-between gap-2 text-[11px] text-[#52525B]">
+                                            <span class="truncate">
+                                                @if (! $summary['is_single_day'])
+                                                    {{ $firstSale->sale_date->translatedFormat('d M Y') }} ·
+                                                @endif
+                                                {{ $firstSale->product_name_snapshot }} ({{ $firstSale->qty }} porsi)
+                                            </span>
+                                            <span class="text-[#15803D] shrink-0 whitespace-nowrap">{{ $groupQty }} porsi · Detail ›</span>
+                                        </div>
+                                    </a>
+                                @else
+                                    <div class="p-3 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs space-y-2">
+                                        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-[#BBF7D0]">
+                                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                @if ($firstSale->order_number)
+                                                    <span class="font-normal text-sm text-[#18181B] tabular-nums">{{ $firstSale->order_number }}</span>
+                                                @endif
+                                                @include('app.sales.partials.origin-badges', ['entry' => $firstSale, 'tone' => 'income', 'compact' => true])
+                                                <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">Penjualan</span>
+                                                <span class="px-1.5 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">{{ $group->count() }} menu · {{ $groupQty }} porsi</span>
+                                                @if (! $summary['is_single_day'])
+                                                    <span class="text-[10px] text-[#15803D] tabular-nums">{{ $firstSale->sale_date->translatedFormat('d M Y') }}</span>
+                                                @endif
+                                                @if ($firstSale->resolvedTimeLabel() !== '-')
+                                                    <span class="text-[10px] text-[#15803D] tabular-nums">{{ $firstSale->resolvedTimeLabel() }} WIB</span>
+                                                @endif
+                                            </div>
+                                            <span class="font-normal text-[#16A34A] tabular-nums shrink-0">+@rupiah($groupOmzet)</span>
+                                        </div>
+                                        <div class="space-y-1">
+                                            @foreach ($group as $sale)
+                                                <a href="{{ route('app.sales.edit', $sale) }}"
+                                                   class="flex items-center justify-between gap-2 px-2 py-1.5 -mx-1 rounded-xl hover:bg-[#DCFCE7] transition">
+                                                    <div class="min-w-0 flex-1">
+                                                        <div class="text-xs font-normal text-[#18181B] truncate leading-tight">{{ $sale->product_name_snapshot }}</div>
+                                                        <div class="text-[11px] text-[#15803D] leading-snug">{{ $sale->qty }} porsi · @rupiah($sale->unit_offline_price_idr)</div>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                                                        <span class="text-xs font-normal text-[#16A34A] whitespace-nowrap">+@rupiah($sale->total_omzet_idr)</span>
+                                                        <span class="text-[11px] text-[#15803D] leading-none">Detail ›</span>
+                                                    </div>
+                                                </a>
+                                            @endforeach
+                                        </div>
                                     </div>
-                                    <div class="flex items-center justify-between gap-2 text-[11px] text-[#52525B]">
-                                        <span class="truncate">
-                                            @if (! $summary['is_single_day'])
-                                                {{ $firstSale->sale_date->translatedFormat('d M Y') }} ·
-                                            @endif
-                                            {{ $group->map(fn ($s) => $s->product_name_snapshot.' ('.$s->qty.' porsi)')->implode(', ') }}
-                                        </span>
-                                        <span class="text-[#EA580C] shrink-0 whitespace-nowrap">{{ $groupQty }} porsi · Detail ›</span>
-                                    </div>
-                                </a>
+                                @endif
                             @endforeach
                         </div>
                     @endif
@@ -229,7 +289,7 @@
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="font-normal text-[#18181B]">{{ $inc->description }}</span>
                                         @if ($inc->businessProfile?->business_name_optional)
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[10px] font-normal text-[#C2410C]">{{ $inc->businessProfile->business_name_optional }}</span>
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#15803D]">{{ $inc->businessProfile->business_name_optional }}</span>
                                         @endif
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#BBF7D0] text-[10px] font-normal text-[#18181B]">
                                             <img src="{{ $inc->platformLogo() }}" alt="{{ $inc->platformLabel() }}" class="w-3.5 h-3.5 object-contain">
@@ -277,7 +337,7 @@
                 {{-- Daftar Pengeluaran Kas (Merah) --}}
                 <div class="space-y-2.5 pt-2 border-t border-[#E4E4E7]">
                     <div class="flex items-center justify-between">
-                        <h2 class="font-normal text-sm text-[#18181B]">
+                        <h2 class="font-normal text-sm text-[#DC2626]">
                             {{ $summary['is_single_day'] ? 'Pengeluaran Hari Ini' : 'Pengeluaran Periode Ini' }}
                         </h2>
                     </div>
@@ -342,14 +402,32 @@
 
             {{-- Right Desktop Form --}}
             <div class="hidden lg:block lg:col-span-6">
-                @include('app.cashflow.partials.entry-form', [
-                    'date' => $endDate,
-                    'summary' => $summary,
-                    'units' => $units,
-                    'platformOptions' => $platformOptions,
-                    'stores' => $storesList,
-                    'targetStore' => $targetStore ?? null,
-                ])
+                @if ($isCashflowLockedByPlan ?? false)
+                    <div class="bg-white rounded-3xl border border-[#FED7AA] p-6 space-y-4 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-[#EA580C] mx-auto flex items-center justify-center text-lg">
+                            🔒
+                        </div>
+                        <div class="space-y-1">
+                            <h3 class="text-base font-normal text-[#18181B]">Catat Arus Kas Terkunci di Paket Pro</h3>
+                            <p class="text-xs text-[#71717A]">
+                                Data arus kas Anda sebelumnya tetap aman tersimpan. Aktifkan paket Pro+ untuk membuka kembali input arus kas harian dan rekap PDF/CSV.
+                            </p>
+                        </div>
+                        <a href="{{ route('app.billing.paywall', ['reason' => 'plan_upgrade', 'feature' => 'cashflow', 'tier' => 'pro_plus']) }}"
+                           class="w-full h-11 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal inline-flex items-center justify-center transition">
+                            {{ ! empty($proPlusOffer) ? 'Upgrade ke Pro+ · Bayar Rp '.number_format((int) $proPlusOffer['payable_idr'], 0, ',', '.') : 'Upgrade ke Pro+' }}
+                        </a>
+                    </div>
+                @else
+                    @include('app.cashflow.partials.entry-form', [
+                        'date' => $endDate,
+                        'summary' => $summary,
+                        'units' => $units,
+                        'platformOptions' => $platformOptions,
+                        'stores' => $storesList,
+                        'targetStore' => $targetStore ?? null,
+                    ])
+                @endif
             </div>
         </div>
     </div>

@@ -31,12 +31,58 @@ class SubscriptionBillingService
     ) {
     }
 
-    public function createQrisInvoice(User $user, ?string $paymentMethod = null, ?string $promoCode = null): Subscription
-    {
+    public function createQrisInvoice(
+        User $user,
+        ?string $paymentMethod = null,
+        ?string $promoCode = null,
+        ?string $planTier = null,
+        ?string $billingCycle = null,
+        bool $asUpgrade = false
+    ): Subscription {
         $activeCode = $this->registry->activeCode();
         $channel = $activeCode === 'mayar'
             ? MayarPaymentChannels::normalizeOrFail((string) ($paymentMethod ?? MayarPaymentChannels::DEFAULT_CHANNEL))
             : 'qris';
+
+        $resolvedTier = in_array($planTier, User::PAID_PLAN_TIERS, true)
+            ? $planTier
+            : User::PLAN_TIER_PRO;
+        $resolvedCycle = in_array($billingCycle, EntitlementService::VALID_CYCLES, true)
+            ? $billingCycle
+            : EntitlementService::CYCLE_1M;
+
+        $isFirstPurchase = $this->entitlement->isFirstTimePurchase($user);
+        $firstPurchasePricing = null;
+
+        // Pembelian bulan pertama dari akun baru (Free): boleh pilih Pro, Pro+, atau Pro Max (1 Bulan),
+        // dan khusus Pro Max mendapat diskon 20% pembelian awal.
+        if ($isFirstPurchase) {
+            $resolvedCycle = EntitlementService::CYCLE_1M;
+            $asUpgrade = false;
+            $firstPurchasePricing = $this->entitlement->firstPurchasePricing($resolvedTier);
+        } elseif ($resolvedCycle !== EntitlementService::CYCLE_1M && ! $this->entitlement->canChooseMultiMonthCycles($user)) {
+            throw new \InvalidArgumentException('Pilihan durasi 3 bulan, 6 bulan, dan 1 tahun terbuka setelah menyelesaikan langganan bulan pertama.');
+        }
+
+        $upgradeOffers = $this->entitlement->availableUpgradeOffers($user);
+        $matchedOffer = ($asUpgrade || ($user->isProActive() && $resolvedCycle === EntitlementService::CYCLE_1M && isset($upgradeOffers[$resolvedTier])))
+            ? ($upgradeOffers[$resolvedTier] ?? null)
+            : null;
+
+        if ($asUpgrade && ! $matchedOffer) {
+            throw new \InvalidArgumentException('Penawaran upgrade tidak tersedia untuk paket yang dipilih.');
+        }
+
+        $isUpgradeOffer = $matchedOffer !== null;
+        $creditedFromTier = $isUpgradeOffer ? (string) $matchedOffer['from_tier'] : null;
+        $creditedAmountIdr = $isUpgradeOffer
+            ? (int) $matchedOffer['credited_amount_idr']
+            : (int) ($firstPurchasePricing['discount_idr'] ?? 0);
+        $durationDays = $isUpgradeOffer ? 30 : $this->entitlement->cycleDurationDays($resolvedCycle);
+        $hasFirstDiscount = (bool) ($firstPurchasePricing['has_discount'] ?? false);
+        $planCode = $isUpgradeOffer
+            ? "upgrade_{$creditedFromTier}_to_{$resolvedTier}"
+            : ($hasFirstDiscount ? "{$resolvedTier}_{$resolvedCycle}_first20" : "{$resolvedTier}_{$resolvedCycle}");
 
         $promo = null;
         $cleanCode = strtoupper(trim((string) $promoCode));
@@ -60,9 +106,16 @@ class SubscriptionBillingService
             }
         }
 
-        // Reuse invoice pending yang cocok (user + paket + gateway + channel + promo) dan belum kedaluwarsa.
+        // Reuse invoice pending yang cocok (user + paket + cycle + gateway + channel + promo) dan belum kedaluwarsa.
+        $acceptedPlanCodes = ($resolvedTier === User::PLAN_TIER_PRO && $resolvedCycle === EntitlementService::CYCLE_1M && ! $isUpgradeOffer)
+            ? [$planCode, 'pro_monthly']
+            : [$planCode];
+
         $existingQuery = $user->subscriptions()
-            ->where('plan_code', 'pro_monthly')
+            ->whereIn('plan_code', $acceptedPlanCodes)
+            ->where('plan_tier', $resolvedTier)
+            ->where('billing_cycle', $resolvedCycle)
+            ->where('is_upgrade_offer', $isUpgradeOffer)
             ->where('status', SubscriptionStatus::Pending)
             ->where('gateway_provider', $activeCode)
             ->where('payment_method', $channel)
@@ -81,7 +134,11 @@ class SubscriptionBillingService
             return $this->syncPendingCheckoutUrl($existing);
         }
 
-        $baseAmount = $this->entitlement->subscriptionPriceIdr();
+        $baseAmount = $isUpgradeOffer
+            ? (int) $matchedOffer['payable_idr']
+            : ($firstPurchasePricing !== null
+                ? (int) $firstPurchasePricing['price_idr']
+                : $this->entitlement->priceForPlanAndCycle($resolvedTier, $resolvedCycle));
         $discountIdr = 0;
         if ($promo) {
             $rawDiscount = $promo->discount_type === 'percent'
@@ -102,9 +159,14 @@ class SubscriptionBillingService
             'promo_code_id' => $promo?->id,
             'discount_idr' => $discountIdr,
             'invoice_code' => $invoiceCode,
-            'plan_code' => 'pro_monthly',
+            'plan_code' => $planCode,
+            'plan_tier' => $resolvedTier,
+            'billing_cycle' => $resolvedCycle,
+            'is_upgrade_offer' => $isUpgradeOffer,
+            'credited_from_plan_tier' => $creditedFromTier,
+            'credited_amount_idr' => $creditedAmountIdr,
             'amount_idr' => $amount,
-            'duration_days' => 30,
+            'duration_days' => $durationDays,
             'payment_method' => $channel,
             'gateway_provider' => $activeCode,
             'status' => SubscriptionStatus::Pending,
@@ -467,23 +529,77 @@ class SubscriptionBillingService
                 /** @var User $user */
                 $user = User::query()->lockForUpdate()->findOrFail($locked->user_id);
 
+                $now = now();
+                $targetTier = in_array($locked->plan_tier, User::PAID_PLAN_TIERS, true)
+                    ? (string) $locked->plan_tier
+                    : User::PLAN_TIER_PRO;
+
                 $baseExpiry = ($user->pro_expires_at !== null && $user->pro_expires_at->isFuture())
-                    ? $user->pro_expires_at
-                    : now();
-                $newExpiry = $baseExpiry->copy()->addDays($locked->duration_days);
+                    ? $user->pro_expires_at->copy()
+                    : $now->copy();
+
+                $userUpdates = [
+                    'plan_status' => PlanStatus::Pro,
+                    'plan_tier' => $targetTier,
+                ];
+
+                if ($locked->is_upgrade_offer) {
+                    // Upgrade diskon selisih: jika di masa offer pasca-trial (hari 8..14), tambah +7 hari
+                    // ke expiry berjalan (atau minimal penuh 30 hari dari tanggal upgrade).
+                    if ($user->isUpgradeOfferWindowActive()) {
+                        $extendedWeek = $baseExpiry->copy()->addDays(EntitlementService::TRIAL_UNLOCK_DAYS);
+                        $minFullMonth = $now->copy()->addDays(30);
+                        $newExpiry = $extendedWeek->greaterThan($minFullMonth) ? $extendedWeek : $minFullMonth;
+                    } elseif ($user->isTrialUnlockActive()) {
+                        $minFullMonth = $now->copy()->addDays(30);
+                        $newExpiry = $baseExpiry->greaterThan($minFullMonth) ? $baseExpiry : $minFullMonth;
+                    } else {
+                        $newExpiry = $baseExpiry;
+                    }
+
+                    $userUpdates['pro_expires_at'] = $newExpiry;
+                    $userUpdates['trial_unlock_tier'] = null;
+                    $userUpdates['trial_unlock_ends_at'] = null;
+                    $userUpdates['upgrade_offer_consumed_at'] = $now;
+                    $userUpdates['has_completed_first_cycle'] = true;
+                } else {
+                    $newExpiry = $baseExpiry->copy()->addDays(max(1, (int) $locked->duration_days));
+                    $userUpdates['pro_expires_at'] = $newExpiry;
+
+                    // Hari pertama langganan perdana Pro / Pro+ -> langsung aktif Free Offer 7 Hari Full Akses (Pro Max)
+                    // lalu Hari 8..14 muncul Offer Diskon Upgrade ke tier lebih tinggi.
+                    if (! $user->has_used_full_trial) {
+                        if (in_array($targetTier, [User::PLAN_TIER_PRO, User::PLAN_TIER_PRO_PLUS], true)) {
+                            $trialEnd = $now->copy()->addDays(EntitlementService::TRIAL_UNLOCK_DAYS);
+                            $userUpdates['has_used_full_trial'] = true;
+                            $userUpdates['trial_unlock_tier'] = User::PLAN_TIER_PRO_MAX;
+                            $userUpdates['trial_unlock_ends_at'] = $trialEnd;
+                            $userUpdates['upgrade_offer_starts_at'] = $trialEnd;
+                            $userUpdates['upgrade_offer_ends_at'] = $trialEnd->copy()->addDays(EntitlementService::UPGRADE_OFFER_WINDOW_DAYS);
+                            $userUpdates['upgrade_offer_consumed_at'] = null;
+                        } else {
+                            $userUpdates['has_used_full_trial'] = true;
+                            $userUpdates['trial_unlock_tier'] = null;
+                            $userUpdates['trial_unlock_ends_at'] = null;
+                        }
+                    } else {
+                        $userUpdates['has_completed_first_cycle'] = true;
+                        if ($targetTier === User::PLAN_TIER_PRO_MAX) {
+                            $userUpdates['trial_unlock_tier'] = null;
+                            $userUpdates['trial_unlock_ends_at'] = null;
+                        }
+                    }
+                }
 
                 $locked->update([
                     'status' => SubscriptionStatus::Paid,
-                    'paid_at' => now(),
+                    'paid_at' => $now,
                     'expires_at' => $newExpiry,
                     'verified_by_admin_id' => $admin?->id,
                     'verification_note' => $note,
                 ]);
 
-                $user->update([
-                    'plan_status' => PlanStatus::Pro,
-                    'pro_expires_at' => $newExpiry,
-                ]);
+                $user->update($userUpdates);
 
                 if ($admin) {
                     AdminAuditLog::query()->create([
@@ -495,15 +611,16 @@ class SubscriptionBillingService
                         'target_label' => $user->displayName().' ('.$locked->invoice_code.')',
                         'reason_note' => $note,
                         'ip_address' => $ipAddress,
-                        'created_at' => now(),
+                        'created_at' => $now,
                     ]);
                 }
 
                 $formattedExpiry = $newExpiry->translatedFormat('d M Y');
+                $planLabel = $locked->planDisplayLabel();
                 if (config('queue.default') !== 'sync') {
                     SendWhatsAppNotificationJob::dispatch(
                         $user->whatsapp_number,
-                        "Pembayaran Rinciin {$locked->invoice_code} (Rp ".number_format($locked->amount_idr, 0, ',', '.').") sudah lunas. Akun Pro Unlimited Anda aktif sampai {$formattedExpiry}."
+                        "Pembayaran Rinciin {$locked->invoice_code} (Rp ".number_format($locked->amount_idr, 0, ',', '.').") sudah lunas. Paket {$planLabel} Anda aktif sampai {$formattedExpiry}."
                     );
                 }
 

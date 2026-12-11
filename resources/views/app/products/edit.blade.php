@@ -146,7 +146,7 @@
                                     :aria-selected="(Number(formStoreId) === Number(st.id)).toString()"
                                     :class="Number(formStoreId) === Number(st.id) ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
                                     class="h-10 px-3.5 rounded-full border text-xs font-normal transition cursor-pointer"
-                                    x-text="st.name">
+                                    x-text="st.is_locked ? (st.name + ' (Terkunci)') : st.name">
                             </button>
                         </template>
                     </div>
@@ -230,6 +230,18 @@
                     <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Harga Offline (Warung)</label>
                     <x-rupiah-input name="offline_price_idr" :value="old('offline_price_idr', $product->offline_price_idr)" required />
                 </div>
+
+                @if (! ($hasDetailedHpp ?? false))
+                    <div>
+                        <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Modal HPP per Porsi (Opsional)</label>
+                        <x-rupiah-input name="manual_hpp_idr" :value="old('manual_hpp_idr', $product->cached_hpp_idr)" />
+                        <p class="text-[11px] text-[#71717A] mt-1">Ubah langsung angka modal HPP per porsi tanpa perlu rincian bahan.</p>
+                    </div>
+                @else
+                    <div class="rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] px-3.5 py-2.5 text-xs text-[#52525B]">
+                        Modal HPP saat ini (@rupiah($product->cached_hpp_idr)) dihitung otomatis dari Rincian HPP Bahan &amp; Kemasan.
+                    </div>
+                @endif
 
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm transition cursor-pointer">
                     Simpan Perubahan Menu

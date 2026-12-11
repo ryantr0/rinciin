@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
-use App\Models\BusinessProfile;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\Billing\EntitlementService;
 use App\Services\Ledger\HppService;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +29,9 @@ class ProductHppController extends Controller
         $backUrl = $returnTo === 'index'
             ? route('app.products.index')
             : route('app.products.show', $product);
+        $isHppLockedByPlan = $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP);
+        $isStoreLocked = $entitlement->isStoreLocked($user, (int) $product->business_profile_id);
+        $upgradeOffers = $entitlement->availableUpgradeOffers($user);
 
         return view('app.products.hpp', [
             'product' => $product,
@@ -38,6 +41,9 @@ class ProductHppController extends Controller
             'backUrl' => $backUrl,
             'isPro' => $user->isProActive(),
             'remainingHppQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_HPP),
+            'isHppLockedByPlan' => $isHppLockedByPlan,
+            'isStoreLocked' => $isStoreLocked,
+            'proPlusOffer' => $upgradeOffers[User::PLAN_TIER_PRO_PLUS] ?? null,
         ]);
     }
 
@@ -49,7 +55,27 @@ class ProductHppController extends Controller
     ): RedirectResponse {
         $user = $request->user();
         abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
+
+        if ($entitlement->isStoreLocked($user, (int) $product->business_profile_id)) {
+            $nextTier = $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS
+                ? User::PLAN_TIER_PRO_MAX
+                : User::PLAN_TIER_PRO_PLUS;
+
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $nextTier,
+            ]);
+        }
+
         if (! $entitlement->canUseFeature($user, EntitlementService::FEATURE_HPP)) {
+            if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP)) {
+                return redirect()->route('app.billing.paywall', [
+                    'reason' => 'plan_upgrade',
+                    'feature' => EntitlementService::FEATURE_HPP,
+                    'tier' => User::PLAN_TIER_PRO_PLUS,
+                ]);
+            }
+
             return redirect()->route('app.billing.paywall', [
                 'reason' => 'quota_exceeded',
                 'feature' => EntitlementService::FEATURE_HPP,

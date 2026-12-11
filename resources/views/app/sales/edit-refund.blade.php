@@ -1,5 +1,7 @@
 @php
     $platformOptions = $platformOptions ?? \App\Models\DailyRefund::salesPlatformOptions();
+    $siblingList = $siblingRefunds ?? collect();
+    $orderTotalMenus = $siblingList->count() + 1;
     $productsMap = $products->mapWithKeys(fn ($p) => [
         $p->id => ['name' => $p->name, 'price' => $p->offline_price_idr]
     ]);
@@ -32,6 +34,11 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                     @include('app.sales.partials.origin-badges', ['entry' => $refund, 'tone' => 'refund', 'compact' => false])
                 </div>
+                @if ($siblingList->isNotEmpty())
+                    <div class="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[11px] text-[#991B1B] leading-relaxed">
+                        Refund order ini berisi {{ $orderTotalMenus }} menu: {{ $siblingList->pluck('item_note')->prepend($refund->item_note)->implode(', ') }}.
+                    </div>
+                @endif
             </div>
 
             <form method="POST" action="{{ route('app.refunds.update', $refund) }}"
@@ -133,6 +140,21 @@
                     </div>
                     <x-time-input name="sale_time" id="edit-refund-time" label="Jam Refund" :value="old('sale_time', $refund->resolvedTimeLabel() !== '-' ? $refund->resolvedTimeLabel() : null)" :liveDefault="false" />
                 </div>
+
+                @if ($siblingList->isNotEmpty())
+                    <label class="flex items-start gap-2.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] px-3 py-2.5 cursor-pointer">
+                        <input type="hidden" name="apply_to_order" value="0">
+                        <input type="checkbox"
+                               name="apply_to_order"
+                               value="1"
+                               {{ old('apply_to_order', '1') ? 'checked' : '' }}
+                               class="mt-0.5 w-4 h-4 rounded border-[#D4D4D8] accent-[#DC2626] shrink-0">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-normal text-[#18181B]">Terapkan Nomor Order, Customer, Jam &amp; Platform ke semua {{ $orderTotalMenus }} menu refund ini</span>
+                            <span class="block text-[11px] text-[#71717A] mt-0.5">Agar seluruh menu refund di order ini tetap jadi 1 kartu.</span>
+                        </span>
+                    </label>
+                @endif
 
                 <div>
                     <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Nominal Refund (Rp)</label>

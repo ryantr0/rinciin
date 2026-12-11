@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
 use App\Models\User;
+use App\Services\Billing\EntitlementService;
 use App\Services\Media\ImageUploadService;
 use App\Services\Providers\WhatsApp\VexaHostWhatsAppGateway;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    public function edit(Request $request, VexaHostWhatsAppGateway $waGateway): View
+    public function edit(Request $request, VexaHostWhatsAppGateway $waGateway, EntitlementService $entitlement): View
     {
         $user = $request->user();
         /** @var BusinessProfile $activeProfile */
@@ -27,10 +28,15 @@ class ProfileController extends Controller
         return view('app.profile.edit', [
             'user' => $user,
             'activeProfile' => $activeProfile,
-            'profiles' => $user->businessProfiles()->orderByDesc('is_default')->orderBy('id')->get(),
+            'profiles' => $user->orderedBusinessProfiles(),
             'latestSubscription' => $user->subscriptions()->latest('id')->first(),
             'waOtpAvailable' => $waOtpAvailable,
             'activeSecurityMode' => $user->resolvedSecurityMode($waOtpAvailable),
+            'maxStores' => $entitlement->maxStoresForUser($user),
+            'lockedStoreIds' => $entitlement->lockedStoreIds($user),
+            'canCreateStore' => $entitlement->canCreateStore($user),
+            'freeQuotaLimit' => $entitlement->freeQuotaLimit(),
+            'upgradeOffers' => $entitlement->availableUpgradeOffers($user),
         ]);
     }
 
@@ -186,8 +192,20 @@ class ProfileController extends Controller
         return redirect()->route('app.profile.edit')->with('success', $msg);
     }
 
-    public function createBusiness(): View
+    public function createBusiness(Request $request, EntitlementService $entitlement): View|RedirectResponse
     {
+        $user = $request->user();
+        if (! $entitlement->canCreateStore($user)) {
+            $nextTier = $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS
+                ? User::PLAN_TIER_PRO_MAX
+                : User::PLAN_TIER_PRO_PLUS;
+
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_limit',
+                'tier' => $nextTier,
+            ]);
+        }
+
         return view('app.profile.business-create');
     }
 
@@ -214,9 +232,30 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function storeBusiness(Request $request, ImageUploadService $imageUpload): JsonResponse|RedirectResponse
+    public function storeBusiness(Request $request, ImageUploadService $imageUpload, EntitlementService $entitlement): JsonResponse|RedirectResponse
     {
         $user = $request->user();
+        if (! $entitlement->canCreateStore($user)) {
+            $nextTier = $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS
+                ? User::PLAN_TIER_PRO_MAX
+                : User::PLAN_TIER_PRO_PLUS;
+            $nextTierLabel = $user->planTierLabel($nextTier);
+            $paywallUrl = route('app.billing.paywall', [
+                'reason' => 'store_limit',
+                'tier' => $nextTier,
+            ]);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => "Batas jumlah toko paket {$user->planTierLabel()} sudah tercapai. Upgrade ke {$nextTierLabel} untuk tambah cabang.",
+                    'paywall_url' => $paywallUrl,
+                ], 403);
+            }
+
+            return redirect($paywallUrl);
+        }
+
         $attrs = $this->validateBusinessPayload($request);
         $photoPath = $request->hasFile('photo')
             ? $imageUpload->storeCompressed($request->file('photo'), 'businesses', 800, 82)

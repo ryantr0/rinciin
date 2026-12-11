@@ -7,6 +7,7 @@ use App\Models\AdminAuditLog;
 use App\Models\Campaign;
 use App\Models\CashflowEntry;
 use App\Models\CashflowUnit;
+use App\Models\CustomCampaignSubmission;
 use App\Models\Platform;
 use App\Services\Admin\ActionCenterService;
 use App\Services\Pricing\PricingEngineService;
@@ -56,6 +57,7 @@ class PricingEngineController extends Controller
             'unitUsage' => $unitUsage,
             'customUnitCandidates' => $customUnitCandidates,
             'defaultSim' => $defaultSim,
+            'newCustomPromoCount' => CustomCampaignSubmission::query()->where('review_status', CustomCampaignSubmission::STATUS_NEW)->count(),
         ]);
     }
 
@@ -373,5 +375,203 @@ class PricingEngineController extends Controller
         ActionCenterService::invalidate();
 
         return back()->with('success', "Satuan '{$name}' dipromosikan menjadi satuan standar.");
+    }
+
+    public function researchIndex(Request $request): View
+    {
+        $platforms = Platform::query()->orderBy('sort_order')->get();
+        $platformId = $request->integer('platform_id') ?: null;
+        $statusFilter = trim((string) $request->query('status', ''));
+
+        $baseQuery = CustomCampaignSubmission::query();
+        if ($platformId) {
+            $baseQuery->where('platform_id', $platformId);
+        }
+        if (in_array($statusFilter, [
+            CustomCampaignSubmission::STATUS_NEW,
+            CustomCampaignSubmission::STATUS_REVIEWED,
+            CustomCampaignSubmission::STATUS_PROMOTED,
+            CustomCampaignSubmission::STATUS_IGNORED,
+        ], true)) {
+            $baseQuery->where('review_status', $statusFilter);
+        }
+
+        $groupedRaw = (clone $baseQuery)
+            ->select([
+                'platform_id',
+                'promo_name_normalized',
+                DB::raw('COUNT(*) as total_submissions'),
+                DB::raw('COUNT(DISTINCT user_id) as unique_users'),
+                DB::raw('COUNT(DISTINCT business_profile_id) as unique_stores'),
+                DB::raw('AVG(promo_percent) as avg_percent'),
+                DB::raw('MIN(promo_percent) as min_percent'),
+                DB::raw('MAX(promo_percent) as max_percent'),
+                DB::raw('MAX(id) as latest_id'),
+                DB::raw('MAX(created_at) as last_used_at'),
+            ])
+            ->groupBy('platform_id', 'promo_name_normalized')
+            ->orderByDesc('total_submissions')
+            ->orderByDesc('latest_id')
+            ->limit(80)
+            ->get();
+
+        $latestMap = CustomCampaignSubmission::query()
+            ->with(['platform', 'promotedCampaign'])
+            ->whereIn('id', $groupedRaw->pluck('latest_id')->filter()->all())
+            ->get()
+            ->keyBy('id');
+
+        $trends = $groupedRaw->map(function ($row) use ($latestMap): array {
+            /** @var CustomCampaignSubmission|null $sample */
+            $sample = $latestMap->get($row->latest_id);
+
+            return [
+                'sample' => $sample,
+                'platform_name' => $sample?->platform?->name ?? '-',
+                'platform_code' => $sample?->platform?->code ?? '',
+                'promo_name' => $sample?->promo_name ?? $row->promo_name_normalized,
+                'promo_name_normalized' => $row->promo_name_normalized,
+                'total_submissions' => (int) $row->total_submissions,
+                'unique_users' => (int) $row->unique_users,
+                'unique_stores' => (int) $row->unique_stores,
+                'avg_percent' => (int) round((float) $row->avg_percent),
+                'min_percent' => (int) $row->min_percent,
+                'max_percent' => (int) $row->max_percent,
+                'review_status' => $sample?->review_status ?? CustomCampaignSubmission::STATUS_NEW,
+                'promoted_campaign' => $sample?->promotedCampaign,
+                'last_used_at' => $row->last_used_at,
+            ];
+        })->values();
+
+        $recentSubmissions = (clone $baseQuery)
+            ->with(['user', 'businessProfile', 'platform', 'promotedCampaign'])
+            ->latest('id')
+            ->limit(60)
+            ->get();
+
+        $kpis = [
+            'total_submissions' => CustomCampaignSubmission::query()->count(),
+            'unique_promos' => CustomCampaignSubmission::query()
+                ->select('platform_id', 'promo_name_normalized')
+                ->distinct()
+                ->count(),
+            'new_count' => CustomCampaignSubmission::query()
+                ->where('review_status', CustomCampaignSubmission::STATUS_NEW)
+                ->count(),
+            'promoted_count' => CustomCampaignSubmission::query()
+                ->where('review_status', CustomCampaignSubmission::STATUS_PROMOTED)
+                ->count(),
+        ];
+
+        return view('admin.pricing.research', [
+            'platforms' => $platforms,
+            'platformId' => $platformId,
+            'statusFilter' => $statusFilter,
+            'trends' => $trends,
+            'recentSubmissions' => $recentSubmissions,
+            'kpis' => $kpis,
+        ]);
+    }
+
+    public function updateResearchStatus(Request $request, CustomCampaignSubmission $submission): RedirectResponse
+    {
+        $validated = $request->validate([
+            'review_status' => ['required', Rule::in([
+                CustomCampaignSubmission::STATUS_NEW,
+                CustomCampaignSubmission::STATUS_REVIEWED,
+                CustomCampaignSubmission::STATUS_IGNORED,
+            ])],
+            'admin_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        CustomCampaignSubmission::query()
+            ->where('platform_id', $submission->platform_id)
+            ->where('promo_name_normalized', $submission->promo_name_normalized)
+            ->update([
+                'review_status' => $validated['review_status'],
+                'admin_note' => $validated['admin_note'] ?? $submission->admin_note,
+            ]);
+
+        AdminAuditLog::query()->create([
+            'actor_type' => 'admin',
+            'admin_id' => Auth::guard('admin')->id(),
+            'action_code' => 'REVIEW_CUSTOM_PROMO',
+            'target_type' => CustomCampaignSubmission::class,
+            'target_id' => $submission->id,
+            'target_label' => $submission->promo_name,
+            'reason_note' => "Status riset diubah menjadi {$validated['review_status']}",
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('success', "Status riset promo \"{$submission->promo_name}\" diperbarui.");
+    }
+
+    public function promoteResearchSubmission(Request $request, CustomCampaignSubmission $submission): RedirectResponse
+    {
+        $validated = $request->validate([
+            'label' => ['nullable', 'string', 'max:120'],
+            'percent' => ['nullable', 'integer', 'min:1', 'max:85'],
+            'campaign_group' => ['nullable', Rule::in([
+                Campaign::GROUP_CO_FUNDING,
+                Campaign::GROUP_ADS,
+                Campaign::GROUP_OTHER,
+            ])],
+        ]);
+
+        $label = trim((string) ($validated['label'] ?? $submission->promo_name));
+        $percent = (int) ($validated['percent'] ?? $submission->promo_percent);
+        $percent = max(1, min(85, $percent));
+        $group = $validated['campaign_group'] ?? Campaign::GROUP_CO_FUNDING;
+
+        $baseCode = 'user_'.Str::slug(mb_substr($label, 0, 50), '_');
+        if ($baseCode === 'user_') {
+            $baseCode = 'user_promo_'.$submission->id;
+        }
+        $code = $baseCode;
+        $suffix = 2;
+        while (Campaign::query()->where('code', $code)->exists()) {
+            $code = mb_substr($baseCode, 0, 72).'_'.$suffix;
+            $suffix++;
+        }
+
+        $campaign = Campaign::query()->create([
+            'platform_id' => $submission->platform_id,
+            'code' => $code,
+            'label' => $label,
+            'description' => "Dipromosikan dari riset promo merchant ({$percent}%).",
+            'campaign_group' => $group,
+            'subsidy_idr' => 0,
+            'promo_rate' => round($percent / 100.0, 4),
+            'extra_commission_rate' => 0.0,
+            'ad_vat_rate' => 0.0,
+            'deduct_before_commission' => true,
+            'is_separate_ad_fee' => $group === Campaign::GROUP_ADS,
+            'is_mandatory' => false,
+            'is_active' => true,
+            'sort_order' => ((int) Campaign::query()->max('sort_order')) + 1,
+        ]);
+
+        CustomCampaignSubmission::query()
+            ->where('platform_id', $submission->platform_id)
+            ->where('promo_name_normalized', $submission->promo_name_normalized)
+            ->update([
+                'review_status' => CustomCampaignSubmission::STATUS_PROMOTED,
+                'promoted_campaign_id' => $campaign->id,
+            ]);
+
+        AdminAuditLog::query()->create([
+            'actor_type' => 'admin',
+            'admin_id' => Auth::guard('admin')->id(),
+            'action_code' => 'PROMOTE_CUSTOM_PROMO',
+            'target_type' => Campaign::class,
+            'target_id' => $campaign->id,
+            'target_label' => $campaign->label,
+            'reason_note' => "Promosi riset promo merchant ({$percent}%) ke katalog resmi",
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('success', "Promo \"{$campaign->label}\" ({$percent}%) berhasil dipromosikan ke katalog resmi Mesin Harga.");
     }
 }

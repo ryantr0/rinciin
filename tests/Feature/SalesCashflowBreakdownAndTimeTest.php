@@ -223,4 +223,174 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
         $this->assertStringContainsString('#SPF-701', $csvText);
         $this->assertStringContainsString('Token Listrik Dapur Utama - Diperbarui setelah cek struk', $csvText);
     }
+
+    public function test_multi_menu_order_stays_unified_after_editing_platform_or_blank_order_id_and_cashflow_income_is_green(): void
+    {
+        $user = User::query()->create([
+            'name' => 'Yudhis Merchant',
+            'whatsapp_number' => '6281234500777',
+            'plan_status' => PlanStatus::Pro,
+            'plan_tier' => User::PLAN_TIER_PRO_PLUS,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $store = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Bakmi Yudhis',
+            'is_default' => true,
+        ]);
+
+        $mie = Product::query()->create([
+            'business_profile_id' => $store->id,
+            'name' => 'Mie Ayam Original',
+            'category' => 'Makanan',
+            'offline_price_idr' => 13500,
+            'cached_hpp_idr' => 9016,
+        ]);
+
+        $pangsit = Product::query()->create([
+            'business_profile_id' => $store->id,
+            'name' => 'Pangsit chili oil',
+            'category' => 'Makanan',
+            'offline_price_idr' => 13000,
+            'cached_hpp_idr' => 6878,
+        ]);
+
+        $today = today()->toDateString();
+
+        // Kasus 1 (Order 182): 2 menu disimpan Offline, lalu user edit 1 item ke ShopeeFood -> keduanya harus sinkron jadi 1 kartu!
+        $this->actingAs($user)->post(route('app.sales.store'), [
+            'sale_date' => $today,
+            'sale_time' => '22:06',
+            'order_number' => '182',
+            'platform_code' => 'offline',
+            'items' => [
+                ['product_id' => $mie->id, 'qty' => 1],
+                ['product_id' => $pangsit->id, 'qty' => 1],
+            ],
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $order182Rows = DailySale::query()->where('order_number', '182')->orderBy('id')->get();
+        $this->assertCount(2, $order182Rows);
+        $this->assertNotNull($order182Rows[0]->order_group_key);
+        $this->assertSame($order182Rows[0]->order_group_key, $order182Rows[1]->order_group_key);
+
+        // Halaman edit menampilkan info sibling & checkbox sinkron order (checked by default)
+        $this->actingAs($user)->get(route('app.sales.edit', $order182Rows[1]))
+            ->assertOk()
+            ->assertSee('Order ini berisi 2 menu')
+            ->assertSee('name="apply_to_order"', false)
+            ->assertDontSee('placeholder="', false);
+
+        // Edit platform & jam pada salah satu item -> item sibling ikut tersinkron
+        $this->actingAs($user)->put(route('app.sales.update', $order182Rows[1]), [
+            'order_number' => '182',
+            'sale_time' => '22:08',
+            'platform_code' => 'shopeefood',
+            'qty' => 1,
+            'apply_to_order' => '1',
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $order182Fresh = DailySale::query()->where('order_number', '182')->orderBy('id')->get();
+        $this->assertSame(['shopeefood', 'shopeefood'], $order182Fresh->pluck('platform_code')->all());
+        $this->assertSame(['22:08', '22:08'], $order182Fresh->pluck('sale_time')->all());
+
+        // Kasus 2 (Order 184): 2 menu disimpan TANPA Order ID -> tetap 1 kartu via order_group_key, lalu diisi Order ID 184 -> keduanya terisi 184!
+        $this->actingAs($user)->post(route('app.sales.store'), [
+            'sale_date' => $today,
+            'sale_time' => '12:52',
+            'order_number' => '',
+            'platform_code' => 'shopeefood',
+            'items' => [
+                ['product_id' => $mie->id, 'qty' => 1],
+                ['product_id' => $pangsit->id, 'qty' => 1],
+            ],
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $blankOrderRows = DailySale::query()->whereNull('order_number')->orderBy('id')->get();
+        $this->assertCount(2, $blankOrderRows);
+        $this->assertSame($blankOrderRows[0]->order_group_key, $blankOrderRows[1]->order_group_key);
+
+        // Sebelum diisi Order ID pun sudah jadi 1 kartu (total 2 order: 182 + batch tanpa ID)
+        $this->actingAs($user)->get(route('app.cashflow.index', ['date' => $today]))
+            ->assertOk()
+            ->assertSee('Penjualan Terhubung (2 order · 4 porsi)')
+            ->assertSee('2 menu · 2 porsi')
+            ->assertSee('bg-[#F0FDF4] border border-[#BBF7D0]', false);
+
+        // Isi Order ID 184 di salah satu item -> sibling ikut dapat Order ID 184
+        $this->actingAs($user)->put(route('app.sales.update', $blankOrderRows[1]), [
+            'order_number' => '184',
+            'sale_time' => '12:52',
+            'platform_code' => 'shopeefood',
+            'qty' => 1,
+            'apply_to_order' => '1',
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $order184Fresh = DailySale::query()->where('order_number', '184')->orderBy('id')->get();
+        $this->assertCount(2, $order184Fresh);
+
+        // Di Penjualan & Arus Kas keduanya tampil utuh sebagai 2 order (masing-masing 2 menu · 2 porsi), bukan 4 kartu terpisah
+        $this->actingAs($user)->get(route('app.sales.index', ['date' => $today]))
+            ->assertOk()
+            ->assertSee('182')
+            ->assertSee('184')
+            ->assertSee('2 menu · 2 porsi')
+            ->assertSee('+Rp 26.500');
+
+        $cashflowPage = $this->actingAs($user)->get(route('app.cashflow.index', ['date' => $today]));
+        $cashflowPage->assertOk()
+            ->assertSee('Penjualan Terhubung (2 order · 4 porsi)')
+            ->assertSee('182')
+            ->assertSee('184')
+            ->assertSee('2 menu · 2 porsi')
+            ->assertSee('bg-[#F0FDF4] border border-[#BBF7D0]', false)
+            ->assertDontSee('bg-[#FAFAFA] hover:bg-[#FFF7ED]', false);
+
+        // Kasus 3: Jika user sengaja uncheck apply_to_order (0), hanya item yang diedit yang berpindah platform
+        $this->actingAs($user)->put(route('app.sales.update', $order184Fresh[1]), [
+            'order_number' => '184',
+            'sale_time' => '12:52',
+            'platform_code' => 'grabfood',
+            'qty' => 1,
+            'apply_to_order' => '0',
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $this->assertSame('shopeefood', $order184Fresh[0]->fresh()->platform_code);
+        $this->assertSame('grabfood', $order184Fresh[1]->fresh()->platform_code);
+
+        // Kasus 4: Multi-menu Refund juga sinkron saat platform/order diubah
+        $this->actingAs($user)->post(route('app.refunds.store'), [
+            'business_profile_id' => $store->id,
+            'sale_date' => $today,
+            'sale_time' => '21:10',
+            'order_number' => 'RF-182',
+            'customer_name' => 'Yudhis',
+            'platform_code' => 'offline',
+            'manual_refund_idr' => 26500,
+            'items' => [
+                ['product_id' => $mie->id, 'qty' => 1],
+                ['product_id' => $pangsit->id, 'qty' => 1],
+            ],
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $refundRows = DailyRefund::query()->where('order_number', 'RF-182')->orderBy('id')->get();
+        $this->assertCount(2, $refundRows);
+        $this->assertSame($refundRows[0]->order_group_key, $refundRows[1]->order_group_key);
+
+        $this->actingAs($user)->put(route('app.refunds.update', $refundRows[0]), [
+            'product_id' => $mie->id,
+            'qty' => 1,
+            'customer_name' => 'Yudhis',
+            'order_number' => 'RF-182',
+            'platform_code' => 'shopeefood',
+            'sale_time' => '21:15',
+            'manual_refund_idr' => 13500,
+            'apply_to_order' => '1',
+        ])->assertRedirect(route('app.sales.index', ['date' => $today]));
+
+        $refundFresh = DailyRefund::query()->where('order_number', 'RF-182')->orderBy('id')->get();
+        $this->assertSame(['shopeefood', 'shopeefood'], $refundFresh->pluck('platform_code')->all());
+        $this->assertSame(['21:15', '21:15'], $refundFresh->pluck('sale_time')->all());
+    }
 }

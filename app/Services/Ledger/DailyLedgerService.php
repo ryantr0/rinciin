@@ -174,7 +174,7 @@ class DailyLedgerService
     }
 
     /**
-     * Kelompokkan entri penjualan/refund berdasarkan nomor order per toko, platform, dan tanggal.
+     * Kelompokkan entri penjualan/refund berdasarkan nomor order atau batch transaksi per toko, platform, dan tanggal.
      *
      * @param  Collection<int, mixed>  $items
      * @return Collection<int, Collection<int, mixed>>
@@ -184,13 +184,20 @@ class DailyLedgerService
         return $items
             ->groupBy(function ($item): string {
                 $order = trim((string) ($item->order_number ?? ''));
-                if ($order === '') {
-                    return 'single-'.$item->id;
+                $dateKey = $item->sale_date?->toDateString() ?? '';
+                $storeId = (int) ($item->business_profile_id ?? 0);
+                $platform = (string) ($item->platform_code ?? 'offline');
+
+                if ($order !== '') {
+                    return 'order-'.$storeId.'-'.$platform.'-'.$dateKey.'-'.mb_strtolower($order);
                 }
 
-                $dateKey = $item->sale_date?->toDateString() ?? '';
+                $groupKey = trim((string) ($item->order_group_key ?? ''));
+                if ($groupKey !== '') {
+                    return 'batch-'.$storeId.'-'.$platform.'-'.$dateKey.'-'.$groupKey;
+                }
 
-                return 'order-'.($item->business_profile_id ?? 0).'-'.($item->platform_code ?? 'offline').'-'.$dateKey.'-'.mb_strtolower($order);
+                return 'single-'.$item->id;
             })
             ->values();
     }

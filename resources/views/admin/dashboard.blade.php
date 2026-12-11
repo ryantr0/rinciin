@@ -33,7 +33,7 @@
                 </div>
                 <div class="text-2xl sm:text-3xl font-normal tabular-nums text-[#18181B]">{{ number_format($active7dCount) }}</div>
                 <div class="text-xs text-[#71717A]">
-                    Prospek Mentok Kuota 2/2: <a href="{{ route('admin.merchants.index', ['filter' => 'quota_full']) }}" class="text-[#EA580C] hover:underline">{{ $exhaustedFreeCount }} akun</a>
+                    Prospek Mentok Kuota Gratis: <a href="{{ route('admin.merchants.index', ['filter' => 'quota_full']) }}" class="text-[#EA580C] hover:underline">{{ $exhaustedFreeCount }} akun</a>
                 </div>
             </div>
 

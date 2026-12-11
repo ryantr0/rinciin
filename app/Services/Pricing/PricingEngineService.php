@@ -5,6 +5,7 @@ namespace App\Services\Pricing;
 use App\Models\BusinessProfile;
 use App\Models\CalculationCampaign;
 use App\Models\Campaign;
+use App\Models\CustomCampaignSubmission;
 use App\Models\Platform;
 use App\Models\PriceCalculation;
 use App\Models\Product;
@@ -52,15 +53,18 @@ class PricingEngineService
      * Hitung simulasi harga jual optimal agar uang bersih masuk kantong >= targetKantongIdr.
      *
      * @param  Collection<int, Campaign>  $selectedCampaigns
+     * @param  array<int, array{name: string, percent: int|float}>  $customPromos
      * @return array<string, mixed>
      */
     public function simulate(
         int $targetKantongIdr,
         int $hppIdr,
         Platform $platform,
-        Collection $selectedCampaigns
+        Collection $selectedCampaigns,
+        array $customPromos = []
     ): array {
-        $allCampaigns = $this->resolveActiveCampaigns($platform, $selectedCampaigns);
+        $mergedSelected = $selectedCampaigns->merge($this->buildCustomCampaigns($platform, $customPromos));
+        $allCampaigns = $this->resolveActiveCampaigns($platform, $mergedSelected);
 
         $commissionRate = (float) $platform->commission_rate;
         $vatRate = (float) $platform->vat_on_commission_rate;
@@ -81,22 +85,25 @@ class PricingEngineService
 
         $recommendedPrice = (int) (ceil($rawPrice / $roundingStep) * $roundingStep);
 
-        return $this->evaluatePrice($recommendedPrice, $hppIdr, $platform, $selectedCampaigns);
+        return $this->evaluatePrice($recommendedPrice, $hppIdr, $platform, $selectedCampaigns, $customPromos);
     }
 
     /**
      * Hitung rincian potongan platform, campaign, dan masuk kantong untuk harga jual tertentu.
      *
      * @param  Collection<int, Campaign>  $selectedCampaigns
+     * @param  array<int, array{name: string, percent: int|float}>  $customPromos
      * @return array<string, mixed>
      */
     public function evaluatePrice(
         int $sellingPriceIdr,
         int $hppIdr,
         Platform $platform,
-        Collection $selectedCampaigns
+        Collection $selectedCampaigns,
+        array $customPromos = []
     ): array {
-        $allCampaigns = $this->resolveActiveCampaigns($platform, $selectedCampaigns);
+        $mergedSelected = $selectedCampaigns->merge($this->buildCustomCampaigns($platform, $customPromos));
+        $allCampaigns = $this->resolveActiveCampaigns($platform, $mergedSelected);
 
         $commissionRate = (float) $platform->commission_rate;
         $vatRate = (float) $platform->vat_on_commission_rate;
@@ -165,13 +172,16 @@ class PricingEngineService
             }
 
             $campaignCutTotal += $deduction;
+            $isCustomVirtual = (bool) ($campaign->getAttribute('is_custom_virtual') ?? false);
             $campaignBreakdown[] = [
-                'campaign_id' => $campaign->id,
+                'campaign_id' => $isCustomVirtual ? null : $campaign->id,
                 'code' => $campaign->code,
                 'label' => $campaign->label,
                 'campaign_group' => $campaign->campaign_group ?? Campaign::GROUP_CO_FUNDING,
                 'is_mandatory' => (bool) $campaign->is_mandatory,
                 'is_separate_ad_fee' => $isSeparateAd,
+                'is_custom' => $isCustomVirtual,
+                'custom_rate_percent' => $isCustomVirtual ? (int) $campaign->getAttribute('custom_rate_percent_virtual') : null,
                 'extra_commission_rate' => 0.0,
                 'deduction_idr' => $deduction,
             ];
@@ -344,16 +354,70 @@ class PricingEngineService
     }
 
     /**
+     * Ubah input promo manual merchant (nama + potongan 1-100) menjadi objek Campaign virtual.
+     *
+     * @param  array<int, array{name: string, percent: int|float}>  $customPromos
+     * @return Collection<int, Campaign>
+     */
+    private function buildCustomCampaigns(Platform $platform, array $customPromos): Collection
+    {
+        $items = [];
+        $idx = 0;
+
+        foreach ($customPromos as $raw) {
+            if (! is_array($raw)) {
+                continue;
+            }
+
+            $name = trim((string) preg_replace('/\s+/', ' ', (string) ($raw['name'] ?? '')));
+            $percent = (int) round((float) ($raw['percent'] ?? 0));
+            if ($name === '' || $percent < 1) {
+                continue;
+            }
+
+            $percent = min(100, $percent);
+            $idx++;
+
+            $virtual = new Campaign();
+            $virtual->forceFill([
+                'id' => -$idx,
+                'platform_id' => $platform->id,
+                'code' => 'custom_manual_'.$idx,
+                'label' => mb_substr($name, 0, 120),
+                'campaign_group' => Campaign::GROUP_OTHER,
+                'subsidy_idr' => 0,
+                'promo_rate' => round($percent / 100.0, 4),
+                'extra_commission_rate' => 0.0,
+                'ad_vat_rate' => 0.0,
+                'deduct_before_commission' => true,
+                'is_separate_ad_fee' => false,
+                'is_mandatory' => false,
+                'is_active' => true,
+                'sort_order' => 9000 + $idx,
+            ]);
+            $virtual->setAttribute('is_custom_virtual', true);
+            $virtual->setAttribute('custom_rate_percent_virtual', $percent);
+
+            $items[] = $virtual;
+        }
+
+        return collect($items);
+    }
+
+    /**
      * Eksekusi kalkulasi dan simpan permanen ke price_calculations + calculation_campaigns.
+     * Promo manual juga dicatat secara senyap ke custom_campaign_submissions untuk riset admin.
      *
      * @param  array<int, int>  $campaignIds
+     * @param  array<int, array{name: string, percent: int|float}>  $customPromos
      */
     public function calculateAndPersist(
         BusinessProfile $profile,
         Product $product,
         Platform $platform,
         array $campaignIds = [],
-        bool $isDemoUnlock = false
+        bool $isDemoUnlock = false,
+        array $customPromos = []
     ): PriceCalculation {
         $selectedCampaigns = Campaign::query()
             ->where('is_active', true)
@@ -365,7 +429,8 @@ class PricingEngineService
             (int) $product->offline_price_idr,
             (int) $product->cached_hpp_idr,
             $platform,
-            $selectedCampaigns
+            $selectedCampaigns,
+            $customPromos
         );
 
         return DB::transaction(function () use ($profile, $product, $platform, $sim, $isDemoUnlock): PriceCalculation {
@@ -387,12 +452,33 @@ class PricingEngineService
             ]);
 
             foreach ($sim['campaigns'] as $row) {
+                $isCustom = (bool) ($row['is_custom'] ?? false);
+                $customPercent = $isCustom ? max(1, min(100, (int) ($row['custom_rate_percent'] ?? 1))) : null;
+
                 CalculationCampaign::query()->create([
                     'calculation_id' => $calculation->id,
-                    'campaign_id' => $row['campaign_id'],
+                    'campaign_id' => $isCustom ? null : $row['campaign_id'],
+                    'is_custom' => $isCustom,
+                    'custom_rate_percent' => $customPercent,
                     'label_snapshot' => $row['label'],
                     'deduction_idr' => $row['deduction_idr'],
                 ]);
+
+                if (! $isDemoUnlock && $isCustom && $customPercent !== null) {
+                    CustomCampaignSubmission::query()->create([
+                        'user_id' => $profile->user_id,
+                        'business_profile_id' => $profile->id,
+                        'platform_id' => $platform->id,
+                        'price_calculation_id' => $calculation->id,
+                        'promo_name' => (string) $row['label'],
+                        'promo_name_normalized' => CustomCampaignSubmission::normalizeName((string) $row['label']),
+                        'promo_percent' => $customPercent,
+                        'offline_price_idr' => (int) $product->offline_price_idr,
+                        'recommended_price_idr' => (int) $sim['recommended_price_idr'],
+                        'computed_deduction_idr' => (int) $row['deduction_idr'],
+                        'review_status' => CustomCampaignSubmission::STATUS_NEW,
+                    ]);
+                }
             }
 
             return $calculation->load(['platform', 'product', 'calculationCampaigns']);

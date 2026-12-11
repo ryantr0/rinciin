@@ -158,27 +158,31 @@ class RinciinCoreFlowTest extends TestCase
         $this->actingAs($user)->get('/app/penjualan')->assertOk();
         $this->actingAs($user)->get('/app/arus-kas')->assertOk();
 
-        // 1) Menu 1 Hitung Cepat: 2x sukses, ke-3 paywall
+        // 1) Menu 1 Hitung Cepat: 3x sukses, ke-4 paywall
         $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'shopeefood'])->assertRedirect();
         $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'grabfood'])->assertRedirect();
+        $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'maxim'])->assertRedirect();
         $this->actingAs($user)->post('/app/hitung-cepat', ['product_id' => $product->id, 'platform_code' => 'gofood'])
             ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=calculator');
 
-        // 2) Menu 2 Rincian HPP: 2x simpan sukses, ke-3 paywall
+        // 2) Menu 2 Rincian HPP: 3x simpan sukses, ke-4 paywall
         $hppPayload = ['items' => [['group_type' => 'bahan_baku', 'item_name' => 'Kopi', 'cost_idr' => 5000]]];
+        $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)->assertRedirect();
         $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)->assertRedirect();
         $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)->assertRedirect();
         $this->actingAs($user)->put("/app/produk/{$product->id}/hpp", $hppPayload)
             ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=hpp');
 
-        // 3) Menu 3 Penjualan & Refund: 2x catat sukses, ke-3 paywall
+        // 3) Menu 3 Penjualan & Refund: 3x catat sukses, ke-4 paywall
         $this->actingAs($user)->post('/app/penjualan/terjual', ['sale_date' => today()->toDateString(), 'product_id' => $product->id, 'qty' => 2])->assertRedirect();
         $this->actingAs($user)->post('/app/penjualan/refund', ['sale_date' => today()->toDateString(), 'item_note' => 'Es Kopi', 'customer_name' => 'Ani', 'order_number' => '#1', 'manual_refund_idr' => 12000])->assertRedirect();
+        $this->actingAs($user)->post('/app/penjualan/terjual', ['sale_date' => today()->toDateString(), 'product_id' => $product->id, 'qty' => 1])->assertRedirect();
         $this->actingAs($user)->post('/app/penjualan/terjual', ['sale_date' => today()->toDateString(), 'product_id' => $product->id, 'qty' => 1])
             ->assertRedirect('/app/langganan?reason=quota_exceeded&feature=sales');
 
-        // 4) Menu 4 Arus Kas: 2x entri sukses, ke-3 paywall
+        // 4) Menu 4 Arus Kas: 3x entri sukses, ke-4 paywall
         $entryPayload = ['cash_date' => today()->toDateString(), 'entry_type' => 'keluar', 'expense_category' => 'operational', 'description' => 'Es Batu', 'qty' => 1, 'unit_choice' => 'Pack', 'amount_idr' => 5000];
+        $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)->assertRedirect();
         $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)->assertRedirect();
         $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)->assertRedirect();
         $this->actingAs($user)->post('/app/arus-kas/entri', $entryPayload)
@@ -763,7 +767,7 @@ class RinciinCoreFlowTest extends TestCase
                         'data' => [
                             'id' => 'trx-mayar-uuid-001',
                             'status' => 'created',
-                            'amount' => 12000,
+                            'amount' => 24999,
                             'extraData' => json_encode([
                                 'subscription_id' => (string) ($sub?->id ?? ''),
                                 'invoice_code' => (string) ($sub?->invoice_code ?? ''),
@@ -778,7 +782,7 @@ class RinciinCoreFlowTest extends TestCase
                     'data' => [
                         'id' => 'trx-mayar-uuid-001',
                         'status' => 'paid',
-                        'amount' => 12000,
+                        'amount' => 24999,
                         'extraData' => json_encode([
                             'subscription_id' => (string) ($sub?->id ?? ''),
                             'invoice_code' => (string) ($sub?->invoice_code ?? ''),
@@ -837,7 +841,7 @@ class RinciinCoreFlowTest extends TestCase
                 'data' => [
                     'id' => 'trx-bogus-001',
                     'transactionId' => 'trx-mayar-uuid-001',
-                    'amount' => 12000,
+                    'amount' => 24999,
                     'status' => true,
                     'customerEmail' => "merchant-{$user->id}@rinciin.com",
                     'extraData' => ['invoice_code' => $sub->invoice_code],
@@ -856,7 +860,7 @@ class RinciinCoreFlowTest extends TestCase
                 'data' => [
                     'id' => 'wh-mayar-real-001',
                     'transactionId' => 'trx-mayar-uuid-001',
-                    'amount' => 12000,
+                    'amount' => 24999,
                     'customerEmail' => "merchant-{$user->id}@rinciin.com",
                     'status' => true,
                     'extraData' => ['invoice_code' => $sub->invoice_code],
@@ -880,7 +884,7 @@ class RinciinCoreFlowTest extends TestCase
                 'data' => [
                     'id' => 'wh-mayar-real-001',
                     'transactionId' => 'trx-mayar-uuid-001',
-                    'amount' => 12000,
+                    'amount' => 24999,
                     'status' => true,
                     'extraData' => ['invoice_code' => $sub->invoice_code],
                 ],
@@ -946,7 +950,7 @@ class RinciinCoreFlowTest extends TestCase
                 'data' => [
                     'id' => 'trx-slug-001',
                     'status' => 'created',
-                    'amount' => 12000,
+                    'amount' => 24999,
                 ],
             ], 200),
             'https://api.mayar.id/hl/v1/invoice/inv-stale-002' => \Illuminate\Support\Facades\Http::response([
@@ -1102,7 +1106,7 @@ class RinciinCoreFlowTest extends TestCase
                 'data' => [
                     'id' => 'trx-qris-native-1',
                     'status' => 'created',
-                    'amount' => 12000,
+                    'amount' => 24999,
                 ],
             ], 200),
             'https://api.mayar.id/hl/v2/transactions/trx-va-mandiri-1' => function () use (&$vaSub, &$vaPaidReady) {
@@ -1113,7 +1117,7 @@ class RinciinCoreFlowTest extends TestCase
                         'data' => [
                             'id' => 'trx-va-mandiri-1',
                             'status' => 'created',
-                            'amount' => 12000,
+                            'amount' => 24999,
                         ],
                     ], 200);
                 }
@@ -1124,7 +1128,7 @@ class RinciinCoreFlowTest extends TestCase
                     'data' => [
                         'id' => 'trx-va-mandiri-1',
                         'status' => 'paid',
-                        'amount' => 12000,
+                        'amount' => 24999,
                         'extraData' => json_encode([
                             'subscription_id' => (string) ($vaSub?->id ?? ''),
                             'invoice_code' => (string) ($vaSub?->invoice_code ?? ''),
@@ -1247,7 +1251,7 @@ class RinciinCoreFlowTest extends TestCase
         ]);
         $this->actingAs($freeUser)->get('/app/hitung-cepat')
             ->assertOk()
-            ->assertSee('Paket Unlimited')
+            ->assertSee('Paket Pro Max')
             ->assertSee('hari aktif');
 
         // 4. Tambah & ubah profil usaha dengan detail lengkap (selain nama tetap opsional)
@@ -1605,9 +1609,13 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('font-semibold', false);
         $this->assertSame(1, substr_count($profilePage->getContent(), 'Keamanan Akun (Opsional)'));
 
-        $this->actingAs($user)->get(route('app.profile.businesses.create'))
+        $this->actingAs($user)->get(route('app.profile.detail'))
             ->assertOk()
             ->assertSee('aria-label="Kembali"', false);
+
+        // User Free (maks. 1 toko) diarahkan ke paywall saat coba tambah toko ke-2
+        $this->actingAs($user)->get(route('app.profile.businesses.create'))
+            ->assertRedirect(route('app.billing.paywall', ['reason' => 'store_limit', 'tier' => 'pro_plus']));
 
         $this->actingAs($user)->put(route('app.profile.security.update'), [
             'security_mode' => 'otp',
@@ -1856,7 +1864,7 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('font-bold', false)
             ->assertDontSee('font-semibold', false);
 
-        $visibleCalcText = strip_tags(preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $calcPage->getContent()) ?? '');
+        $visibleCalcText = strip_tags(preg_replace('/<(script|style|template)\b[^>]*>.*?<\/\1>/is', '', $calcPage->getContent()) ?? '');
         $this->assertStringNotContainsString('%', $visibleCalcText);
 
         // Hitung GoFood kalibrasi resmi (20% + Rp 1.000 + PPN 11% = 22.2% + Rp 1.110)
@@ -1968,7 +1976,7 @@ class RinciinCoreFlowTest extends TestCase
             'is_active' => true,
         ]);
 
-        // 1. Pakai habis jatah 2x hitung gratis
+        // 1. Pakai habis jatah 3x hitung gratis
         $this->actingAs($freeUser)->post('/app/hitung-cepat', [
             'product_id' => $product->id,
             'platform_code' => 'shopeefood',
@@ -1979,8 +1987,13 @@ class RinciinCoreFlowTest extends TestCase
             'platform_code' => 'grabfood',
         ])->assertRedirect();
 
+        $this->actingAs($freeUser)->post('/app/hitung-cepat', [
+            'product_id' => $product->id,
+            'platform_code' => 'gofood',
+        ])->assertRedirect();
+
         $freeUser->refresh();
-        $this->assertSame(2, $freeUser->free_calc_used);
+        $this->assertSame(3, $freeUser->free_calc_used);
 
         $latestCalc = \App\Models\PriceCalculation::query()
             ->where('business_profile_id', $profile->id)
@@ -2009,7 +2022,7 @@ class RinciinCoreFlowTest extends TestCase
             ->assertDontSee('font-bold', false)
             ->assertDontSee('font-semibold', false);
 
-        $visibleCalcText = strip_tags(preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $calcView->getContent()) ?? '');
+        $visibleCalcText = strip_tags(preg_replace('/<(script|style|template)\b[^>]*>.*?<\/\1>/is', '', $calcView->getContent()) ?? '');
         $this->assertStringNotContainsString('%', $visibleCalcText);
 
         // 3. IDOR guard saat user lain coba hapus riwayat hitungan
@@ -2027,7 +2040,7 @@ class RinciinCoreFlowTest extends TestCase
             ->assertForbidden();
         $this->assertDatabaseHas('price_calculations', ['id' => $latestCalc->id]);
 
-        // 4. Hapus riwayat oleh pemilik sah -> row & pivot terhapus, TAPI kuota gratis tetap 2 (tidak balik lagi)
+        // 4. Hapus riwayat oleh pemilik sah -> row & pivot terhapus, TAPI kuota gratis tetap 3 (tidak balik lagi)
         $this->actingAs($freeUser)
             ->delete(route('app.calculator.destroy', $latestCalc))
             ->assertRedirect(route('app.calculator.index'));
@@ -2036,9 +2049,9 @@ class RinciinCoreFlowTest extends TestCase
         $this->assertDatabaseMissing('calculation_campaigns', ['calculation_id' => $latestCalc->id]);
 
         $freeUser->refresh();
-        $this->assertSame(2, $freeUser->free_calc_used);
+        $this->assertSame(3, $freeUser->free_calc_used);
 
-        // Hitung ke-3 masih harus ditahan ke paywall walaupun riwayat sudah dihapus
+        // Hitung ke-4 masih harus ditahan ke paywall walaupun riwayat sudah dihapus
         $this->actingAs($freeUser)->post('/app/hitung-cepat', [
             'product_id' => $product->id,
             'platform_code' => 'maxim',

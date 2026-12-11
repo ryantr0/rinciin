@@ -14,6 +14,9 @@
     $appearanceMode = $admin?->resolvedAppearanceMode() ?? 'light';
     $themeColor = $admin?->resolvedThemeColor() ?? 'shopeefood';
     $actionCenterCount = \App\Services\Admin\ActionCenterService::totalCount();
+    $newPromoResearchCount = \Illuminate\Support\Facades\Schema::hasTable('custom_campaign_submissions')
+        ? \App\Models\CustomCampaignSubmission::query()->where('review_status', \App\Models\CustomCampaignSubmission::STATUS_NEW)->count()
+        : 0;
     $isMaintenance = (bool) \App\Models\AppSetting::getValue('maintenance_mode', false);
 
     $navGroups = [
@@ -45,6 +48,7 @@
             'label' => 'Mesin Harga',
             'items' => [
                 ['key' => 'pricing', 'label' => 'Platform & Campaign', 'route' => 'admin.pricing.index', 'icon' => 'calc'],
+                ['key' => 'promo-research', 'label' => 'Riset Promo User', 'route' => 'admin.pricing.research', 'icon' => 'chart', 'badge' => $newPromoResearchCount],
                 ['key' => 'units', 'label' => 'Satuan Standar', 'route' => 'admin.pricing.units', 'icon' => 'tag'],
             ],
         ],
@@ -73,7 +77,7 @@
         ['key' => 'action-center', 'label' => 'Tindakan', 'route' => 'admin.action-center', 'active' => $currentMenu === 'action-center'],
         ['key' => 'merchants', 'label' => 'Customer', 'route' => 'admin.merchants.index', 'active' => in_array($currentMenu, ['merchants', 'acquisition', 'segments', 'boncos'], true)],
         ['key' => 'billing', 'label' => 'Keuangan', 'route' => 'admin.billing.index', 'active' => in_array($currentMenu, ['billing', 'analytics', 'webhooks'], true)],
-        ['key' => 'system', 'label' => 'Sistem', 'route' => 'admin.system.index', 'active' => in_array($currentMenu, ['system', 'health', 'team', 'audit', 'cms', 'pricing', 'units', 'broadcast', 'wa-logs', 'announcements', 'profile'], true)],
+        ['key' => 'system', 'label' => 'Sistem', 'route' => 'admin.system.index', 'active' => in_array($currentMenu, ['system', 'health', 'team', 'audit', 'cms', 'pricing', 'promo-research', 'units', 'broadcast', 'wa-logs', 'announcements', 'profile'], true)],
     ];
 @endphp
 <!DOCTYPE html>

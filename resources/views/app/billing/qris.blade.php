@@ -86,7 +86,7 @@
         {{-- Ringkasan Tagihan --}}
         <div class="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex items-center justify-between gap-3">
             <div class="min-w-0 space-y-0.5">
-                <div class="font-normal text-sm text-[#18181B]">Rinciin Unlimited (30 Hari)</div>
+                <div class="font-normal text-sm text-[#18181B]">{{ $subscription->planDisplayLabel() }}</div>
                 <div class="text-xs text-[#71717A] truncate">{{ $subscription->invoice_code }} · {{ $currentUser->formattedWhatsapp() }}</div>
                 <div class="pt-1 flex items-center gap-2">
                     <span class="inline-block px-2.5 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[11px] text-[#C2410C]">
@@ -239,6 +239,15 @@
                 <form method="POST" action="{{ route('app.billing.qris.create') }}">
                     @csrf
                     <input type="hidden" name="payment_method" value="{{ $channelCode }}">
+                    @if ($subscription->plan_tier)
+                        <input type="hidden" name="plan_tier" value="{{ $subscription->plan_tier }}">
+                    @endif
+                    @if ($subscription->billing_cycle)
+                        <input type="hidden" name="billing_cycle" value="{{ $subscription->billing_cycle }}">
+                    @endif
+                    @if ($subscription->is_upgrade_offer)
+                        <input type="hidden" name="as_upgrade" value="1">
+                    @endif
                     <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] text-white font-normal text-sm cursor-pointer">
                         Buat Tagihan Baru
                     </button>

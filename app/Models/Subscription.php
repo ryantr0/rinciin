@@ -15,6 +15,11 @@ class Subscription extends Model
         'user_id',
         'invoice_code',
         'plan_code',
+        'plan_tier',
+        'billing_cycle',
+        'is_upgrade_offer',
+        'credited_from_plan_tier',
+        'credited_amount_idr',
         'promo_code_id',
         'amount_idr',
         'discount_idr',
@@ -41,7 +46,9 @@ class Subscription extends Model
         return [
             'amount_idr' => 'integer',
             'discount_idr' => 'integer',
+            'credited_amount_idr' => 'integer',
             'duration_days' => 'integer',
+            'is_upgrade_offer' => 'boolean',
             'status' => SubscriptionStatus::class,
             'payment_detail_json' => 'array',
             'qris_expires_at' => 'datetime',
@@ -99,5 +106,25 @@ class Subscription extends Model
     public function channelLabel(): string
     {
         return MayarPaymentChannels::labelFor($this->payment_method);
+    }
+
+    public function planDisplayLabel(): string
+    {
+        $tierName = match ($this->plan_tier) {
+            User::PLAN_TIER_PRO_PLUS => 'Rinciin Pro+',
+            User::PLAN_TIER_PRO_MAX => 'Rinciin Pro Max',
+            default => 'Rinciin Pro',
+        };
+
+        $cycleLabel = match ($this->billing_cycle) {
+            '3m' => '3 Bulan',
+            '6m' => '6 Bulan',
+            '1y' => '1 Tahun',
+            default => '1 Bulan',
+        };
+
+        return $this->is_upgrade_offer
+            ? "Upgrade {$tierName} (Diskon Selisih)"
+            : "{$tierName} ({$cycleLabel})";
     }
 }

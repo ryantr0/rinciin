@@ -46,6 +46,28 @@
     $initialShowMorePromos = $campaigns
         ->whereIn('id', $initialOptionalCampaignIds)
         ->contains(fn ($camp) => ! $camp->is_mandatory && in_array($camp->campaign_group, ['ads', 'other'], true));
+
+    if (is_array(old('custom_promos'))) {
+        $initialCustomPromos = collect(old('custom_promos'))
+            ->map(fn ($row) => [
+                'name' => trim((string) ($row['name'] ?? '')),
+                'percent' => max(1, min(100, (int) ($row['percent'] ?? 10))),
+            ])
+            ->filter(fn ($row) => $row['name'] !== '')
+            ->values()
+            ->all();
+    } elseif ($latestCalculation) {
+        $initialCustomPromos = $latestCalculation->calculationCampaigns
+            ->where('is_custom', true)
+            ->map(fn ($row) => [
+                'name' => (string) $row->label_snapshot,
+                'percent' => max(1, min(100, (int) ($row->custom_rate_percent ?? 10))),
+            ])
+            ->values()
+            ->all();
+    } else {
+        $initialCustomPromos = [];
+    }
 @endphp
 <x-layouts.app title="Hitung Cepat Harga Jual"
                activeMenu="calculator"
@@ -61,8 +83,28 @@
             productPrices: @js($products->pluck('offline_price_idr', 'id')),
             campaignMeta: @js($campaignMeta),
             selectedCampaignIds: @js($initialOptionalCampaignIds),
+            customPromos: @js($initialCustomPromos),
             showMorePromos: @js($initialShowMorePromos),
             showFormOnMobile: {{ $latestCalculation ? 'false' : 'true' }},
+            addCustomPromo() {
+                if (this.customPromos.length >= 5) return;
+                this.customPromos.push({ name: '', percent: 10 });
+            },
+            removeCustomPromo(idx) {
+                this.customPromos.splice(idx, 1);
+            },
+            stepCustomPercent(idx, delta) {
+                const item = this.customPromos[idx];
+                if (!item) return;
+                const current = parseInt(item.percent, 10) || 1;
+                item.percent = Math.min(100, Math.max(1, current + delta));
+            },
+            normalizeCustomPercent(idx) {
+                const item = this.customPromos[idx];
+                if (!item) return;
+                const parsed = parseInt(item.percent, 10);
+                item.percent = isNaN(parsed) ? 1 : Math.min(100, Math.max(1, parsed));
+            },
             selectFormStore(val) {
                 this.selectedFormStore = String(val);
                 if (this.selectedProduct && !this.filteredFormProducts.some(p => String(p.id) === String(this.selectedProduct))) {
@@ -369,6 +411,95 @@
                                     @endforeach
                                 </div>
                             </div>
+
+                            {{-- Input Promo / Voucher Manual Sendiri (Slider 1-100 + Kontrol Angka Kanan) --}}
+                            <div class="mt-3 pt-3 border-t border-[#E4E4E7] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-medium text-[#18181B]">Promo / Voucher Sendiri (Opsional)</span>
+                                    <button type="button"
+                                            @click="addCustomPromo()"
+                                            :disabled="customPromos.length >= 5"
+                                            :class="customPromos.length >= 5 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#FFEDD5] cursor-pointer'"
+                                            class="h-8 px-3 rounded-lg bg-[#FFF7ED] border border-[#FED7AA] text-[11px] font-normal text-[#C2410C] transition">
+                                        + Tambah Promo
+                                    </button>
+                                </div>
+
+                                <template x-if="customPromos.length === 0">
+                                    <p class="text-[11px] text-[#71717A] leading-snug">
+                                        Ikut promo atau voucher khusus yang belum ada di daftar? Tambahkan nama dan potongan promonya sendiri.
+                                    </p>
+                                </template>
+
+                                <div class="space-y-2.5">
+                                    <template x-for="(cp, cIdx) in customPromos" :key="'custom-promo-' + cIdx">
+                                        <div class="rounded-xl border border-[#FED7AA] bg-[#FFF7ED] p-3 space-y-2.5">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <label :for="'custom_promo_name_' + cIdx" class="text-[11px] font-normal text-[#52525B]">Nama Campaign / Voucher / Promo</label>
+                                                <button type="button"
+                                                        @click="removeCustomPromo(cIdx)"
+                                                        class="text-[11px] text-[#DC2626] hover:underline cursor-pointer">
+                                                    Hapus
+                                                </button>
+                                            </div>
+                                            <input type="text"
+                                                   :id="'custom_promo_name_' + cIdx"
+                                                   :name="'custom_promos[' + cIdx + '][name]'"
+                                                   x-model="cp.name"
+                                                   maxlength="120"
+                                                   class="w-full h-10 px-3 rounded-xl bg-white border border-[#E4E4E7] focus:border-[#EA580C] text-xs sm:text-sm font-normal text-[#18181B] outline-none">
+
+                                            <div class="space-y-1.5">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <label :for="'custom_promo_percent_' + cIdx" class="block text-[11px] font-normal text-[#52525B]">
+                                                        Persentase Potongan Promo (1% - 100%)
+                                                    </label>
+                                                    <span class="px-2 py-0.5 rounded-full bg-white border border-[#FED7AA] text-[11px] font-normal text-[#C2410C] tabular-nums"
+                                                          x-text="(cp.percent || 1) + '%'"></span>
+                                                </div>
+                                                <div class="flex items-center gap-2.5">
+                                                    <div class="flex-1 min-w-0 space-y-0.5">
+                                                        <input type="range"
+                                                               min="1"
+                                                               max="100"
+                                                               step="1"
+                                                               x-model.number="cp.percent"
+                                                               aria-label="Geser persentase potongan promo"
+                                                               class="w-full accent-[#EA580C] cursor-pointer">
+                                                        <div class="flex items-center justify-between text-[10px] text-[#71717A] tabular-nums">
+                                                            <span>1%</span>
+                                                            <span>50%</span>
+                                                            <span>100%</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="inline-flex items-center h-9 rounded-xl border border-[#E4E4E7] bg-white overflow-hidden shrink-0">
+                                                        <button type="button"
+                                                                @click="stepCustomPercent(cIdx, -1)"
+                                                                aria-label="Kurangi persentase"
+                                                                class="w-8 h-full flex items-center justify-center text-sm text-[#52525B] hover:bg-[#FAFAFA] cursor-pointer">−</button>
+                                                        <div class="inline-flex items-center h-full border-x border-[#E4E4E7] px-1.5">
+                                                            <input type="number"
+                                                                   :id="'custom_promo_percent_' + cIdx"
+                                                                   :name="'custom_promos[' + cIdx + '][percent]'"
+                                                                   x-model.number="cp.percent"
+                                                                   @blur="normalizeCustomPercent(cIdx)"
+                                                                   min="1"
+                                                                   max="100"
+                                                                   step="1"
+                                                                   class="w-10 h-full text-center text-xs sm:text-sm font-normal tabular-nums text-[#18181B] outline-none">
+                                                            <span class="text-xs font-normal text-[#71717A] select-none">%</span>
+                                                        </div>
+                                                        <button type="button"
+                                                                @click="stepCustomPercent(cIdx, 1)"
+                                                                aria-label="Tambah persentase"
+                                                                class="w-8 h-full flex items-center justify-center text-sm text-[#52525B] hover:bg-[#FAFAFA] cursor-pointer">+</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         <button type="submit" class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer shadow-xs">
@@ -450,11 +581,13 @@
                                 <span class="font-normal tabular-nums text-[#18181B]">-@rupiah($latestCalculation->platform_cut_idr)</span>
                             </div>
                             @foreach ($latestCalculation->calculationCampaigns->where('deduction_idr', '>', 0) as $campRow)
-                                @if ($campRow->campaign?->is_mandatory === false)
+                                @if ($campRow->is_custom || $campRow->campaign?->is_mandatory === false)
                                     <div class="py-2.5 flex items-center justify-between gap-2 text-[#71717A]">
                                         <span class="min-w-0">
                                             <span>{{ $campRow->label_snapshot }}</span>
-                                            @if ($campRow->campaign?->is_separate_ad_fee)
+                                            @if ($campRow->is_custom)
+                                                <span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-[#FFF7ED] border border-[#FED7AA] text-[10px] text-[#C2410C]">Promo Sendiri</span>
+                                            @elseif ($campRow->campaign?->is_separate_ad_fee)
                                                 <span class="ml-1 inline-block px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[10px] text-[#71717A]">Iklan Terpisah</span>
                                             @endif
                                         </span>

@@ -147,7 +147,7 @@ class ActionCenterService
             ],
             [
                 'key' => 'exhausted_free',
-                'title' => 'Prospek Hot: Kuota Gratis Mentok 2/2',
+                'title' => "Prospek Hot: Kuota Gratis Mentok {$quotaLimit}/{$quotaLimit}",
                 'count' => $exhaustedFree,
                 'description' => 'Merchant gratis yang sudah mentok limit fitur — kandidat terkuat upgrade Pro.',
                 'url' => route('admin.merchants.index', ['filter' => 'quota_full']),

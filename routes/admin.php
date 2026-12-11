@@ -66,6 +66,7 @@ Route::middleware('admin.auth')->group(function (): void {
         Route::get('/mesin-harga/campaign/{campaign}/ubah', [PricingEngineController::class, 'editCampaign'])->whereNumber('campaign')->name('pricing.campaign.edit');
         Route::post('/mesin-harga/simulasi', [PricingEngineController::class, 'simulate'])->name('pricing.simulate');
         Route::get('/mesin-harga/satuan', [PricingEngineController::class, 'unitsIndex'])->name('pricing.units');
+        Route::get('/mesin-harga/riset-promo', [PricingEngineController::class, 'researchIndex'])->name('pricing.research');
 
         // Keuangan, Webhook & Billing (Read + Follow-up untuk semua; mutasi finansial dijaga admin.super)
         Route::get('/keuangan', [BillingAdminController::class, 'index'])->name('billing.index');
@@ -106,6 +107,8 @@ Route::middleware('admin.auth')->group(function (): void {
             Route::post('/mesin-harga/satuan', [PricingEngineController::class, 'storeUnit'])->name('pricing.units.store');
             Route::post('/mesin-harga/satuan/{unit}/toggle', [PricingEngineController::class, 'toggleUnit'])->whereNumber('unit')->name('pricing.units.toggle');
             Route::post('/mesin-harga/satuan/promosi', [PricingEngineController::class, 'promoteUnit'])->name('pricing.units.promote');
+            Route::post('/mesin-harga/riset-promo/{submission}/status', [PricingEngineController::class, 'updateResearchStatus'])->whereNumber('submission')->name('pricing.research.status');
+            Route::post('/mesin-harga/riset-promo/{submission}/promosi', [PricingEngineController::class, 'promoteResearchSubmission'])->whereNumber('submission')->name('pricing.research.promote');
 
             Route::put('/keuangan/pengaturan', [BillingAdminController::class, 'updateSettings'])->name('billing.settings.update');
             Route::post('/keuangan/promo', [PromoCodeController::class, 'store'])->name('billing.promo.store');

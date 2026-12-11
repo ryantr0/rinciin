@@ -7,13 +7,23 @@
                 @csrf
                 @method('PUT')
 
-                <div class="space-y-1">
-                    <label for="subscription_price_idr" class="block text-xs text-[#52525B]">Harga Paket Bulanan (Rp)</label>
-                    <input id="subscription_price_idr" type="number" name="subscription_price_idr" value="{{ old('subscription_price_idr', $priceIdr) }}" min="1000" required class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm tabular-nums">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="space-y-1">
+                        <label for="subscription_price_idr" class="block text-xs text-[#52525B]">Paket Pro (1 Bln)</label>
+                        <input id="subscription_price_idr" type="number" name="subscription_price_idr" value="{{ old('subscription_price_idr', $priceIdr) }}" min="1000" required class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm tabular-nums">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="pro_plus_price_idr" class="block text-xs text-[#52525B]">Paket Pro+ (1 Bln)</label>
+                        <input id="pro_plus_price_idr" type="number" name="pro_plus_price_idr" value="{{ old('pro_plus_price_idr', $proPlusPriceIdr ?? 39999) }}" min="1000" required class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm tabular-nums">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="pro_max_price_idr" class="block text-xs text-[#52525B]">Paket Pro Max (1 Bln)</label>
+                        <input id="pro_max_price_idr" type="number" name="pro_max_price_idr" value="{{ old('pro_max_price_idr', $proMaxPriceIdr ?? 49999) }}" min="1000" required class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm tabular-nums">
+                    </div>
                 </div>
 
                 <div class="space-y-1">
-                    <label for="free_calc_quota" class="block text-xs text-[#52525B]">Kuota Hitung Gratis Awal</label>
+                    <label for="free_calc_quota" class="block text-xs text-[#52525B]">Kuota Gratis Awal (per Fitur)</label>
                     <input id="free_calc_quota" type="number" name="free_calc_quota" value="{{ old('free_calc_quota', $freeQuota) }}" min="0" max="20" required class="w-full h-11 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm tabular-nums">
                 </div>
 

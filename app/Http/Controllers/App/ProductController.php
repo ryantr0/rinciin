@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\BusinessProfile;
 use App\Models\MenuCategory;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\Billing\EntitlementService;
 use App\Services\Ledger\DailyLedgerService;
 use App\Services\Ledger\HppService;
 use App\Services\Media\ImageUploadService;
@@ -17,13 +19,14 @@ use Illuminate\View\View;
 
 class ProductController extends Controller
 {
-    public function index(Request $request, DailyLedgerService $ledger): View
+    public function index(Request $request, DailyLedgerService $ledger, EntitlementService $entitlement): View
     {
         /** @var BusinessProfile $activeProfile */
         $activeProfile = $request->attributes->get('activeProfile');
         $user = $request->user();
         $stores = $user->orderedBusinessProfiles();
         $profileIds = $stores->pluck('id')->all();
+        $lockedStoreIds = $entitlement->lockedStoreIds($user);
 
         $products = Product::query()
             ->with(['hppItems', 'businessProfile'])
@@ -35,6 +38,7 @@ class ProductController extends Controller
             'id' => (int) $store->id,
             'name' => (string) $store->business_name_optional,
             'categories' => $store->availableCategories(),
+            'is_locked' => in_array((int) $store->id, $lockedStoreIds, true),
         ])->values()->all();
 
         $requestedStoreId = (int) $request->query('toko', 0);
@@ -68,10 +72,14 @@ class ProductController extends Controller
             'categories' => $allCategories,
             'boncosCount' => $products->where('is_boncos', true)->count(),
             'todayNetProfit' => $todaySummary['pendapatan_bersih_usaha'],
+            'lockedStoreIds' => $lockedStoreIds,
+            'canAccessHppDetail' => $entitlement->canAccessHppDetail($user),
+            'isHppLockedByPlan' => $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP),
+            'freeQuotaLimit' => $entitlement->freeQuotaLimit(),
         ]);
     }
 
-    public function store(Request $request, ImageUploadService $imageUpload): RedirectResponse
+    public function store(Request $request, ImageUploadService $imageUpload, EntitlementService $entitlement): RedirectResponse
     {
         /** @var BusinessProfile $activeProfile */
         $activeProfile = $request->attributes->get('activeProfile');
@@ -82,6 +90,7 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'string', 'min:1', 'max:60'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
+            'manual_hpp_idr' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'photo' => ['nullable', 'file', 'image', 'max:30720'],
         ], [
             'name.required' => 'Nama menu wajib diisi.',
@@ -97,20 +106,30 @@ class ProductController extends Controller
             $activeProfile
         );
 
+        if ($entitlement->isStoreLocked($user, (int) $targetStore->id)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
+
         $category = $this->resolveCategory($targetStore, $validated['category']);
 
         $photoPath = $request->hasFile('photo')
             ? $imageUpload->storeCompressed($request->file('photo'), 'products', 1200, 80)
             : null;
 
+        $offlinePrice = (int) $validated['offline_price_idr'];
+        $manualHpp = max(0, (int) ($validated['manual_hpp_idr'] ?? 0));
+
         Product::query()->create([
             'business_profile_id' => $targetStore->id,
             'name' => trim($validated['name']),
             'category' => $category,
             'photo_path' => $photoPath,
-            'offline_price_idr' => (int) $validated['offline_price_idr'],
-            'cached_hpp_idr' => 0,
-            'is_boncos' => false,
+            'offline_price_idr' => $offlinePrice,
+            'cached_hpp_idr' => $manualHpp,
+            'is_boncos' => $manualHpp > 0 && $manualHpp > $offlinePrice,
             'is_active' => true,
             'is_sample' => false,
         ]);
@@ -118,7 +137,7 @@ class ProductController extends Controller
         return redirect()->route('app.products.index')->with('success', 'Menu berhasil disimpan ke katalog.');
     }
 
-    public function storeCategory(Request $request): JsonResponse|RedirectResponse
+    public function storeCategory(Request $request, EntitlementService $entitlement): JsonResponse|RedirectResponse
     {
         /** @var BusinessProfile $activeProfile */
         $activeProfile = $request->attributes->get('activeProfile');
@@ -137,6 +156,22 @@ class ProductController extends Controller
             $activeProfile
         );
 
+        if ($entitlement->isStoreLocked($user, (int) $targetStore->id)) {
+            $paywallUrl = route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'Cabang ini sedang terkunci. Upgrade paket untuk menambah kategori.',
+                    'paywall_url' => $paywallUrl,
+                ], 403);
+            }
+
+            return redirect($paywallUrl);
+        }
+
         $category = $this->resolveCategory($targetStore, $validated['name']);
 
         if ($request->expectsJson()) {
@@ -151,24 +186,28 @@ class ProductController extends Controller
         return redirect()->route('app.products.index')->with('success', "Kategori \"{$category}\" ditambahkan.");
     }
 
-    public function show(Request $request, Product $product): View
+    public function show(Request $request, Product $product, EntitlementService $entitlement): View
     {
-        abort_if(! $request->user()->ownsBusinessProfileId((int) $product->business_profile_id), 403);
+        $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
 
         $product->load(['hppItems', 'businessProfile']);
 
         return view('app.products.show', [
             'product' => $product,
+            'isHppLockedByPlan' => $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP),
+            'isStoreLocked' => $entitlement->isStoreLocked($user, (int) $product->business_profile_id),
         ]);
     }
 
-    public function edit(Request $request, Product $product): View
+    public function edit(Request $request, Product $product, EntitlementService $entitlement): View
     {
         $user = $request->user();
         abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
 
         $stores = $user->orderedBusinessProfiles();
-        $storesPayload = $stores->map(function (BusinessProfile $store) use ($product): array {
+        $lockedStoreIds = $entitlement->lockedStoreIds($user);
+        $storesPayload = $stores->map(function (BusinessProfile $store) use ($product, $lockedStoreIds): array {
             $cats = $store->availableCategories();
             if ($store->id === $product->business_profile_id && $product->category && ! in_array($product->category, $cats, true)) {
                 $cats[] = $product->category;
@@ -178,16 +217,19 @@ class ProductController extends Controller
                 'id' => (int) $store->id,
                 'name' => (string) $store->business_name_optional,
                 'categories' => $cats,
+                'is_locked' => in_array((int) $store->id, $lockedStoreIds, true),
             ];
         })->values()->all();
 
         $storeCategories = collect($storesPayload)->firstWhere('id', (int) $product->business_profile_id)['categories'] ?? [];
 
         return view('app.products.edit', [
-            'product' => $product->load('businessProfile'),
+            'product' => $product->load(['businessProfile', 'hppItems']),
             'stores' => $stores,
             'storesPayload' => $storesPayload,
             'categories' => $storeCategories,
+            'hasDetailedHpp' => $product->hppItems->isNotEmpty(),
+            'isHppLockedByPlan' => $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP),
         ]);
     }
 
@@ -200,7 +242,7 @@ class ProductController extends Controller
         ]);
     }
 
-    public function update(Request $request, Product $product, HppService $hppService, ImageUploadService $imageUpload): RedirectResponse
+    public function update(Request $request, Product $product, HppService $hppService, ImageUploadService $imageUpload, EntitlementService $entitlement): RedirectResponse
     {
         $user = $request->user();
         abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
@@ -210,6 +252,7 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'category' => ['required', 'string', 'min:1', 'max:60'],
             'offline_price_idr' => ['required', 'integer', 'min:500', 'max:10000000'],
+            'manual_hpp_idr' => ['nullable', 'integer', 'min:0', 'max:10000000'],
             'photo' => ['nullable', 'file', 'image', 'max:30720'],
             'remove_photo' => ['nullable', 'boolean'],
         ], [
@@ -226,6 +269,13 @@ class ProductController extends Controller
             $product->businessProfile
         );
 
+        if ($entitlement->isStoreLocked($user, (int) $product->business_profile_id) || $entitlement->isStoreLocked($user, (int) $targetStore->id)) {
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+        }
+
         $category = $this->resolveCategory($targetStore, $validated['category']);
 
         $photoPath = $product->photo_path;
@@ -240,22 +290,41 @@ class ProductController extends Controller
             $photoPath = $imageUpload->storeCompressed($request->file('photo'), 'products', 1200, 80);
         }
 
-        $product->update([
+        $updatePayload = [
             'business_profile_id' => $targetStore->id,
             'name' => trim($validated['name']),
             'category' => $category,
             'photo_path' => $photoPath,
             'offline_price_idr' => (int) $validated['offline_price_idr'],
-        ]);
+        ];
+
+        if (array_key_exists('manual_hpp_idr', $validated) && $validated['manual_hpp_idr'] !== null && ! $product->hppItems()->exists()) {
+            $updatePayload['cached_hpp_idr'] = max(0, (int) $validated['manual_hpp_idr']);
+        }
+
+        $product->update($updatePayload);
 
         $hppService->refreshBoncosFlag($product);
 
         return redirect()->route('app.products.show', $product)->with('success', 'Perubahan menu berhasil disimpan.');
     }
 
-    public function toggleActive(Request $request, Product $product): JsonResponse|RedirectResponse
+    public function toggleActive(Request $request, Product $product, EntitlementService $entitlement): JsonResponse|RedirectResponse
     {
-        abort_if(! $request->user()->ownsBusinessProfileId((int) $product->business_profile_id), 403);
+        $user = $request->user();
+        abort_if(! $user->ownsBusinessProfileId((int) $product->business_profile_id), 403);
+
+        if ($entitlement->isStoreLocked($user, (int) $product->business_profile_id)) {
+            $paywallUrl = route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Cabang terkunci. Upgrade paket untuk mengubah status menu.', 'paywall_url' => $paywallUrl], 403);
+            }
+
+            return redirect($paywallUrl);
+        }
 
         $product->update([
             'is_active' => ! $product->is_active,

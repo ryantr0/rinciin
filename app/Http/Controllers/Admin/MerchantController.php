@@ -268,8 +268,8 @@ class MerchantController extends Controller
                 'type' => 'reset',
                 'method' => 'POST',
                 'url' => route('admin.merchants.reset-quota', $user),
-                'title' => 'Reset Kuota Gratis Semua Menu (0/2)',
-                'buttonLabel' => 'Reset Kuota 0/2 Semua Menu',
+                'title' => 'Reset Kuota Gratis Semua Menu (0/3)',
+                'buttonLabel' => 'Reset Kuota 0/3 Semua Menu',
                 'danger' => false,
             ],
             'blokir' => [

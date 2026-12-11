@@ -23,9 +23,9 @@
 
         <div class="space-y-2">
             @foreach ($rows as $row)
-                <div class="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2.5 flex items-center justify-between gap-2.5">
+                <div class="rounded-xl border {{ $mode === 'cashflow' ? 'border-[#BBF7D0] bg-[#F0FDF4]' : 'border-[#E4E4E7] bg-[#FAFAFA]' }} px-3 py-2.5 flex items-center justify-between gap-2.5">
                     <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                        <span class="rinciin-logo-plate w-8 h-8 rounded-lg bg-white border border-[#E4E4E7] flex items-center justify-center shrink-0">
+                        <span class="rinciin-logo-plate w-8 h-8 rounded-lg bg-white border {{ $mode === 'cashflow' ? 'border-[#BBF7D0]' : 'border-[#E4E4E7]' }} flex items-center justify-center shrink-0">
                             <img src="{{ $row['logo'] }}" alt="{{ $row['name'] }}" class="w-5 h-5 object-contain">
                         </span>
                         <div class="min-w-0 flex-1">

@@ -112,7 +112,13 @@
                 <span class="px-3 py-1 rounded-full text-xs bg-white border border-[#E4E4E7]">4 Delivery + Offline</span>
                 <span class="px-3 py-1 rounded-full text-xs bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA]">{{ $units->count() }} Satuan Terdaftar</span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('admin.pricing.research') }}" class="h-9 px-3.5 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] hover:border-[#EA580C] text-[#C2410C] text-xs inline-flex items-center gap-1.5">
+                    <span>Riset Promo User</span>
+                    @if (($newCustomPromoCount ?? 0) > 0)
+                        <span class="px-1.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[10px] tabular-nums">{{ $newCustomPromoCount }}</span>
+                    @endif
+                </a>
                 <a href="{{ route('admin.pricing.units') }}" class="h-9 px-3.5 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs inline-flex items-center">
                     Kelola Satuan Kas ›
                 </a>

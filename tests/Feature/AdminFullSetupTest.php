@@ -364,7 +364,7 @@ class AdminFullSetupTest extends TestCase
             'whatsapp_number' => '6281322223333',
             'full_name_optional' => 'Warung Pembeli Promo',
             'plan_status' => PlanStatus::Free,
-            'free_calc_used' => 2,
+            'free_calc_used' => 3,
         ]);
         BusinessProfile::query()->create(['user_id' => $buyer->id, 'business_name_optional' => 'Warung Pembeli Promo', 'is_default' => true]);
 
@@ -376,14 +376,14 @@ class AdminFullSetupTest extends TestCase
         $this->assertStringContainsString('/app/langganan/qris/', (string) $qrisResp->headers->get('Location'), 'Redirect: '.$qrisResp->headers->get('Location').' | err: '.session('error'));
 
         $discountedSub = Subscription::query()->where('user_id', $buyer->id)->latest('id')->firstOrFail();
-        $this->assertSame(8000, $discountedSub->amount_idr);
+        $this->assertSame(20999, $discountedSub->amount_idr);
         $this->assertSame(4000, $discountedSub->discount_idr);
         $this->assertSame($promo->id, $discountedSub->promo_code_id);
 
-        // Admin menyetujui tagihan -> promo used_count naik jadi 1, MRR hanya hitung non-partner (buyer = 1 orang -> 12000)
+        // Admin menyetujui tagihan -> promo used_count naik jadi 1, MRR hanya hitung non-partner (buyer = 1 orang Pro -> 24999)
         $this->flushSession();
         $this->actingAs($super, 'admin')
-            ->post(route('admin.billing.approve', $discountedSub), ['verification_note' => 'Transfer masuk Rp 8.000'])
+            ->post(route('admin.billing.approve', $discountedSub), ['verification_note' => 'Transfer masuk Rp 20.999'])
             ->assertRedirect();
 
         $this->assertSame(1, $promo->fresh()->used_count);
@@ -392,7 +392,7 @@ class AdminFullSetupTest extends TestCase
             ->get(route('admin.billing.analytics'))
             ->assertOk()
             ->assertSee('HEMAT4000')
-            ->assertSee('Rp 12.000');
+            ->assertSee('Rp 24.999');
 
         // 3. Webhook log explorer
         PaymentWebhookLog::query()->create([
@@ -401,7 +401,7 @@ class AdminFullSetupTest extends TestCase
             'external_event_id' => 'evt-test-01',
             'signature_valid' => true,
             'status' => 'processed',
-            'payload_json' => ['event' => 'payment.received', 'amount' => 8000],
+            'payload_json' => ['event' => 'payment.received', 'amount' => 20999],
             'processed_at' => now(),
             'created_at' => now(),
         ]);
@@ -418,7 +418,7 @@ class AdminFullSetupTest extends TestCase
             'whatsapp_number' => '6281399990000',
             'full_name_optional' => 'Prospek Mentok',
             'plan_status' => PlanStatus::Free,
-            'free_calc_used' => 2,
+            'free_calc_used' => 3,
         ]);
         BusinessProfile::query()->create(['user_id' => $prospek->id, 'business_name_optional' => 'Kedai Prospek', 'is_default' => true]);
 
