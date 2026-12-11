@@ -14,6 +14,7 @@ use App\Services\Media\ImageUploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -151,25 +152,14 @@ class ProductController extends Controller
             'name.max' => 'Nama kategori maksimal 60 karakter.',
         ]);
 
-        $targetStore = $user->resolveOwnedBusinessProfile(
+        $targetStore = $this->resolveUnlockedCategoryStore(
+            $request,
+            $entitlement,
             isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
-            $activeProfile
+            'Cabang ini sedang terkunci. Upgrade paket untuk menambah kategori.'
         );
-
-        if ($entitlement->isStoreLocked($user, (int) $targetStore->id)) {
-            $paywallUrl = route('app.billing.paywall', [
-                'reason' => 'store_locked',
-                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
-            ]);
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'Cabang ini sedang terkunci. Upgrade paket untuk menambah kategori.',
-                    'paywall_url' => $paywallUrl,
-                ], 403);
-            }
-
-            return redirect($paywallUrl);
+        if (! $targetStore instanceof BusinessProfile) {
+            return $targetStore;
         }
 
         $category = $this->resolveCategory($targetStore, $validated['name']);
@@ -184,6 +174,136 @@ class ProductController extends Controller
         }
 
         return redirect()->route('app.products.index')->with('success', "Kategori \"{$category}\" ditambahkan.");
+    }
+
+    public function updateCategory(Request $request, EntitlementService $entitlement): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'business_profile_id' => ['nullable', 'integer'],
+            'old_name' => ['required', 'string', 'min:1', 'max:60'],
+            'new_name' => ['required', 'string', 'min:1', 'max:60'],
+        ], [
+            'old_name.required' => 'Pilih kategori yang ingin diubah.',
+            'new_name.required' => 'Nama kategori baru wajib diisi.',
+            'new_name.max' => 'Nama kategori maksimal 60 karakter.',
+        ]);
+
+        $targetStore = $this->resolveUnlockedCategoryStore(
+            $request,
+            $entitlement,
+            isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
+            'Cabang ini sedang terkunci. Upgrade paket untuk mengubah kategori.'
+        );
+        if (! $targetStore instanceof BusinessProfile) {
+            return $targetStore;
+        }
+
+        $cleanOld = (string) preg_replace('/\s+/', ' ', trim($validated['old_name']));
+        $cleanNew = (string) preg_replace('/\s+/', ' ', trim($validated['new_name']));
+        if ($cleanNew === '') {
+            return $this->categoryErrorResponse($request, 'new_name', 'Nama kategori baru wajib diisi.');
+        }
+
+        $available = $targetStore->availableCategories();
+        $matchedOld = null;
+        foreach ($available as $existing) {
+            if (mb_strtolower($existing) === mb_strtolower($cleanOld)) {
+                $matchedOld = $existing;
+                break;
+            }
+        }
+
+        if ($matchedOld === null) {
+            return $this->categoryErrorResponse($request, 'old_name', 'Kategori yang dipilih tidak ditemukan di toko ini.');
+        }
+
+        if (mb_strtolower($cleanNew) !== mb_strtolower($matchedOld)) {
+            foreach ($available as $existing) {
+                if (mb_strtolower($existing) === mb_strtolower($cleanNew)) {
+                    return $this->categoryErrorResponse($request, 'new_name', 'Nama kategori tersebut sudah dipakai di toko ini.');
+                }
+            }
+        }
+
+        DB::transaction(function () use ($targetStore, $matchedOld, $cleanNew): void {
+            $oldLower = mb_strtolower($matchedOld);
+            $categoryRow = MenuCategory::query()
+                ->where('business_profile_id', $targetStore->id)
+                ->whereRaw('LOWER(name) = ?', [$oldLower])
+                ->first();
+
+            if ($categoryRow) {
+                if ($categoryRow->name !== $cleanNew) {
+                    $categoryRow->update(['name' => $cleanNew]);
+                }
+            } else {
+                MenuCategory::query()->firstOrCreate([
+                    'business_profile_id' => $targetStore->id,
+                    'name' => $cleanNew,
+                ]);
+            }
+
+            Product::query()
+                ->where('business_profile_id', $targetStore->id)
+                ->whereRaw('LOWER(category) = ?', [$oldLower])
+                ->update(['category' => $cleanNew]);
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'store_id' => (int) $targetStore->id,
+                'old_category' => $matchedOld,
+                'category' => $cleanNew,
+                'categories' => $targetStore->availableCategories(),
+            ]);
+        }
+
+        return redirect()->route('app.products.index')->with('success', "Kategori \"{$matchedOld}\" berhasil diubah menjadi \"{$cleanNew}\".");
+    }
+
+    private function resolveUnlockedCategoryStore(
+        Request $request,
+        EntitlementService $entitlement,
+        ?int $requestedStoreId,
+        string $lockedMessage
+    ): BusinessProfile|JsonResponse|RedirectResponse {
+        /** @var BusinessProfile $activeProfile */
+        $activeProfile = $request->attributes->get('activeProfile');
+        $user = $request->user();
+
+        $targetStore = $user->resolveOwnedBusinessProfile($requestedStoreId, $activeProfile);
+
+        if ($entitlement->isStoreLocked($user, (int) $targetStore->id)) {
+            $paywallUrl = route('app.billing.paywall', [
+                'reason' => 'store_locked',
+                'tier' => $user->effectivePlanTier() === User::PLAN_TIER_PRO_PLUS ? User::PLAN_TIER_PRO_MAX : User::PLAN_TIER_PRO_PLUS,
+            ]);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => $lockedMessage,
+                    'paywall_url' => $paywallUrl,
+                ], 403);
+            }
+
+            return redirect($paywallUrl);
+        }
+
+        return $targetStore;
+    }
+
+    private function categoryErrorResponse(Request $request, string $field, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => false,
+                'message' => $message,
+                'errors' => [$field => [$message]],
+            ], 422);
+        }
+
+        return back()->withErrors([$field => $message])->withInput();
     }
 
     public function show(Request $request, Product $product, EntitlementService $entitlement): View

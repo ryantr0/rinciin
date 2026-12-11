@@ -25,6 +25,9 @@
             productItems: @js($productItems),
             addingCategory: @js(count($initialFormCats) === 0),
             newCategoryName: '',
+            editingCategory: false,
+            editingCategoryOldName: '',
+            editCategoryName: '',
             categoryError: '',
             categorySaving: false,
             addingStore: false,
@@ -42,7 +45,30 @@
                     this.selectedCategory = this.categories[0] || '';
                 }
                 this.addingCategory = this.categories.length === 0;
+                this.editingCategory = false;
                 this.categoryError = '';
+            },
+            selectCategory(catItem) {
+                this.selectedCategory = catItem;
+                if (this.editingCategory) {
+                    this.editingCategoryOldName = catItem;
+                    this.editCategoryName = catItem;
+                    this.categoryError = '';
+                }
+            },
+            toggleEditCategory() {
+                if (this.editingCategory) {
+                    this.editingCategory = false;
+                    this.categoryError = '';
+                    return;
+                }
+                if (!this.selectedCategory) return;
+                this.addingCategory = false;
+                this.editingCategoryOldName = this.selectedCategory;
+                this.editCategoryName = this.selectedCategory;
+                this.categoryError = '';
+                this.editingCategory = true;
+                this.$nextTick(() => this.$refs.editCatInput?.focus());
             },
             selectListStore(val) {
                 this.listStoreId = String(val);
@@ -85,13 +111,67 @@
                 if (cat === 'Semua') return scoped.length;
                 return scoped.filter(p => p.category === cat).length;
             },
-            matchesListFilters(storeId, category) {
+            matchesListFilters(prodId, storeId) {
                 const storeOk = this.listStoreId === 'all' || Number(this.listStoreId) === Number(storeId);
-                const catOk = this.filterCategory === 'Semua' || this.filterCategory === category;
-                return storeOk && catOk;
+                if (!storeOk) return false;
+                if (this.filterCategory === 'Semua') return true;
+                const item = this.productItems.find(p => Number(p.id) === Number(prodId));
+                return item ? item.category === this.filterCategory : false;
             },
             isMenuActive(id) {
                 return Boolean(this.activeStates[id]);
+            },
+            async saveEditedCategory() {
+                const oldName = (this.editingCategoryOldName || '').trim();
+                const trimmed = (this.editCategoryName || '').trim();
+                if (!oldName || !trimmed) {
+                    this.categoryError = 'Masukkan nama kategori baru dulu.';
+                    return;
+                }
+                this.categorySaving = true;
+                this.categoryError = '';
+                try {
+                    const res = await fetch('{{ route('app.products.categories.update') }}', {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                        },
+                        body: JSON.stringify({
+                            business_profile_id: this.formStoreId,
+                            old_name: oldName,
+                            new_name: trimmed,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.categoryError = data.message || 'Gagal mengubah kategori.';
+                        return;
+                    }
+                    const nextCats = Array.isArray(data.categories) ? data.categories : this.categories;
+                    const resolvedNew = data.category || trimmed;
+                    const resolvedOld = data.old_category || oldName;
+                    this.categories = nextCats;
+                    const targetStore = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
+                    if (targetStore) {
+                        targetStore.categories = [...nextCats];
+                    }
+                    this.productItems.forEach(p => {
+                        if (Number(p.store_id) === Number(this.formStoreId) && p.category.toLowerCase() === resolvedOld.toLowerCase()) {
+                            p.category = resolvedNew;
+                        }
+                    });
+                    if (this.filterCategory.toLowerCase() === resolvedOld.toLowerCase()) {
+                        this.filterCategory = resolvedNew;
+                    }
+                    this.selectedCategory = resolvedNew;
+                    this.editingCategory = false;
+                } catch (e) {
+                    this.categoryError = 'Koneksi bermasalah, coba lagi.';
+                } finally {
+                    this.categorySaving = false;
+                }
             },
             async saveNewCategory() {
                 const trimmed = (this.newCategoryName || '').trim();
@@ -283,51 +363,7 @@
                     </div>
 
                     {{-- Wajib Tambah Kategori Terlebih Dahulu (Tanpa Template Bawaan) --}}
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <label class="block text-[13px] font-normal text-[#18181B]">Kategori</label>
-                            <button type="button"
-                                    @click="addingCategory = !addingCategory; categoryError = ''; if (addingCategory) $nextTick(() => $refs.catInput?.focus())"
-                                    class="text-xs font-normal text-[#EA580C] hover:underline cursor-pointer">
-                                <span x-text="addingCategory ? 'Tutup' : '+ Tambah Kategori'"></span>
-                            </button>
-                        </div>
-
-                        <input type="hidden" name="category" :value="selectedCategory">
-
-                        <p x-show="categories.length === 0" x-cloak class="text-xs text-[#C2410C] bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-2">
-                            Belum ada kategori menu. Buat minimal 1 kategori dulu di bawah sebelum menambahkan menu.
-                        </p>
-
-                        <div x-show="categories.length > 0" class="flex flex-wrap items-center gap-2">
-                            <template x-for="catItem in categories" :key="catItem">
-                                <button type="button"
-                                        @click="selectedCategory = catItem"
-                                        :class="selectedCategory === catItem ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
-                                        class="h-10 px-4 rounded-full border text-[13px] font-normal transition cursor-pointer"
-                                        x-text="catItem">
-                                </button>
-                            </template>
-                        </div>
-
-                        <div x-show="addingCategory" x-cloak class="pt-1 space-y-1.5">
-                            <div class="flex items-center gap-2">
-                                <input type="text"
-                                       x-ref="catInput"
-                                       x-model="newCategoryName"
-                                       @keydown.enter.prevent="saveNewCategory()"
-                                       maxlength="60"
-                                       class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
-                                <button type="button"
-                                        @click="saveNewCategory()"
-                                        :disabled="categorySaving"
-                                        class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal transition cursor-pointer shrink-0">
-                                    <span x-text="categorySaving ? '...' : 'Simpan'"></span>
-                                </button>
-                            </div>
-                            <p x-show="categoryError" x-text="categoryError" class="text-xs text-[#DC2626]"></p>
-                        </div>
-                    </div>
+                    @include('app.products.partials.category-selector')
 
                     <div>
                         <label class="block text-[13px] font-normal text-[#18181B] mb-1.5">Harga Offline (Warung)</label>
@@ -429,7 +465,7 @@
 
                         <div class="border-t border-[#E4E4E7]">
                             @foreach ($products as $prod)
-                                <div x-show="matchesListFilters({{ $prod->business_profile_id }}, @js($prod->category))"
+                                <div x-show="matchesListFilters({{ $prod->id }}, {{ $prod->business_profile_id }})"
                                      class="py-3.5 border-b border-[#E4E4E7] last:border-b-0 flex items-center justify-between gap-3 transition-opacity"
                                      :class="!isMenuActive({{ $prod->id }}) ? 'opacity-60' : ''">
                                     <a href="{{ route('app.products.show', $prod) }}"

@@ -20,6 +20,9 @@
              selectedCategory: @js($selectedCategory),
              addingCategory: false,
              newCategoryName: '',
+             editingCategory: false,
+             editingCategoryOldName: '',
+             editCategoryName: '',
              categoryError: '',
              categorySaving: false,
              addingStore: false,
@@ -35,7 +38,30 @@
                      this.selectedCategory = this.categories[0] || '';
                  }
                  this.addingCategory = this.categories.length === 0;
+                 this.editingCategory = false;
                  this.categoryError = '';
+             },
+             selectCategory(catItem) {
+                 this.selectedCategory = catItem;
+                 if (this.editingCategory) {
+                     this.editingCategoryOldName = catItem;
+                     this.editCategoryName = catItem;
+                     this.categoryError = '';
+                 }
+             },
+             toggleEditCategory() {
+                 if (this.editingCategory) {
+                     this.editingCategory = false;
+                     this.categoryError = '';
+                     return;
+                 }
+                 if (!this.selectedCategory) return;
+                 this.addingCategory = false;
+                 this.editingCategoryOldName = this.selectedCategory;
+                 this.editCategoryName = this.selectedCategory;
+                 this.categoryError = '';
+                 this.editingCategory = true;
+                 this.$nextTick(() => this.$refs.editCatInput?.focus());
              },
              async saveNewStore() {
                  const trimmed = (this.newStoreName || '').trim();
@@ -107,6 +133,48 @@
                      this.selectedCategory = data.category || trimmed;
                      this.newCategoryName = '';
                      this.addingCategory = false;
+                 } catch (e) {
+                     this.categoryError = 'Koneksi bermasalah, coba lagi.';
+                 } finally {
+                     this.categorySaving = false;
+                 }
+             },
+             async saveEditedCategory() {
+                 const oldName = (this.editingCategoryOldName || '').trim();
+                 const trimmed = (this.editCategoryName || '').trim();
+                 if (!oldName || !trimmed) {
+                     this.categoryError = 'Masukkan nama kategori baru dulu.';
+                     return;
+                 }
+                 this.categorySaving = true;
+                 this.categoryError = '';
+                 try {
+                     const res = await fetch('{{ route('app.products.categories.update') }}', {
+                         method: 'PUT',
+                         headers: {
+                             'Content-Type': 'application/json',
+                             'Accept': 'application/json',
+                             'X-CSRF-TOKEN': this.csrfToken,
+                         },
+                         body: JSON.stringify({
+                             business_profile_id: this.formStoreId,
+                             old_name: oldName,
+                             new_name: trimmed,
+                         }),
+                     });
+                     const data = await res.json();
+                     if (!res.ok) {
+                         this.categoryError = data.message || 'Gagal mengubah kategori.';
+                         return;
+                     }
+                     const nextCats = Array.isArray(data.categories) ? data.categories : this.categories;
+                     this.categories = nextCats;
+                     const targetStore = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
+                     if (targetStore) {
+                         targetStore.categories = [...nextCats];
+                     }
+                     this.selectedCategory = data.category || trimmed;
+                     this.editingCategory = false;
                  } catch (e) {
                      this.categoryError = 'Koneksi bermasalah, coba lagi.';
                  } finally {
@@ -193,38 +261,7 @@
                            class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] text-sm font-normal outline-none focus:border-[#EA580C]">
                 </div>
 
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <label class="block text-[13px] font-medium text-[#18181B]">Kategori</label>
-                        <button type="button"
-                                @click="addingCategory = !addingCategory; categoryError = ''; if (addingCategory) $nextTick(() => $refs.catInput?.focus())"
-                                class="text-xs font-medium text-[#EA580C] hover:underline cursor-pointer">
-                            <span x-text="addingCategory ? 'Tutup' : '+ Tambah Kategori'"></span>
-                        </button>
-                    </div>
-                    <input type="hidden" name="category" :value="selectedCategory">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <template x-for="catItem in categories" :key="catItem">
-                            <button type="button"
-                                    @click="selectedCategory = catItem"
-                                    :class="selectedCategory === catItem ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7] hover:border-[#EA580C]/50'"
-                                    class="h-10 px-4 rounded-full border text-[13px] font-medium transition cursor-pointer"
-                                    x-text="catItem">
-                            </button>
-                        </template>
-                    </div>
-                    <div x-show="addingCategory" x-cloak class="pt-1 space-y-1.5">
-                        <div class="flex items-center gap-2">
-                            <input type="text" x-ref="catInput" x-model="newCategoryName" @keydown.enter.prevent="saveNewCategory()" maxlength="60"
-                                   class="flex-1 min-w-0 h-10 px-3 rounded-xl border border-[#FED7AA] bg-[#FFF7ED]/30 text-sm outline-none focus:border-[#EA580C]">
-                            <button type="button" @click="saveNewCategory()" :disabled="categorySaving"
-                                    class="h-10 px-3.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-medium transition cursor-pointer shrink-0">
-                                <span x-text="categorySaving ? '...' : 'Simpan'"></span>
-                            </button>
-                        </div>
-                        <p x-show="categoryError" x-text="categoryError" class="text-xs text-[#DC2626]"></p>
-                    </div>
-                </div>
+                @include('app.products.partials.category-selector')
 
                 <div>
                     <label class="block text-[13px] font-medium text-[#18181B] mb-1.5">Harga Offline (Warung)</label>

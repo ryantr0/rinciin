@@ -393,4 +393,138 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
         $this->assertSame(['shopeefood', 'shopeefood'], $refundFresh->pluck('platform_code')->all());
         $this->assertSame(['21:15', '21:15'], $refundFresh->pluck('sale_time')->all());
     }
+
+    public function test_menu_category_can_be_edited_synced_across_products_and_isolated_per_store(): void
+    {
+        $user = User::query()->create([
+            'name' => 'Owner Kategori',
+            'whatsapp_number' => '6281990001122',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $storeA = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Outlet Utama',
+            'is_default' => true,
+        ]);
+
+        $storeB = BusinessProfile::query()->create([
+            'user_id' => $user->id,
+            'business_name_optional' => 'Outlet Cabang',
+            'is_default' => false,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('app.products.categories.store'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Minuman Dingin',
+            ])
+            ->assertOk()
+            ->assertJsonPath('category', 'Minuman Dingin');
+
+        $this->actingAs($user)
+            ->postJson(route('app.products.categories.store'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Makanan Berat',
+            ])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->postJson(route('app.products.categories.store'), [
+                'business_profile_id' => $storeB->id,
+                'name' => 'Minuman Dingin',
+            ])
+            ->assertOk();
+
+        $prodA1 = Product::query()->create([
+            'business_profile_id' => $storeA->id,
+            'name' => 'Es Teh Jumbo',
+            'category' => 'Minuman Dingin',
+            'offline_price_idr' => 7000,
+            'cached_hpp_idr' => 2500,
+        ]);
+
+        $prodA2 = Product::query()->create([
+            'business_profile_id' => $storeA->id,
+            'name' => 'Es Jeruk Segar',
+            'category' => 'minuman dingin',
+            'offline_price_idr' => 10000,
+            'cached_hpp_idr' => 4000,
+            'is_active' => false,
+        ]);
+
+        $prodB = Product::query()->create([
+            'business_profile_id' => $storeB->id,
+            'name' => 'Es Teh Cabang',
+            'category' => 'Minuman Dingin',
+            'offline_price_idr' => 8000,
+            'cached_hpp_idr' => 3000,
+        ]);
+
+        // UI /app/produk dan /app/produk/{id}/ubah menampilkan kontrol Ubah Kategori tanpa placeholder
+        $this->actingAs($user)->get(route('app.products.index'))
+            ->assertOk()
+            ->assertSee('Ubah Kategori')
+            ->assertSee('Ubah Nama Kategori:')
+            ->assertSee(route('app.products.categories.update'), false)
+            ->assertDontSee('placeholder="', false)
+            ->assertDontSee('fixed inset-0', false);
+
+        $this->actingAs($user)->get(route('app.products.edit', $prodA1))
+            ->assertOk()
+            ->assertSee('Ubah Kategori')
+            ->assertSee(route('app.products.categories.update'), false)
+            ->assertDontSee('placeholder="', false);
+
+        // Tolak duplikasi kategori lain yang sudah ada di toko yang sama
+        $this->actingAs($user)
+            ->putJson(route('app.products.categories.update'), [
+                'business_profile_id' => $storeA->id,
+                'old_name' => 'Minuman Dingin',
+                'new_name' => 'makanan berat',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
+
+        // Berhasil ubah nama kategori di store A & otomatis sinkron ke seluruh menu store A (termasuk nonaktif), tanpa menyentuh store B
+        $this->actingAs($user)
+            ->putJson(route('app.products.categories.update'), [
+                'business_profile_id' => $storeA->id,
+                'old_name' => 'Minuman Dingin',
+                'new_name' => 'Minuman   Segar',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('old_category', 'Minuman Dingin')
+            ->assertJsonPath('category', 'Minuman Segar')
+            ->assertJsonPath('categories', ['Minuman Segar', 'Makanan Berat']);
+
+        $this->assertSame('Minuman Segar', $prodA1->fresh()->category);
+        $this->assertSame('Minuman Segar', $prodA2->fresh()->category);
+        $this->assertSame('Minuman Dingin', $prodB->fresh()->category);
+
+        // IDOR guard: user lain tidak bisa ubah kategori milik owner
+        $intruder = User::query()->create([
+            'name' => 'Intruder',
+            'whatsapp_number' => '6281990009999',
+            'plan_status' => PlanStatus::Pro,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+        BusinessProfile::query()->create([
+            'user_id' => $intruder->id,
+            'business_name_optional' => 'Toko Lain',
+            'is_default' => true,
+        ]);
+
+        $this->actingAs($intruder)
+            ->putJson(route('app.products.categories.update'), [
+                'business_profile_id' => $storeA->id,
+                'old_name' => 'Minuman Segar',
+                'new_name' => 'Dibajak',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('Minuman Segar', $prodA1->fresh()->category);
+    }
 }

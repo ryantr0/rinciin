@@ -59,6 +59,7 @@ Route::prefix('app')
         Route::get('/produk', [ProductController::class, 'index'])->name('products.index');
         Route::post('/produk', [ProductController::class, 'store'])->name('products.store');
         Route::post('/produk/kategori', [ProductController::class, 'storeCategory'])->name('products.categories.store');
+        Route::put('/produk/kategori', [ProductController::class, 'updateCategory'])->name('products.categories.update');
         Route::get('/produk/{product}', [ProductController::class, 'show'])->whereNumber('product')->name('products.show');
         Route::get('/produk/{product}/ubah', [ProductController::class, 'edit'])->whereNumber('product')->name('products.edit');
         Route::get('/produk/{product}/hapus', [ProductController::class, 'confirmDelete'])->whereNumber('product')->name('products.delete');
