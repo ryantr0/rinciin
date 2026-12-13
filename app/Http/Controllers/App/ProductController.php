@@ -76,6 +76,7 @@ class ProductController extends Controller
             'lockedStoreIds' => $lockedStoreIds,
             'canAccessHppDetail' => $entitlement->canAccessHppDetail($user),
             'isHppLockedByPlan' => $entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP),
+            'remainingHppQuota' => $entitlement->remainingFeatureQuota($user, EntitlementService::FEATURE_HPP),
             'freeQuotaLimit' => $entitlement->freeQuotaLimit(),
         ]);
     }
@@ -123,7 +124,7 @@ class ProductController extends Controller
         $offlinePrice = (int) $validated['offline_price_idr'];
         $manualHpp = max(0, (int) ($validated['manual_hpp_idr'] ?? 0));
 
-        Product::query()->create([
+        $product = Product::query()->create([
             'business_profile_id' => $targetStore->id,
             'name' => trim($validated['name']),
             'category' => $category,
@@ -134,6 +135,30 @@ class ProductController extends Controller
             'is_active' => true,
             'is_sample' => false,
         ]);
+
+        if ($request->input('after_save') === 'hpp') {
+            if ($entitlement->canAccessHppDetail($user)) {
+                return redirect()
+                    ->route('app.products.hpp.edit', [
+                        'product' => $product,
+                        'from' => 'index',
+                    ])
+                    ->with('success', 'Menu berhasil disimpan. Lanjutkan isi rincian bahan & kemasan per porsi.');
+            }
+
+            if ($entitlement->isFeatureLockedByPlan($user, EntitlementService::FEATURE_HPP)) {
+                return redirect()->route('app.billing.paywall', [
+                    'reason' => 'plan_upgrade',
+                    'feature' => EntitlementService::FEATURE_HPP,
+                    'tier' => User::PLAN_TIER_PRO_PLUS,
+                ]);
+            }
+
+            return redirect()->route('app.billing.paywall', [
+                'reason' => 'quota_exceeded',
+                'feature' => EntitlementService::FEATURE_HPP,
+            ]);
+        }
 
         return redirect()->route('app.products.index')->with('success', 'Menu berhasil disimpan ke katalog.');
     }

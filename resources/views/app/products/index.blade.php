@@ -376,20 +376,39 @@
                         <p class="text-[11px] text-[#71717A] mt-1">Isi langsung total modal per porsi jika tidak perlu memecah bahan satu per satu.</p>
                     </div>
 
-                    <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3 flex items-center justify-between gap-2">
-                        <div>
-                            <div class="font-normal text-[13px] text-[#18181B]">Rincian HPP Lengkap</div>
-                            <div class="text-xs text-[#C2410C]">Pecah bahan per porsi &amp; kemasan per menu</div>
+                    <div class="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <div class="font-normal text-[13px] text-[#18181B]">Rincian HPP Lengkap</div>
+                                <div class="text-xs text-[#C2410C]">Pecah bahan per porsi &amp; kemasan per menu</div>
+                            </div>
+                            @if ($isHppLockedByPlan ?? false)
+                                <a href="{{ route('app.billing.paywall', ['reason' => 'plan_upgrade', 'feature' => 'hpp', 'tier' => 'pro_plus']) }}"
+                                   class="px-2.5 py-0.5 rounded-full bg-white border border-[#EA580C] text-[#C2410C] text-[11px] font-normal shrink-0">
+                                    Paket Pro+
+                                </a>
+                            @elseif (! ($canAccessHppDetail ?? false))
+                                <a href="{{ route('app.billing.paywall', ['reason' => 'quota_exceeded', 'feature' => 'hpp']) }}"
+                                   class="px-2.5 py-0.5 rounded-full bg-white border border-[#EA580C] text-[#C2410C] text-[11px] font-normal shrink-0">
+                                    Upgrade Pro+
+                                </a>
+                            @else
+                                <span class="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-normal shrink-0">
+                                    {{ auth()->user()->isProActive() ? (auth()->user()->isTrialUnlockActive() ? 'Trial 7 Hari' : auth()->user()->planTierLabel().' Aktif') : 'Sisa '.($remainingHppQuota ?? ($freeQuotaLimit ?? 3)).'x Gratis' }}
+                                </span>
+                            @endif
                         </div>
-                        @if ($isHppLockedByPlan ?? false)
-                            <a href="{{ route('app.billing.paywall', ['reason' => 'plan_upgrade', 'feature' => 'hpp', 'tier' => 'pro_plus']) }}"
-                               class="px-2.5 py-0.5 rounded-full bg-white border border-[#EA580C] text-[#C2410C] text-[11px] font-normal shrink-0">
-                                Paket Pro+
-                            </a>
-                        @else
-                            <span class="px-2.5 py-0.5 rounded-full bg-[#EA580C] text-white text-[11px] font-normal shrink-0">
-                                {{ auth()->user()->isProActive() ? (auth()->user()->isTrialUnlockActive() ? 'Trial 7 Hari' : auth()->user()->planTierLabel().' Aktif') : 'Gratis '.($freeQuotaLimit ?? 3).'x Simpan' }}
-                            </span>
+
+                        @if ($canAccessHppDetail ?? false)
+                            <button type="submit"
+                                    name="after_save"
+                                    value="hpp"
+                                    :disabled="categories.length === 0 || !selectedCategory"
+                                    :class="(categories.length === 0 || !selectedCategory) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#FFEDD5] cursor-pointer'"
+                                    class="w-full h-10 px-3.5 rounded-xl bg-white border border-[#EA580C] text-[#C2410C] text-xs sm:text-sm font-normal inline-flex items-center justify-center gap-1.5 transition">
+                                <span>Simpan &amp; Tambah Rincian HPP</span>
+                                <span>-&gt;</span>
+                            </button>
                         @endif
                     </div>
 

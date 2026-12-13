@@ -184,6 +184,7 @@ class LandingController extends Controller
     {
         $urls = [
             url('/'),
+            url('/tutorial'),
             url('/docs'),
             url('/kebijakan-privasi'),
             url('/syarat-ketentuan'),

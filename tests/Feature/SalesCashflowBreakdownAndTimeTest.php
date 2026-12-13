@@ -527,4 +527,91 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
 
         $this->assertSame('Minuman Segar', $prodA1->fresh()->category);
     }
+
+    public function test_subscribed_merchant_has_instant_hpp_button_when_adding_menu(): void
+    {
+        $proMaxUser = User::query()->create([
+            'name' => 'Owner Pro Max',
+            'whatsapp_number' => '6281333000111',
+            'plan_status' => PlanStatus::Pro,
+            'plan_tier' => User::PLAN_TIER_PRO_MAX,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+
+        $store = BusinessProfile::query()->create([
+            'user_id' => $proMaxUser->id,
+            'business_name_optional' => 'Yola Food',
+            'is_default' => true,
+        ]);
+        \App\Models\MenuCategory::query()->create([
+            'business_profile_id' => $store->id,
+            'name' => 'Cemilan',
+            'sort_order' => 1,
+        ]);
+
+        // 1. Subscribed Pro Max user sees direct "Simpan & Tambah Rincian HPP ->" button in Tambah Menu
+        $this->actingAs($proMaxUser)
+            ->get(route('app.products.index'))
+            ->assertOk()
+            ->assertSee('Simpan &amp; Tambah Rincian HPP', false)
+            ->assertSee('name="after_save"', false);
+
+        // 2. Submitting with after_save=hpp saves menu and redirects straight to Rincian HPP Lengkap (from=index)
+        $response = $this->actingAs($proMaxUser)->post(route('app.products.store'), [
+            'business_profile_id' => $store->id,
+            'name' => 'Wonton Chili Oil',
+            'category' => 'Cemilan',
+            'offline_price_idr' => 20000,
+            'after_save' => 'hpp',
+        ]);
+
+        $product = Product::query()
+            ->where('business_profile_id', $store->id)
+            ->where('name', 'Wonton Chili Oil')
+            ->firstOrFail();
+
+        $response->assertRedirect(route('app.products.hpp.edit', [
+            'product' => $product,
+            'from' => 'index',
+        ]));
+
+        // 3. Pro (base tier, without Pro+ / Trial) sees Paket Pro+ lock and posting after_save=hpp routes to paywall safely
+        $proBaseUser = User::query()->create([
+            'name' => 'Owner Pro Base',
+            'whatsapp_number' => '6281333000222',
+            'plan_status' => PlanStatus::Pro,
+            'plan_tier' => User::PLAN_TIER_PRO,
+            'pro_expires_at' => now()->addMonth(),
+        ]);
+        $baseStore = BusinessProfile::query()->create([
+            'user_id' => $proBaseUser->id,
+            'business_name_optional' => 'Warung Base',
+            'is_default' => true,
+        ]);
+        \App\Models\MenuCategory::query()->create([
+            'business_profile_id' => $baseStore->id,
+            'name' => 'Utama',
+            'sort_order' => 1,
+        ]);
+
+        $this->actingAs($proBaseUser)
+            ->get(route('app.products.index'))
+            ->assertOk()
+            ->assertSee('Paket Pro+')
+            ->assertDontSee('name="after_save"', false);
+
+        $this->actingAs($proBaseUser)
+            ->post(route('app.products.store'), [
+                'business_profile_id' => $baseStore->id,
+                'name' => 'Nasi Goreng',
+                'category' => 'Utama',
+                'offline_price_idr' => 18000,
+                'after_save' => 'hpp',
+            ])
+            ->assertRedirect(route('app.billing.paywall', [
+                'reason' => 'plan_upgrade',
+                'feature' => \App\Services\Billing\EntitlementService::FEATURE_HPP,
+                'tier' => User::PLAN_TIER_PRO_PLUS,
+            ]));
+    }
 }

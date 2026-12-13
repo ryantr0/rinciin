@@ -62,9 +62,8 @@ return [
         'admin_require_2fa' => (bool) env('ADMIN_REQUIRE_2FA', false),
         'support_whatsapp' => env('SUPPORT_WHATSAPP', '6281998640246'),
         'support_whatsapp_display' => env('SUPPORT_WHATSAPP_DISPLAY', '+62 819-9864-0246'),
-        'community_wa_group_url' => env('RINCIIN_COMMUNITY_WA_GROUP_URL', ''),
-        'community_facebook_url' => env('RINCIIN_COMMUNITY_FACEBOOK_URL', ''),
-        'community_threads_url' => env('RINCIIN_COMMUNITY_THREADS_URL', ''),
+        'community_wa_group_url' => env('RINCIIN_COMMUNITY_WA_GROUP_URL', 'https://chat.whatsapp.com/J1Fqrc3JsdR7O1TzcUm1FV?s=hd&p=i&iam=2'),
+        'community_facebook_url' => env('RINCIIN_COMMUNITY_FACEBOOK_URL', 'https://web.facebook.com/groups/1118736307859277/?ref=share&mibextid=wwXIfr&rdid=7bSh9ZFDbLpCvvri&share_url=https%3A%2F%2Fweb.facebook.com%2Fshare%2Fg%2F18yFK9ASDh%2F%3Fmibextid%3DwwXIfr%26_rdc%3D1%26_rdr'),
         'seo_default_image' => env('SEO_DEFAULT_IMAGE', '/images/rinciin/rinciin-icon-512.png'),
     ],
 ];

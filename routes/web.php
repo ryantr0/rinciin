@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\WhatsAppAuthController;
 use App\Http\Controllers\Public\DocsController;
 use App\Http\Controllers\Public\LandingController;
 use App\Http\Controllers\Public\SupportController;
+use App\Http\Controllers\Public\TutorialController;
 use App\Http\Controllers\Webhooks\QrisWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,7 +22,8 @@ Route::get('/status', [LandingController::class, 'status'])->name('system.status
 Route::get('/health', [LandingController::class, 'health'])->name('system.health');
 Route::get('/sitemap.xml', [LandingController::class, 'sitemap'])->name('system.sitemap');
 
-// Docs Hub, Legal & Pusat Bantuan UU PDP
+// Docs Hub, Tutorial, Legal & Pusat Bantuan UU PDP
+Route::get('/tutorial', [TutorialController::class, 'showPublic'])->name('tutorial');
 Route::get('/docs', [DocsController::class, 'index'])->name('docs.index');
 Route::get('/docs/cari', [DocsController::class, 'search'])->name('docs.search');
 Route::get('/docs/pencarian', [DocsController::class, 'searchPage'])->name('docs.search.page');
@@ -106,6 +108,7 @@ Route::prefix('app')
         Route::get('/langganan/riwayat', [BillingController::class, 'history'])->name('billing.history');
 
         // Profil Header & Multi-Profil Usaha
+        Route::get('/tutorial', [TutorialController::class, 'showInApp'])->name('tutorial');
         Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::get('/profil/detail', [ProfileController::class, 'editAccount'])->name('profile.detail');
         Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');

@@ -471,6 +471,16 @@
   background: #C2410C;
 }
 
+.rinciin-landing-nav.is-scrolled .rinciin-nav-tutorial {
+  background: #FFF7ED;
+  color: #C2410C;
+  border-color: #FED7AA;
+}
+
+.rinciin-landing-nav.is-scrolled .rinciin-nav-tutorial:hover {
+  background: #FFEDD5;
+}
+
 /* Smooth infinite marquee */
 .rinciin-marquee-mask {
   mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
@@ -1266,6 +1276,36 @@ html[data-rinciin-mode="dark"] [data-rinciin-app] button > span.rounded-full.bg-
     background-color: #0E0E11 !important;
     color: var(--rinciin-brand-text) !important;
     border-color: rgba(255, 255, 255, 0.22) !important;
+  }
+
+  html[data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-tutorial {
+    background: rgba(255, 255, 255, 0.20) !important;
+    border-color: rgba(255, 255, 255, 0.36) !important;
+    color: #FFFFFF !important;
+  }
+
+  html[data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-tutorial.is-active {
+    background: #FFFFFF !important;
+    border-color: #FFFFFF !important;
+    color: var(--rinciin-brand-text-strong) !important;
+  }
+
+  html[data-rinciin-theme="maximfood"] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-tutorial {
+    background: rgba(24, 24, 27, 0.08) !important;
+    border-color: rgba(24, 24, 27, 0.20) !important;
+    color: #18181B !important;
+  }
+
+  html[data-rinciin-theme="maximfood"] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-tutorial.is-active {
+    background: #18181B !important;
+    border-color: #18181B !important;
+    color: #FFFFFF !important;
+  }
+
+  html[data-rinciin-mode="dark"][data-rinciin-theme] [data-rinciin-app] header.rinciin-glass-pill .rinciin-header-tutorial.is-active {
+    background: #0E0E11 !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    color: var(--rinciin-brand-text) !important;
   }
 }
 

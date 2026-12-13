@@ -114,8 +114,22 @@
             </div>
         </div>
 
-        {{-- Right Column: Tampilan & Tema + Produk Bisnis Lainnya + Subscription Status + Logout --}}
+        {{-- Right Column: Tutorial + Tampilan & Tema + Produk Bisnis Lainnya + Subscription Status + Logout --}}
         <div class="lg:col-span-5 space-y-5">
+            <div class="bg-white rounded-3xl border border-[#FED7AA] p-5 sm:p-6 flex items-center justify-between gap-3">
+                <div class="space-y-0.5 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="font-normal text-base text-[#18181B]">Tutorial Pemakaian Rinciin</h3>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-normal bg-[#FFF7ED] text-[#C2410C] border border-[#FED7AA] shrink-0">6 Langkah</span>
+                    </div>
+                    <p class="text-xs text-[#71717A]">Panduan lengkap toko, HPP, hitung cepat 4 platform, penjualan &amp; arus kas.</p>
+                </div>
+                <a href="{{ route('app.tutorial') }}"
+                   class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-normal transition whitespace-nowrap shrink-0">
+                    <span>Buka Tutorial</span>
+                    <span>›</span>
+                </a>
+            </div>
             @php
                 $currentMode = $currentUser->resolvedAppearanceMode();
                 $currentTheme = $currentUser->resolvedThemeColor();

@@ -107,6 +107,12 @@
                     <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                     <span>Arus Kas</span>
                 </a>
+
+                <a href="{{ route('app.tutorial') }}"
+                   class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-medium transition {{ $activeMenu === 'tutorial' ? 'bg-white text-[#EA580C] shadow-sm' : 'text-white/90 hover:bg-white/15 hover:text-white' }}">
+                    <svg class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                    <span>Tutorial</span>
+                </a>
             </nav>
         </div>
 
@@ -176,9 +182,16 @@
                     <h1 class="font-medium text-[15px] sm:text-base lg:text-[17px] tracking-tight text-[#18181B] truncate">{{ $headerTitle }}</h1>
                 </div>
 
-                <div class="relative flex items-center shrink-0"
+                <div class="relative flex items-center gap-2 shrink-0"
                      x-data="{ openProfileMenu: false }"
                      @click.outside="openProfileMenu = false">
+                    {{-- Tombol Tutorial selalu tampil di Header Desktop & Mobile --}}
+                    <a href="{{ route('app.tutorial') }}"
+                       class="rinciin-header-tutorial inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full text-xs font-medium transition whitespace-nowrap shrink-0 {{ $activeMenu === 'tutorial' ? 'is-active bg-[#EA580C] text-white border border-[#EA580C]' : 'bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#C2410C] border border-[#FED7AA]' }}">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                        <span>Tutorial</span>
+                    </a>
+
                     {{-- Header Right: Ukuran avatar ringkas seperti awal + panah kecil sebagai tanda dropdown --}}
                     <button type="button"
                             @click="openProfileMenu = !openProfileMenu"
@@ -251,6 +264,14 @@
                         @endif
 
                         <div class="space-y-1">
+                            <a href="{{ route('app.tutorial') }}"
+                               class="w-full px-3 py-2.5 rounded-xl hover:bg-[#FFF7ED] text-sm font-normal text-[#18181B] flex items-center justify-between transition">
+                                <span class="flex items-center gap-2.5">
+                                    <svg class="w-4 h-4 text-[#EA580C]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                                    <span>Tutorial Rinciin</span>
+                                </span>
+                                <span class="text-xs text-[#71717A]">›</span>
+                            </a>
                             <a href="{{ route('app.profile.edit') }}"
                                class="w-full px-3 py-2.5 rounded-xl hover:bg-[#FFF7ED] text-sm font-normal text-[#18181B] flex items-center justify-between transition">
                                 <span class="flex items-center gap-2.5">
