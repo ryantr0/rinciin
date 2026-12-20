@@ -95,6 +95,8 @@ class ActionCenterService
 
         $standardUnitNames = CashflowUnit::query()->pluck('name')->map(fn ($n) => strtolower((string) $n))->all();
         $customUnitCandidates = CashflowEntry::query()
+            ->whereNotNull('unit_name')
+            ->where('unit_name', '!=', '')
             ->select('unit_name', DB::raw('COUNT(*) as total'))
             ->groupBy('unit_name')
             ->having('total', '>=', 5)

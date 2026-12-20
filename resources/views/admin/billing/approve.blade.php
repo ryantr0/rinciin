@@ -4,6 +4,8 @@
             <h2 class="text-lg font-normal text-[#18181B]">Konfirmasi Pembayaran Lunas Manual</h2>
             <div class="rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] p-4 space-y-1 text-xs">
                 <div>Tagihan: <span class="text-[#18181B]">{{ $subscription->invoice_code }}</span></div>
+                <div>Paket: <span class="text-[#18181B]">{{ $subscription->planDisplayLabel() }} ({{ (int) $subscription->duration_days }} hari)</span></div>
+                <div>Channel: <span class="text-[#18181B]">{{ strtoupper($subscription->gateway_provider) }} · {{ $subscription->channelLabel() }}</span></div>
                 <div>Merchant: <span class="text-[#18181B]">{{ $subscription->user?->displayName() }}</span> ({{ $subscription->user?->formattedWhatsapp() }})</div>
                 <div>Nominal: <span class="text-[#18181B] tabular-nums">@rupiah($subscription->amount_idr)</span></div>
             </div>
@@ -17,7 +19,7 @@
                 </div>
 
                 <button type="submit" class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal cursor-pointer">
-                    Aktifkan Pro 30 Hari Sekarang
+                    Aktifkan {{ $subscription->planDisplayLabel() }} ({{ (int) $subscription->duration_days }} Hari) Sekarang
                 </button>
             </form>
         </div>

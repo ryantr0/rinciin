@@ -3,6 +3,7 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import QRCode from 'qrcode';
 import Swal from 'sweetalert2';
+import Chart from 'chart.js/auto';
 import { initLandingMotion } from './landing-motion';
 
 Alpine.plugin(collapse);
@@ -444,6 +445,166 @@ function initRinciinAutoImageCompression() {
     });
 }
 
+const rinciinCharts = [];
+
+window.copyRinciinLink = async function (text, buttonEl) {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (e) {
+        const tmp = document.createElement('textarea');
+        tmp.value = text;
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+    }
+    if (buttonEl) {
+        const prev = buttonEl.textContent;
+        buttonEl.textContent = 'Tersalin!';
+        setTimeout(() => { buttonEl.textContent = prev; }, 1600);
+    }
+};
+
+function getAdsChartPalette() {
+    const root = document.documentElement;
+    const isDark = root.dataset.rinciinMode === 'dark';
+    const theme = root.dataset.rinciinTheme || 'shopeefood';
+    const brandColors = {
+        shopeefood: '#EA580C',
+        gofood: '#EE2737',
+        grabfood: '#00B14F',
+        maximfood: isDark ? '#FACC15' : '#CA8A04',
+    };
+    const brand = brandColors[theme] || '#EA580C';
+
+    return {
+        isDark,
+        brand,
+        brandBg: `${brand}24`,
+        text: isDark ? '#A1A1AA' : '#52525B',
+        grid: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.08)',
+        unique: isDark ? '#A1A1AA' : '#71717A',
+        signup: isDark ? '#4ADE80' : '#15803D',
+        paid: isDark ? '#38BDF8' : '#0284C7',
+    };
+}
+
+function initRinciinAdsCharts() {
+    while (rinciinCharts.length > 0) {
+        const old = rinciinCharts.pop();
+        old?.destroy();
+    }
+
+    const nodes = document.querySelectorAll('canvas[data-rinciin-ads-chart]');
+    if (nodes.length === 0) {
+        return;
+    }
+
+    const palette = getAdsChartPalette();
+
+    nodes.forEach((canvas) => {
+        const raw = canvas.getAttribute('data-chart-payload') || '{}';
+        let payload = {};
+        try {
+            payload = JSON.parse(raw);
+        } catch (e) {
+            return;
+        }
+
+        const chart = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: payload.labels || [],
+                datasets: [
+                    {
+                        label: 'Jumlah Klik',
+                        data: payload.clicks || [],
+                        borderColor: palette.brand,
+                        backgroundColor: palette.brandBg,
+                        fill: true,
+                        tension: 0.32,
+                        borderWidth: 2,
+                        pointRadius: 2.5,
+                        pointHoverRadius: 5,
+                    },
+                    {
+                        label: 'Klik Unik',
+                        data: payload.uniqueClicks || [],
+                        borderColor: palette.unique,
+                        borderDash: [5, 4],
+                        fill: false,
+                        tension: 0.32,
+                        borderWidth: 1.5,
+                        pointRadius: 1.5,
+                        pointHoverRadius: 4,
+                    },
+                    {
+                        label: 'Jumlah Daftar',
+                        data: payload.signups || [],
+                        borderColor: palette.signup,
+                        backgroundColor: palette.signup,
+                        fill: false,
+                        tension: 0.32,
+                        borderWidth: 2.2,
+                        pointRadius: 3,
+                        pointHoverRadius: 5.5,
+                    },
+                    {
+                        label: 'Bayar Pro',
+                        data: payload.paid || [],
+                        borderColor: palette.paid,
+                        backgroundColor: palette.paid,
+                        fill: false,
+                        tension: 0.32,
+                        borderWidth: 1.8,
+                        pointRadius: 2,
+                        pointHoverRadius: 4.5,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: palette.isDark ? '#18181B' : '#FFFFFF',
+                        titleColor: palette.isDark ? '#F4F4F5' : '#18181B',
+                        bodyColor: palette.isDark ? '#D4D4D8' : '#52525B',
+                        borderColor: palette.isDark ? '#27272A' : '#E4E4E7',
+                        borderWidth: 1,
+                        padding: 10,
+                    },
+                },
+                scales: {
+                    x: {
+                        ticks: { color: palette.text, maxRotation: 0, autoSkip: true, maxTicksLimit: 10 },
+                        grid: { display: false },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { color: palette.text, precision: 0 },
+                        grid: { color: palette.grid },
+                    },
+                },
+            },
+        });
+
+        rinciinCharts.push(chart);
+    });
+}
+
+window.addEventListener('rinciin-appearance-changed', () => {
+    initRinciinAdsCharts();
+});
+
 Alpine.start();
 initLandingMotion();
 initRinciinAutoImageCompression();
+initRinciinAdsCharts();

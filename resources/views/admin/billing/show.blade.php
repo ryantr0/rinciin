@@ -23,8 +23,9 @@
                 @if ($subscription->discount_idr > 0 || $subscription->promoCode)
                     <div class="flex justify-between gap-2"><span class="text-[#71717A]">Diskon Promo ({{ $subscription->promoCode?->code ?? 'PROMO' }})</span><span class="text-[#15803D] tabular-nums">-@rupiah($subscription->discount_idr)</span></div>
                 @endif
-                <div class="flex justify-between gap-2"><span class="text-[#71717A]">Gateway &amp; Channel</span><span>{{ strtoupper($subscription->gateway_provider) }} · {{ strtoupper($subscription->payment_method) }}</span></div>
-                <div class="flex justify-between gap-2"><span class="text-[#71717A]">Ref / Tx Gateway</span><span class="text-xs font-mono text-[#52525B]">{{ $subscription->gateway_transaction_id ?: ($subscription->gateway_reference ?: '-') }}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-[#71717A]">Paket &amp; Durasi</span><span class="text-[#18181B]">{{ $subscription->planDisplayLabel() }} ({{ (int) $subscription->duration_days }} hari)</span></div>
+                <div class="flex justify-between gap-2"><span class="text-[#71717A]">Gateway &amp; Channel</span><span class="text-right">{{ strtoupper($subscription->gateway_provider) }} · {{ $subscription->channelLabel() }}</span></div>
+                <div class="flex justify-between gap-2"><span class="text-[#71717A] shrink-0">Ref / Tx Gateway</span><span class="text-xs font-mono text-[#52525B] break-all min-w-0 text-right">{{ $subscription->gateway_transaction_id ?: ($subscription->gateway_reference ?: '-') }}</span></div>
                 <div class="flex justify-between gap-2"><span class="text-[#71717A]">Waktu Lunas</span><span>{{ $subscription->paid_at?->translatedFormat('d M Y H:i') ?? '-' }}</span></div>
                 @if ($subscription->verifiedByAdmin)
                     <div class="flex justify-between gap-2"><span class="text-[#71717A]">Diverifikasi Oleh</span><span>{{ $subscription->verifiedByAdmin->name }}</span></div>

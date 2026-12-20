@@ -115,6 +115,12 @@ class User extends Authenticatable
         'anonymized_at',
         'acquisition_source',
         'acquisition_source_other',
+        'marketing_link_id',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'attributed_at',
     ];
 
     protected $hidden = [
@@ -128,6 +134,7 @@ class User extends Authenticatable
         return [
             'whatsapp_verified_at' => 'datetime',
             'pro_expires_at' => 'datetime',
+            'attributed_at' => 'datetime',
             'trial_unlock_ends_at' => 'datetime',
             'upgrade_offer_starts_at' => 'datetime',
             'upgrade_offer_ends_at' => 'datetime',
@@ -146,6 +153,11 @@ class User extends Authenticatable
             'free_cashflow_used' => 'integer',
             'plan_status' => PlanStatus::class,
         ];
+    }
+
+    public function marketingLink(): BelongsTo
+    {
+        return $this->belongsTo(MarketingLink::class);
     }
 
     public function businessProfiles(): HasMany

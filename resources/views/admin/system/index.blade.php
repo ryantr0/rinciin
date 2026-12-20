@@ -45,8 +45,8 @@
                     <div class="space-y-1">
                         <label for="wa_api_key" class="block text-xs text-[#52525B]">API Key VexaHost Baru (Kosongkan jika tidak mengubah)</label>
                         <input id="wa_api_key" type="password" name="wa_api_key" class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm">
-                        @if (!empty($wa['api_key_masked']))
-                            <div class="text-[11px] text-[#71717A]">Tersimpan terenkripsi: {{ $wa['api_key_masked'] }}</div>
+                        @if (!empty($wa['masked_api_key']))
+                            <div class="text-[11px] text-[#71717A]">Tersimpan terenkripsi: {{ $wa['masked_api_key'] }}</div>
                         @endif
                     </div>
 
@@ -85,7 +85,11 @@
                             <div class="text-xs text-[#71717A]">Nomor yang sudah terdaftar tetap bisa login.</div>
                         </div>
                         @if (auth('admin')->user()?->isSuperadmin())
-                            <form method="POST" action="{{ route('admin.system.toggle-lock') }}">
+                            <form method="POST"
+                                  action="{{ route('admin.system.toggle-lock') }}"
+                                  data-swal-confirm="edit"
+                                  data-swal-title="{{ $isWaLocked ? 'Buka Kunci Pendaftaran WA Baru?' : 'Kunci Pendaftaran WA Baru?' }}"
+                                  data-swal-text="Perubahan berlaku seketika untuk seluruh calon pendaftar baru.">
                                 @csrf
                                 <button type="submit" class="h-9 px-3.5 rounded-xl text-xs cursor-pointer {{ $isWaLocked ? 'bg-[#DC2626] text-white' : 'bg-white border border-[#E4E4E7] text-[#18181B]' }}">
                                     {{ $isWaLocked ? 'Terkunci (Buka)' : 'Dibuka (Kunci)' }}
@@ -100,7 +104,11 @@
                             <div class="text-xs text-[#71717A]">User melihat halaman 503 rapi; Panel Admin tetap berjalan.</div>
                         </div>
                         @if (auth('admin')->user()?->isSuperadmin())
-                            <form method="POST" action="{{ route('admin.system.toggle-maintenance') }}">
+                            <form method="POST"
+                                  action="{{ route('admin.system.toggle-maintenance') }}"
+                                  data-swal-confirm="{{ $isMaintenanceMode ? 'edit' : 'delete' }}"
+                                  data-swal-title="{{ $isMaintenanceMode ? 'Matikan Mode Maintenance?' : 'Aktifkan Mode Maintenance?' }}"
+                                  data-swal-text="{{ $isMaintenanceMode ? 'Aplikasi user akan kembali normal.' : 'Seluruh user akan melihat halaman 503 sampai dimatikan kembali.' }}">
                                 @csrf
                                 <button type="submit" class="h-9 px-3.5 rounded-xl text-xs cursor-pointer {{ $isMaintenanceMode ? 'bg-[#DC2626] text-white' : 'bg-white border border-[#E4E4E7] text-[#18181B]' }}">
                                     {{ $isMaintenanceMode ? 'Aktif (Matikan)' : 'Normal (Aktifkan)' }}
@@ -124,7 +132,12 @@
                                 </div>
                                 <div class="text-[#52525B]">Alasan: {{ $req->reason }}</div>
                                 @if ($req->status === 'pending' && auth('admin')->user()?->isSuperadmin())
-                                    <form method="POST" action="{{ route('admin.system.pdp.process', $req) }}" class="flex flex-wrap gap-2 pt-2 border-t border-[#FECACA]">
+                                    <form method="POST"
+                                          action="{{ route('admin.system.pdp.process', $req) }}"
+                                          data-swal-confirm="delete"
+                                          data-swal-title="Proses Permintaan UU PDP?"
+                                          data-swal-text="Tindakan ini mengubah status tiket #{{ $req->id }} dan (jika disetujui) menganonimkan data user secara permanen."
+                                          class="flex flex-wrap gap-2 pt-2 border-t border-[#FECACA]">
                                         @csrf
                                         <input type="text" name="admin_note" value="Terverifikasi UU PDP" required class="flex-1 min-w-[140px] h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] text-xs">
                                         <button type="submit" name="action" value="approve" class="h-9 px-3 rounded-xl bg-[#DC2626] text-white cursor-pointer">Setujui Hapus</button>

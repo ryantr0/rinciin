@@ -32,6 +32,8 @@ class WebhookAdminController extends Controller
                     ->orWhereNull('processed_at')
                     ->orWhereIn('status', ['failed', 'ignored']);
             });
+        } elseif ($statusFilter === 'processed') {
+            $query->whereIn('status', ['processed', 'completed']);
         } elseif ($statusFilter !== 'semua' && $statusFilter !== '') {
             $query->where('status', $statusFilter);
         }
@@ -61,10 +63,8 @@ class WebhookAdminController extends Controller
         ]);
     }
 
-    public function show(PaymentWebhookLog $webhookLog): View
+    public function show(PaymentWebhookLog $webhookLog): RedirectResponse
     {
-        $webhookLog->load('subscription.user');
-
         return redirect()->route('admin.billing.webhooks', ['inspect' => $webhookLog->id]);
     }
 
@@ -80,6 +80,7 @@ class WebhookAdminController extends Controller
 
         $settled = 0;
         $checked = 0;
+        $failed = 0;
         $rateLimited = false;
 
         foreach ($pending as $subscription) {
@@ -90,10 +91,17 @@ class WebhookAdminController extends Controller
                     $settled++;
                 }
             } catch (MayarApiException $e) {
+                $failed++;
                 if ($e->isRateLimited()) {
                     $rateLimited = true;
                     break;
                 }
+            } catch (\Throwable $e) {
+                $failed++;
+                \Illuminate\Support\Facades\Log::warning('Admin batch reconcile failed for subscription.', [
+                    'subscription_id' => $subscription->id,
+                    'error' => $e->getMessage(),
+                ]);
             }
         }
 

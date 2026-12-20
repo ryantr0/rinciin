@@ -96,6 +96,10 @@ class CustomerCrmController extends Controller
         $name = trim($validated['name']);
         $slug = Str::slug($name);
 
+        if ($slug === '') {
+            return back()->withErrors(['name' => 'Nama tag harus mengandung huruf atau angka.'])->withInput();
+        }
+
         $tag = CustomerTag::query()->firstOrCreate(
             ['slug' => $slug],
             ['name' => $name, 'color_hex' => $validated['color_hex']]

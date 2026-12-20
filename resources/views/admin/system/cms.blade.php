@@ -3,6 +3,7 @@
         {{-- Demo Kalkulator Blur Config --}}
         <div id="demo" class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
             <h2 class="text-base font-normal text-[#18181B]">Konfigurasi Demo Kalkulator Blur (Landing Page D00 / M00)</h2>
+            @if (auth('admin')->user()?->isSuperadmin())
             <form method="POST" action="{{ route('admin.cms.demo.update') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                 @csrf @method('PUT')
                 <div class="space-y-1">
@@ -29,6 +30,11 @@
                     <button type="submit" class="h-11 px-4 rounded-xl bg-[#EA580C] text-white text-xs cursor-pointer">Simpan</button>
                 </div>
             </form>
+            @else
+                <div class="p-3.5 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#71717A]">
+                    Menu Demo: {{ $demoConfig['product_name'] ?? 'Ayam Geprek Sambal Matah' }} · HPP @rupiah($demoConfig['hpp_idr'] ?? 14000) · Offline @rupiah($demoConfig['offline_idr'] ?? 20000). Hanya Superadmin yang dapat mengubah konfigurasi ini.
+                </div>
+            @endif
         </div>
 
         {{-- Manajemen Insiden Halaman /status --}}
@@ -128,6 +134,7 @@
                         <span class="text-xs text-[#71717A]">Slug: {{ $editingArticle->slug }}</span>
                     </div>
 
+                    @if (auth('admin')->user()?->isSuperadmin())
                     <form method="POST" action="{{ route('admin.cms.docs.update', $editingArticle) }}" class="space-y-4">
                         @csrf @method('PUT')
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -169,6 +176,11 @@
 
                         <button type="submit" class="h-11 px-6 rounded-xl bg-[#EA580C] text-white text-sm cursor-pointer">Simpan Pembaruan Konten</button>
                     </form>
+                    @else
+                        <div class="p-4 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#71717A]">
+                            Pratinjau konten: {{ $editingArticle->summary }}. Perubahan artikel hanya dapat dilakukan oleh Superadmin.
+                        </div>
+                    @endif
                 </div>
             @endif
         </div>

@@ -43,6 +43,7 @@
                     <input id="audit_note" type="text" name="audit_note" value="{{ old('audit_note', $platform->audit_note) }}" class="w-full h-11 px-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm">
                 </div>
 
+                <input type="hidden" name="is_active" value="0">
                 <label class="flex items-center gap-2 text-xs text-[#52525B] cursor-pointer">
                     <input type="checkbox" name="is_active" value="1" {{ old('is_active', $platform->is_active) ? 'checked' : '' }} class="rounded text-[#EA580C]">
                     <span>Aktif di kalkulator merchant</span>

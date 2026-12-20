@@ -43,7 +43,11 @@
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-base font-normal text-[#18181B]">Daftar Failed Jobs ({{ $failedJobsCount }})</h2>
                     @if ($failedJobsCount > 0 && auth('admin')->user()?->isSuperadmin())
-                        <form method="POST" action="{{ route('admin.system.jobs.purge') }}">
+                        <form method="POST"
+                              action="{{ route('admin.system.jobs.purge') }}"
+                              data-swal-confirm="delete"
+                              data-swal-title="Bersihkan Semua Failed Job?"
+                              data-swal-text="Seluruh riwayat antrean gagal akan dihapus dari database.">
                             @csrf
                             <button type="submit" class="h-8 px-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-xs cursor-pointer">
                                 Bersihkan Semua Failed
@@ -58,7 +62,7 @@
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-mono text-[#18181B]">#{{ $job->id }} · {{ $job->queue }}</span>
                                 @if (auth('admin')->user()?->isSuperadmin())
-                                    <form method="POST" action="{{ route('admin.system.jobs.retry', $job->id) }}">
+                                    <form method="POST" action="{{ route('admin.system.jobs.retry', $job->uuid ?? $job->id) }}">
                                         @csrf
                                         <button type="submit" class="h-8 px-3 rounded-lg bg-[#EA580C] text-white cursor-pointer">Retry Job</button>
                                     </form>

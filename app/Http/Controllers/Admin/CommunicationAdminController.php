@@ -186,7 +186,7 @@ class CommunicationAdminController extends Controller
                             $u->whatsapp_number,
                             $u->plan_status->value,
                             optional($u->pro_expires_at)->toDateString() ?: '-',
-                            $u->referral_source ?: '-',
+                            $u->acquisitionSourceLabel(),
                             optional($u->last_login_at)->toDateTimeString() ?: '-',
                         ]);
                     }
@@ -259,7 +259,7 @@ class CommunicationAdminController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:120'],
-            'body' => ['required', 'string', 'max:500'],
+            'body' => ['required', 'string', 'max:350'],
             'tone' => ['required', 'in:info,warning,promo'],
             'target_plan' => ['required', 'in:all,free,pro'],
             'cta_label' => ['nullable', 'string', 'max:40'],

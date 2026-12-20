@@ -1,4 +1,4 @@
-<x-layouts.admin title="Riset Promo Manual User" activeTab="promo-research" headerTitle="Riset Promo &amp; Voucher Manual Merchant" :backUrl="route('admin.pricing.index')">
+<x-layouts.admin title="Riset Promo Manual User" activeTab="promo-research" headerTitle="Riset Promo & Voucher Manual Merchant" :backUrl="route('admin.pricing.index')">
     <div class="space-y-6">
         {{-- KPI Cards --}}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">

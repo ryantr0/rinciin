@@ -554,7 +554,8 @@ class SubscriptionBillingService
                         $minFullMonth = $now->copy()->addDays(30);
                         $newExpiry = $baseExpiry->greaterThan($minFullMonth) ? $baseExpiry : $minFullMonth;
                     } else {
-                        $newExpiry = $baseExpiry;
+                        $minFullMonth = $now->copy()->addDays(max(1, (int) $locked->duration_days));
+                        $newExpiry = $baseExpiry->greaterThan($minFullMonth) ? $baseExpiry : $minFullMonth;
                     }
 
                     $userUpdates['pro_expires_at'] = $newExpiry;

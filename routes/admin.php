@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\CommunicationAdminController;
 use App\Http\Controllers\Admin\CustomerAnalyticsController;
 use App\Http\Controllers\Admin\CustomerCrmController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MarketingLinkController;
 use App\Http\Controllers\Admin\MerchantController;
 use App\Http\Controllers\Admin\PricingEngineController;
 use App\Http\Controllers\Admin\PromoCodeController;
@@ -55,8 +56,9 @@ Route::middleware('admin.auth')->group(function (): void {
         Route::post('/merchant/{user}/tag/buat', [CustomerCrmController::class, 'storeTag'])->whereNumber('user')->name('merchants.tags.store');
         Route::post('/merchant/{user}/kirim-wa', [CustomerCrmController::class, 'sendPersonalWa'])->whereNumber('user')->name('merchants.wa.send');
 
-        // Intelijen Pelanggan
+        // Intelijen Pelanggan & Tracking Link Ads
         Route::get('/pelanggan/akuisisi', [CustomerAnalyticsController::class, 'acquisition'])->name('customers.acquisition');
+        Route::get('/pelanggan/link-ads', [MarketingLinkController::class, 'index'])->name('customers.links.index');
         Route::get('/pelanggan/segmen', [CustomerAnalyticsController::class, 'segments'])->name('customers.segments');
         Route::get('/pelanggan/boncos', [CustomerAnalyticsController::class, 'boncosMonitor'])->name('customers.boncos');
 
@@ -99,6 +101,12 @@ Route::middleware('admin.auth')->group(function (): void {
         // Rute Khusus Superadmin (Keputusan Finansial, Penghapusan PDP, Infrastruktur & Tim)
         Route::middleware('admin.super')->group(function (): void {
             Route::delete('/merchant/{user}/hapus-pdp', [MerchantController::class, 'destroyPdp'])->whereNumber('user')->name('merchants.pdp-delete');
+
+            Route::post('/pelanggan/link-ads', [MarketingLinkController::class, 'store'])->name('customers.links.store');
+            Route::get('/pelanggan/link-ads/{marketingLink}/ubah', [MarketingLinkController::class, 'edit'])->whereNumber('marketingLink')->name('customers.links.edit');
+            Route::put('/pelanggan/link-ads/{marketingLink}', [MarketingLinkController::class, 'update'])->whereNumber('marketingLink')->name('customers.links.update');
+            Route::post('/pelanggan/link-ads/{marketingLink}/toggle', [MarketingLinkController::class, 'toggle'])->whereNumber('marketingLink')->name('customers.links.toggle');
+            Route::delete('/pelanggan/link-ads/{marketingLink}', [MarketingLinkController::class, 'destroy'])->whereNumber('marketingLink')->name('customers.links.destroy');
 
             Route::put('/mesin-harga/platform/{platform}', [PricingEngineController::class, 'updatePlatform'])->whereNumber('platform')->name('pricing.platform.update');
             Route::post('/mesin-harga/campaign', [PricingEngineController::class, 'storeCampaign'])->name('pricing.campaign.store');

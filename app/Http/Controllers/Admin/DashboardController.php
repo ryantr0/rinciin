@@ -111,8 +111,10 @@ class DashboardController extends Controller
             ->where('plan_status', PlanStatus::Pro)
             ->where('is_partner', false)
             ->where(fn ($q) => $q->whereNull('pro_expires_at')->orWhere('pro_expires_at', '>', now()))
-            ->count();
-        $estimatedMrr = $paidActiveUsers * $entitlement->subscriptionPriceIdr();
+            ->get(['id', 'plan_status', 'plan_tier']);
+        $estimatedMrr = (int) $paidActiveUsers->sum(
+            fn (User $u): int => $entitlement->planMonthlyPriceIdr($u->resolvedPlanTier())
+        );
 
         $pendingQrisQueue = Subscription::query()
             ->with(['user.businessProfiles'])
@@ -187,8 +189,22 @@ class DashboardController extends Controller
 
         if (config('queue.default') !== 'sync') {
             SendWhatsAppNotificationJob::dispatch($user->whatsapp_number, $message, 'reminder', $user->id, $adminId);
+            $flashKey = 'success';
+            $flashMsg = "Pengingat WhatsApp dijadwalkan untuk {$user->displayName()}.";
         } else {
             SendWhatsAppNotificationJob::dispatchSync($user->whatsapp_number, $message, 'reminder', $user->id, $adminId);
+            $lastLog = \App\Models\WhatsappMessageLog::query()
+                ->where('user_id', $user->id)
+                ->where('message_type', 'reminder')
+                ->latest('id')
+                ->first();
+            if ($lastLog && $lastLog->status === 'failed') {
+                $flashKey = 'error';
+                $flashMsg = 'Gagal mengirim pengingat WhatsApp: '.($lastLog->error_message ?: 'cek Log Pesan WA.');
+            } else {
+                $flashKey = 'success';
+                $flashMsg = "Pengingat WhatsApp berhasil dikirim ke {$user->displayName()}.";
+            }
         }
 
         AdminAuditLog::query()->create([
@@ -205,6 +221,6 @@ class DashboardController extends Controller
 
         ActionCenterService::invalidate();
 
-        return back()->with('success', "Pengingat WhatsApp berhasil dikirim ke {$user->displayName()}.");
+        return back()->with($flashKey, $flashMsg);
     }
 }

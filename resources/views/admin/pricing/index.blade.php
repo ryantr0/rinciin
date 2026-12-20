@@ -88,7 +88,11 @@
                 );
                 const res = await fetch('{{ route('admin.pricing.simulate') }}', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
                     body: JSON.stringify({
                         hpp_idr: this.simHpp,
                         offline_idr: this.simOffline,
@@ -96,9 +100,10 @@
                         campaign_ids: this.simCampaigns.filter(id => allowed.has(id))
                     })
                 });
-                const json = await res.json();
+                let json = {};
+                try { json = await res.json(); } catch (e) { json = {}; }
                 if (!res.ok) {
-                    this.simError = json.message || 'Gagal menghitung simulasi.';
+                    this.simError = json.message || 'Gagal menghitung simulasi. Pastikan HPP dan harga offline valid.';
                     return;
                 }
                 this.simResult = json.result;
@@ -212,10 +217,12 @@
                                 <div class="flex items-center gap-2">
                                     <span class="text-[11px] text-[#71717A]">Dicek {{ $pl->last_audited_at?->translatedFormat('d M') ?? '-' }}</span>
                                     <span class="px-2.5 py-1 rounded-full text-[11px] bg-[#FFF7ED] text-[#C2410C]">{{ $pl->is_active ? 'Aktif' : 'Nonaktif' }}</span>
-                                    <a href="{{ route('admin.pricing.platform.edit', $pl) }}"
-                                       class="inline-flex items-center h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs">
-                                        Ubah Tarif
-                                    </a>
+                                    @if (auth('admin')->user()?->isSuperadmin())
+                                        <a href="{{ route('admin.pricing.platform.edit', $pl) }}"
+                                           class="inline-flex items-center h-9 px-3 rounded-xl bg-white border border-[#E4E4E7] hover:border-[#EA580C] text-xs">
+                                            Ubah Tarif
+                                        </a>
+                                    @endif
                                 </div>
                             </div>
                         @endforeach
@@ -288,10 +295,16 @@
                                                     @endif
                                                 </div>
                                             </div>
-                                            <a href="{{ route('admin.pricing.campaign.edit', $camp) }}"
-                                               class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] {{ $camp->is_mandatory ? 'bg-[#EA580C] text-white' : 'bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#EA580C]' }}">
-                                                {{ $camp->is_mandatory ? 'Wajib' : 'Ubah' }}
-                                            </a>
+                                            @if (auth('admin')->user()?->isSuperadmin())
+                                                <a href="{{ route('admin.pricing.campaign.edit', $camp) }}"
+                                                   class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] {{ $camp->is_mandatory ? 'bg-[#EA580C] text-white' : 'bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#EA580C]' }}">
+                                                    {{ $camp->is_mandatory ? 'Wajib' : 'Ubah' }}
+                                                </a>
+                                            @else
+                                                <span class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] bg-[#F4F4F5] text-[#52525B]">
+                                                    {{ $camp->is_mandatory ? 'Wajib' : 'Lihat' }}
+                                                </span>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>
@@ -325,12 +338,18 @@
                         </div>
                         <div class="flex flex-wrap gap-2">
                             @foreach ($customUnitCandidates as $cand)
-                                <form method="POST" action="{{ route('admin.pricing.units.promote') }}" class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-[#FED7AA] text-xs">
-                                    @csrf
-                                    <input type="hidden" name="unit_name" value="{{ $cand->unit_name }}">
-                                    <span>{{ $cand->unit_name }} ({{ $cand->total }}x)</span>
-                                    <button type="submit" class="px-2.5 py-0.5 rounded-lg bg-[#EA580C] text-white cursor-pointer">Jadikan Standar</button>
-                                </form>
+                                    @if (auth('admin')->user()?->isSuperadmin())
+                                        <form method="POST" action="{{ route('admin.pricing.units.promote') }}" class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-[#FED7AA] text-xs">
+                                            @csrf
+                                            <input type="hidden" name="unit_name" value="{{ $cand->unit_name }}">
+                                            <span>{{ $cand->unit_name }} ({{ $cand->total }}x)</span>
+                                            <button type="submit" class="px-2.5 py-0.5 rounded-lg bg-[#EA580C] text-white cursor-pointer">Jadikan Standar</button>
+                                        </form>
+                                    @else
+                                        <span class="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-[#FED7AA] text-xs">
+                                            {{ $cand->unit_name }} ({{ $cand->total }}x)
+                                        </span>
+                                    @endif
                             @endforeach
                         </div>
                     </div>

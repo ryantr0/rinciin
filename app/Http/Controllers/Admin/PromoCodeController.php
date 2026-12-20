@@ -38,7 +38,7 @@ class PromoCodeController extends Controller
             'label' => trim($validated['label']),
             'discount_type' => $validated['discount_type'],
             'discount_value' => (int) $validated['discount_value'],
-            'max_uses' => $validated['max_uses'] !== null && $validated['max_uses'] !== '' ? (int) $validated['max_uses'] : null,
+            'max_uses' => isset($validated['max_uses']) && $validated['max_uses'] !== '' ? (int) $validated['max_uses'] : null,
             'used_count' => 0,
             'is_active' => true,
             'expires_at' => ! empty($validated['expires_at']) ? $validated['expires_at'] : null,

@@ -30,6 +30,7 @@ class BillingAdminController extends Controller
     {
         $statusFilter = (string) $request->query('status', 'semua');
         $gatewayFilter = (string) $request->query('gateway', 'semua');
+        $channelFilter = (string) $request->query('channel', 'semua');
         $search = trim((string) $request->query('q', ''));
 
         $query = Subscription::query()->with(['user.businessProfiles', 'verifiedByAdmin', 'promoCode']);
@@ -46,6 +47,10 @@ class BillingAdminController extends Controller
 
         if ($gatewayFilter !== 'semua' && $gatewayFilter !== '') {
             $query->where('gateway_provider', $gatewayFilter);
+        }
+
+        if ($channelFilter !== 'semua' && $channelFilter !== '') {
+            $query->where('payment_method', $channelFilter);
         }
 
         if ($search !== '') {
@@ -81,6 +86,8 @@ class BillingAdminController extends Controller
             'subscriptions' => $subscriptions,
             'statusFilter' => $statusFilter,
             'gatewayFilter' => $gatewayFilter,
+            'channelFilter' => $channelFilter,
+            'channelCatalog' => \App\Services\Billing\Mayar\MayarPaymentChannels::catalog(),
             'search' => $search,
             'monthRevenue' => $monthRevenue,
             'paidCount' => Subscription::query()->where('status', SubscriptionStatus::Paid)->count(),
@@ -114,6 +121,7 @@ class BillingAdminController extends Controller
             ->where('plan_status', PlanStatus::Pro)
             ->where('is_partner', false)
             ->whereNull('anonymized_at')
+            ->whereNull('blocked_at')
             ->where(fn ($q) => $q->whereNull('pro_expires_at')->orWhere('pro_expires_at', '>', now()))
             ->get(['id', 'plan_status', 'plan_tier']);
 
@@ -123,11 +131,12 @@ class BillingAdminController extends Controller
             ->where('plan_status', PlanStatus::Pro)
             ->where('is_partner', true)
             ->whereNull('anonymized_at')
+            ->whereNull('blocked_at')
             ->where(fn ($q) => $q->whereNull('pro_expires_at')->orWhere('pro_expires_at', '>', now()))
             ->count();
 
         $mrrIdr = (int) $activePaidUserModels->sum(
-            fn (User $u): int => $entitlement->planMonthlyPriceIdr($u->plan_tier ?: User::PLAN_TIER_PRO)
+            fn (User $u): int => $entitlement->planMonthlyPriceIdr($u->resolvedPlanTier())
         );
         $arrIdr = $mrrIdr * 12;
 
@@ -294,7 +303,7 @@ class BillingAdminController extends Controller
             'subscription_price_idr' => ['required', 'integer', 'min:1000', 'max:1000000'],
             'pro_plus_price_idr' => ['nullable', 'integer', 'min:1000', 'max:2000000'],
             'pro_max_price_idr' => ['nullable', 'integer', 'min:1000', 'max:5000000'],
-            'free_calc_quota' => ['required', 'integer', 'min:0', 'max:20'],
+            'free_calc_quota' => ['required', 'integer', 'min:1', 'max:20'],
             'active_qris_gateway' => ['required', 'in:manual_static,mayar,midtrans,xendit'],
         ]);
 
@@ -342,7 +351,8 @@ class BillingAdminController extends Controller
         $billing->markAsPaid(
             $subscription,
             Auth::guard('admin')->user(),
-            $note
+            $note,
+            $request->ip()
         );
 
         ActionCenterService::invalidate();

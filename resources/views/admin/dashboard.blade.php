@@ -101,7 +101,7 @@
                                 <div class="min-w-0 space-y-0.5">
                                     <div class="flex items-center gap-2 flex-wrap">
                                         <span class="text-sm text-[#18181B]">{{ $sub->invoice_code }}</span>
-                                        <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] text-[#52525B]">{{ strtoupper($sub->gateway_provider) }}</span>
+                                        <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] text-[#52525B]">{{ strtoupper($sub->gateway_provider) }} · {{ $sub->channelLabel() }}</span>
                                         @if ($sub->user_claimed_paid_at)
                                             <span class="px-2 py-0.5 rounded-full bg-[#DC2626] text-white text-[10px]">User Klaim Bayar</span>
                                         @endif

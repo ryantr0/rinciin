@@ -34,6 +34,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'webhooks/qris/*',
         ]);
 
+        $middleware->web(append: [
+            \App\Http\Middleware\CaptureMarketingAttribution::class,
+        ]);
+
         $middleware->alias([
             'active.profile' => EnsureActiveBusinessProfile::class,
             'pro.active' => EnsureProSubscription::class,

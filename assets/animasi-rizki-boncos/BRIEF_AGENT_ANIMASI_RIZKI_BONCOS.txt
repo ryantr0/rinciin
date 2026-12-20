@@ -1,0 +1,61 @@
+BRIEF PRODUKSI VIDEO ANIMASI VERTIKAL RINCIIN (SIAP LEMPAR KE AGENT VIDEO)
+
+Brand / Produk: Rinciin (rinciin.com | @rinciin_id)
+Judul Video: Rizki Boncos 200 Ribu
+Format Video: Cerita lepas satuan (TANPA Episode / Part bersambung), 9:16 vertikal (1080x1920), 30 fps, durasi 75-80 detik untuk TikTok, Instagram Reels, dan YouTube Shorts.
+Gaya Visual: Animasi 2D kartun stickman kampung referensi YouTube zVM_YZ95-9g (@cerita_bangry) dengan subtitle karaoke putih tebal outline hitam + sorot kuning/merah di area aman bawah layar.
+
+ATURAN WAJIB KEBERSIHAN KONTEN:
+- DILARANG menampilkan angka persen (%) di dialog, teks layar, maupun caption.
+- DILARANG menulis "Episode", "Eps", atau "Part".
+- DILARANG menyebut atau mengklaim "3x gratis" atau emoji.
+- Wajib memakai tampilan screenshot mobile asli rinciin.com yang sudah dilampirkan (jangan menggambar ulang UI palsu).
+- Angka tetap memakai framing estimasi / perkiraan sesuai hitungan mesin Rinciin.
+
+DAFTAR ASET VISUAL ASLI TERLAMPIR (D:\Project - Rinciin\assets\animasi-rizki-boncos\):
+1. 01-detail-menu-bakso-komplit.png
+   -> Dipakai di Beat 2 / awal Beat 3 saat menjelaskan modal warung Bakso Komplit: Harga Offline Rp 20.000, Perkiraan Modal HPP Rp 15.000 (bahan bakso, mie, tahu, kuah + kemasan mangkok bowl), Laba Bersih Offline +Rp 5.000.
+2. 02-form-hitung-cepat-shopee-premium.png
+   -> Dipakai di Beat 3 saat Bang Bima buka Hitung Cepat Harga Jual: menu Bakso Komplit (Rp 20.000), pilih platform ShopeeFood, centang Potongan Platform Wajib + Paket Subsidi Eksklusif Premium+.
+3. 03-hasil-alarm-boncos-20000.png
+   -> Dipakai di Beat 4 (klimaks fakta): menunjukkan saat harga aplikasi disamakan Rp 20.000 dengan harga warung offline, potongan wajib -Rp 5.000 dan paket subsidi -Rp 4.800 membuat estimasi uang cair hanya Rp 10.200 -> muncul kartu merah "Alarm Boncos" rugi sekitar -Rp 4.800 per porsi.
+4. 04-hasil-harga-aman-premium-37500.png
+   -> Dipakai di Beat 6: solusi simulasi harga aman dari rinciin.com jika tetap ikut Paket Subsidi Eksklusif Premium+ -> Estimasi Harga Jual Rp 37.500 (uang cair Rp 20.125, perkiraan untung bersih +Rp 5.125/porsi).
+5. 05-hasil-harga-aman-wajib-27000.png
+   -> Dipakai di Beat 6 (perbandingan): solusi simulasi jika potongan wajib saja tanpa paket promo -> Estimasi Harga Jual Rp 27.000 (uang cair Rp 20.250, perkiraan untung bersih +Rp 5.250/porsi).
+6. logos/rinciin-logo-horizontal.png & logos/shopeefood_full.png
+   -> Logo resmi Rinciin dan ShopeeFood bila perlu diletakkan di sudut/banner.
+
+PEMERAN & LATAR:
+- Rizki: pemuda baru buka bakso online hari pertama (kaus oranye tua + celemek hitam), awalnya bangga pamer orderan di depan dandang bakso & papan menu "Bakso Komplit Rp 20.000", akhirnya pucat kebiruan melotot saat sadar tekor sekitar Rp 200 ribu.
+- Bang Bima: senior usaha kuliner (kacamata + kaus polo navy), tenang, membawa HP yang membuka UI rinciin.com.
+- Narator: suara cepat & netral mengantar alur cerita.
+
+RANGKAIAN ADEGAN & AUDIO (75-80 DETIK):
+- [0:00 - 0:06] Beat 1 (Hook): Close-up HP Rizki notif orderan masuk ShopeeFood (WAJIB pakai SFX nyata notifikasi orderan masuk Shopee Partner bertubi-tubi agar realistis), tarik kamera ke Rizki joget bangga di depan dandang bakso & papan harga Rp 20.000.
+  Narator: "Hari pertama buka bakso online, orderan Rizki langsung ludes empat puluh dua porsi! Tapi pas malam tutup kas, kok dia malah boncos sekitar dua ratus ribu?!"
+- [0:06 - 0:18] Beat 2: Wide shot warung bakso. Bang Bima masuk bawa es teh, lihat Rizki bangga di samping tumpukan struk (+ opsional popup 01-detail-menu-bakso-komplit.png).
+  Rizki: "Liat nih Bang Bima! Baru hari pertama buka ojol, bakso gua langsung laku empat puluh dua porsi! Omzet hari ini udah delapan ratus empat puluh ribu!"
+  Bang Bima: "Wih rame bener hari pertama! Di warung harga dua puluh ribu kan, modal bahan sama mangkok kemasannya perkiraan lima belas ribuan ya. Terus di aplikasi lu pasang harga berapa, Ki?"
+- [0:18 - 0:31] Beat 3: Rizki nyengir pede menunjuk papan menu Rp 20.000. Bang Bima serius lalu buka 02-form-hitung-cepat-shopee-premium.png di HP.
+  Rizki: "Ya gua samain dua puluh ribu kayak harga warung offline gua Bang, biar pembeli gak kaget mahal! Sekalian gua centang paket subsidi eksklusif biar toko baru langsung rame!"
+  Narator: "Ternyata Rizki memakai harga yang sama persis dengan warung offline-nya. Tanpa mikir dua kali, Bang Bima langsung buka kalkulator Rinciin di HP."
+- [0:31 - 0:54] Beat 4 (Klimaks Fakta): Full-screen menampilkan 03-hasil-alarm-boncos-20000.png (zoom perlahan ke angka potongan wajib -Rp 5.000, subsidi -Rp 4.800, uang cair Rp 10.200, modal HPP -Rp 15.000, dan kotak merah Alarm Boncos -Rp 4.800).
+  Bang Bima: "Liat itungan estimasi di Rinciin! Di warung dua puluh ribu emang masih dapet untung sekitar lima ribuan, tapi di aplikasi kepotong wajib lima ribu sama subsidi sekitar empat ribu delapan ratus! Uang yang cair ke lu tinggal sepuluh ribu dua ratusan, Ki! Padahal perkiraan modal bakso sama kemasannya aja sekitar lima belas ribu!"
+- [0:54 - 1:06] Beat 5: Close-up muka Rizki pucat kebiruan (SFX: DUNG!), muncul hitungan besar: Perkiraan Modal Rp 630.000 vs Estimasi Cair Rp 428.400 = Boncos -Rp 201.600 (sekitar Rp 200 ribuan).
+  Bang Bima: "Tiap satu porsi bakso keluar, lu malah tekor sekitar empat ribu delapan ratus! Kaliin empat puluh dua porsi tadi, perkiraan modal lu keluar enam ratus tiga puluh ribu, cairnya cuma sekitar empat ratus dua puluh delapan ribu. Day one lu boncos sekitar dua ratus ribuan!"
+  Rizki: "Lah... pantesan duit belanja daging buat besok pas gua itung kok malah kurang dua ratus ribu..."
+- [1:06 - 1:18] Beat 6 (Solusi + Ending): Tampilkan 04-hasil-harga-aman-premium-37500.png dan 05-hasil-harga-aman-wajib-27000.png berdampingan/bergantian, ditutup Rizki lemas menyandar di sebelah dandang bakso.
+  Bang Bima: "Nih perkiraan harga aman dari Rinciin biar untungnya tetep lima ribuan kayak warung offline: kalau ikut subsidi estimasi di tiga tujuh lima ratus, kalau tanpa promo di dua tujuh ribuan. Jadi besok mau cek Rinciin dulu sebelum buka aplikasi, atau mau lanjut nombok dua ratus ribu lagi?"
+
+JUDUL UPLOAD: Rizki Boncos 200 Ribu
+CAPTION (@rinciin_id, tanpa emoji & tanpa %):
+Day one jualan bakso online langsung laku 42 porsi. Tapi pas malam tutup kas, Rizki malah boncos sekitar 200 ribu.
+
+Masalahnya klasik: pakai harga jual yang sama persis dengan warung offline-nya (Rp 20.000), lalu ikut paket subsidi promo tanpa cek perkiraan potongan platform dan modal bahan kemasan dulu.
+
+Pernah jualan di aplikasi pakai harga sama kayak warung offline juga? Cerita pengalaman lu di komentar.
+
+Sebelum pasang harga menu, cek dulu estimasi uang cair dan perkiraan untung bersihnya di rinciin.com (link di bio @rinciin_id), gratis buat dicoba.
+
+#rizkiboncos #ceritakampung #baksoonline #jualanonlinemakanan #hargawarung #umkmkuliner #rinciin

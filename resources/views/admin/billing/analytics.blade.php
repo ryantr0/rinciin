@@ -68,12 +68,15 @@
                 <h3 class="text-base font-normal text-[#18181B]">Metode Pembayaran Terlaris</h3>
                 <div class="space-y-2">
                     @forelse ($channelBreakdown as $ch)
-                        <div class="p-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between text-xs">
-                            <div>
-                                <span class="text-[#18181B] uppercase">{{ $ch->payment_method ?: 'qris' }}</span>
-                                <span class="text-[#71717A]">· {{ strtoupper($ch->gateway_provider) }}</span>
+                        <div class="p-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3 text-xs">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <x-billing.channel-badge :code="$ch->payment_method ?: 'qris'" />
+                                <div class="min-w-0">
+                                    <div class="text-[#18181B] truncate">{{ \App\Services\Billing\Mayar\MayarPaymentChannels::labelFor($ch->payment_method ?: 'qris') }}</div>
+                                    <div class="text-[10px] text-[#71717A]">{{ strtoupper($ch->gateway_provider) }}</div>
+                                </div>
                             </div>
-                            <span class="tabular-nums text-[#18181B]">{{ $ch->tx_count }} tx · @rupiah($ch->total_idr)</span>
+                            <span class="tabular-nums text-[#18181B] shrink-0">{{ $ch->tx_count }} tx · @rupiah($ch->total_idr)</span>
                         </div>
                     @empty
                         <div class="text-xs text-[#71717A]">Belum ada transaksi lunas.</div>

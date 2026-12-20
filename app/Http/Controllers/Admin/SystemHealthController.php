@@ -92,6 +92,7 @@ class SystemHealthController extends Controller
         }
 
         Artisan::call('queue:retry', ['id' => [$id]]);
+        \App\Services\Admin\ActionCenterService::invalidate();
 
         AdminAuditLog::query()->create([
             'actor_type' => 'admin',
@@ -116,6 +117,7 @@ class SystemHealthController extends Controller
 
         $count = (int) DB::table('failed_jobs')->count();
         Artisan::call('queue:flush');
+        \App\Services\Admin\ActionCenterService::invalidate();
 
         AdminAuditLog::query()->create([
             'actor_type' => 'admin',

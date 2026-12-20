@@ -7,7 +7,12 @@
                 Semua tindakan dicatat di Log Audit Admin.
             </p>
 
-            <form method="POST" action="{{ $meta['url'] }}" class="space-y-4">
+            <form method="POST"
+                  action="{{ $meta['url'] }}"
+                  data-swal-confirm="{{ $meta['danger'] ? 'delete' : 'edit' }}"
+                  data-swal-title="{{ $meta['title'] }}?"
+                  data-swal-text="Tindakan untuk {{ $merchant->displayName() }} akan langsung diterapkan dan tercatat di Log Audit Admin."
+                  class="space-y-4">
                 @csrf
                 @if ($meta['method'] === 'DELETE')
                     @method('DELETE')

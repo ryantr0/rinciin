@@ -3,8 +3,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Masuk Panel Admin - Rinciin</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <title>Masuk Panel Admin · Rinciin</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-[#FAFAFA] text-[#18181B] flex items-center justify-center p-4 font-sans antialiased">

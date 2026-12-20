@@ -173,6 +173,7 @@ class WhatsAppAuthController extends Controller
 
         $provisioned = $onboarding->findOrProvisionUser($phone62);
         $user = $provisioned['user'];
+        $isNewUser = (bool) ($provisioned['is_new'] ?? ($existingUser === null));
 
         $loginPatch = [
             'last_login_at' => now(),
@@ -183,6 +184,10 @@ class WhatsAppAuthController extends Controller
             $loginPatch['acquisition_source_other'] = $source === 'other' ? $sourceOther : null;
         }
         $user->forceFill($loginPatch)->save();
+
+        if ($isNewUser) {
+            app(\App\Services\Marketing\MarketingAttributionService::class)->attachToNewUser($request, $user);
+        }
 
         Auth::login($user, true);
         $request->session()->regenerate();

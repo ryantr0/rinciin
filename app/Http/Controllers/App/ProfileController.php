@@ -382,7 +382,7 @@ class ProfileController extends Controller
             return redirect()->route('app.calculator.index');
         }
 
-        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        \Illuminate\Support\Facades\Auth::guard('web')->logoutCurrentDevice();
         $request->session()->forget(['active_business_profile_id', 'impersonator_admin_id', 'impersonator_admin_name']);
 
         return redirect()->route('admin.merchants.index')->with('success', 'Keluar dari Mode Support Merchant.');

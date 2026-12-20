@@ -66,7 +66,7 @@ class CmsController extends Controller
             'slug' => ['nullable', 'string', 'max:80'],
             'section' => ['required', 'in:mulai,menu,akun,hukum'],
             'title' => ['required', 'string', 'max:140'],
-            'summary' => ['required', 'string', 'max:300'],
+            'summary' => ['required', 'string', 'max:255'],
             'version' => ['required', 'string', 'max:20'],
             'effective_date' => ['nullable', 'date'],
             'read_minutes' => ['required', 'integer', 'min:1', 'max:60'],
@@ -74,9 +74,10 @@ class CmsController extends Controller
             'is_published' => ['nullable', 'boolean'],
         ]);
 
-        $slug = Str::slug($validated['slug'] ?: $validated['title']);
+        $baseSlug = substr(Str::slug($validated['slug'] ?: $validated['title']), 0, 88);
+        $slug = $baseSlug !== '' ? $baseSlug : 'artikel-'.time();
         if (DocsArticle::query()->where('slug', $slug)->exists()) {
-            $slug .= '-'.time();
+            $slug = substr($slug, 0, 88).'-'.time();
         }
 
         $article = DocsArticle::query()->create([
@@ -100,7 +101,7 @@ class CmsController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:140'],
-            'summary' => ['required', 'string', 'max:300'],
+            'summary' => ['required', 'string', 'max:255'],
             'version' => ['required', 'string', 'max:20'],
             'effective_date' => ['nullable', 'date'],
             'read_minutes' => ['required', 'integer', 'min:1', 'max:60'],

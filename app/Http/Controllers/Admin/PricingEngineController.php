@@ -29,17 +29,21 @@ class PricingEngineController extends Controller
         $units = CashflowUnit::query()->orderBy('sort_order')->get();
 
         $unitUsage = CashflowEntry::query()
+            ->whereNotNull('unit_name')
+            ->where('unit_name', '!=', '')
             ->select('unit_name', DB::raw('COUNT(*) as total'))
             ->groupBy('unit_name')
             ->pluck('total', 'unit_name');
 
         $standardNames = $units->pluck('name')->map(fn ($n) => strtolower($n))->all();
         $customUnitCandidates = CashflowEntry::query()
+            ->whereNotNull('unit_name')
+            ->where('unit_name', '!=', '')
             ->select('unit_name', DB::raw('COUNT(*) as total'))
             ->groupBy('unit_name')
             ->orderByDesc('total')
             ->get()
-            ->filter(fn ($row) => ! in_array(strtolower($row->unit_name), $standardNames, true))
+            ->filter(fn ($row) => ! in_array(strtolower((string) $row->unit_name), $standardNames, true))
             ->values();
 
         $defaultPlatform = $platforms->first();
@@ -47,7 +51,14 @@ class PricingEngineController extends Controller
             ->where('is_active', true)
             ->filter(fn (Campaign $c) => $defaultPlatform && (int) $c->platform_id === (int) $defaultPlatform->id)
             ->filter(fn (Campaign $c) => $c->is_mandatory || $c->code === 'voucher_premium');
-        $defaultSim = $defaultPlatform ? $pricing->simulate(20000, 14000, $defaultPlatform, $defaultCampaigns) : null;
+        $defaultSim = null;
+        if ($defaultPlatform) {
+            try {
+                $defaultSim = $pricing->simulate(20000, 14000, $defaultPlatform, $defaultCampaigns);
+            } catch (\InvalidArgumentException) {
+                $defaultSim = null;
+            }
+        }
 
         return view('admin.pricing.index', [
             'platforms' => $platforms,
@@ -86,7 +97,7 @@ class PricingEngineController extends Controller
             'rounding_step_idr' => (int) $validated['rounding_step_idr'],
             'audit_note' => $validated['audit_note'] ?? null,
             'last_audited_at' => now()->toDateString(),
-            'is_active' => $request->boolean('is_active', true),
+            'is_active' => $request->boolean('is_active'),
         ]);
 
         AdminAuditLog::query()->create([
@@ -108,11 +119,11 @@ class PricingEngineController extends Controller
     {
         $validated = $request->validate([
             'platform_id' => ['required', 'integer', 'exists:platforms,id'],
-            'code' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_]+$/', 'unique:campaigns,code'],
-            'label' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'code' => ['required', 'string', 'max:40', 'regex:/^[a-z0-9_]+$/', 'unique:campaigns,code'],
+            'label' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:160'],
             'campaign_group' => ['required', Rule::in(array_keys(Campaign::groupOptions()))],
-            'exclusive_group' => ['nullable', 'string', 'max:80'],
+            'exclusive_group' => ['nullable', 'string', 'max:48'],
             'subsidy_idr' => ['required', 'integer', 'min:0', 'max:500000'],
             'promo_rate' => ['required', 'numeric', 'min:0', 'max:0.85'],
             'extra_commission_rate' => ['required', 'numeric', 'min:0', 'max:0.50'],
@@ -138,7 +149,7 @@ class PricingEngineController extends Controller
             'is_separate_ad_fee' => $request->boolean('is_separate_ad_fee'),
             'is_mandatory' => $request->boolean('is_mandatory'),
             'is_active' => $request->boolean('is_active', true),
-            'sort_order' => ((int) Campaign::query()->max('sort_order')) + 1,
+            'sort_order' => min(255, ((int) Campaign::query()->max('sort_order')) + 1),
         ]);
 
         AdminAuditLog::query()->create([
@@ -169,15 +180,16 @@ class PricingEngineController extends Controller
 
     public function updateCampaign(Request $request, Campaign $campaign): RedirectResponse
     {
+        $isMandatory = (bool) $campaign->is_mandatory;
         $validated = $request->validate([
-            'label' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'label' => ['required', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:160'],
             'campaign_group' => ['required', Rule::in(array_keys(Campaign::groupOptions()))],
-            'exclusive_group' => ['nullable', 'string', 'max:80'],
+            'exclusive_group' => ['nullable', 'string', 'max:48'],
             'subsidy_idr' => ['required', 'integer', 'min:0', 'max:500000'],
             'promo_rate' => ['required', 'numeric', 'min:0', 'max:0.85'],
-            'extra_commission_rate' => ['required', 'numeric', 'min:0', 'max:0.50'],
-            'ad_vat_rate' => ['required', 'numeric', 'min:0', 'max:0.50'],
+            'extra_commission_rate' => [$isMandatory ? 'nullable' : 'required', 'numeric', 'min:0', 'max:0.50'],
+            'ad_vat_rate' => [$isMandatory ? 'nullable' : 'required', 'numeric', 'min:0', 'max:0.50'],
             'deduct_before_commission' => ['nullable', 'boolean'],
             'is_separate_ad_fee' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
@@ -186,15 +198,15 @@ class PricingEngineController extends Controller
         $campaign->update([
             'label' => trim($validated['label']),
             'description' => $validated['description'] ?? null,
-            'campaign_group' => $validated['campaign_group'],
-            'exclusive_group' => trim((string) ($validated['exclusive_group'] ?? '')) ?: null,
+            'campaign_group' => $isMandatory ? $campaign->campaign_group : $validated['campaign_group'],
+            'exclusive_group' => $isMandatory ? $campaign->exclusive_group : (trim((string) ($validated['exclusive_group'] ?? '')) ?: null),
             'subsidy_idr' => (int) $validated['subsidy_idr'],
             'promo_rate' => (float) $validated['promo_rate'],
-            'extra_commission_rate' => (float) $validated['extra_commission_rate'],
-            'ad_vat_rate' => (float) $validated['ad_vat_rate'],
-            'deduct_before_commission' => $request->boolean('deduct_before_commission'),
-            'is_separate_ad_fee' => $request->boolean('is_separate_ad_fee'),
-            'is_active' => $request->boolean('is_active'),
+            'extra_commission_rate' => $isMandatory ? (float) $campaign->extra_commission_rate : (float) $validated['extra_commission_rate'],
+            'ad_vat_rate' => $isMandatory ? (float) $campaign->ad_vat_rate : (float) $validated['ad_vat_rate'],
+            'deduct_before_commission' => $isMandatory ? (bool) $campaign->deduct_before_commission : $request->boolean('deduct_before_commission'),
+            'is_separate_ad_fee' => $isMandatory ? (bool) $campaign->is_separate_ad_fee : $request->boolean('is_separate_ad_fee'),
+            'is_active' => $isMandatory ? true : $request->boolean('is_active'),
         ]);
 
         AdminAuditLog::query()->create([
@@ -255,12 +267,19 @@ class PricingEngineController extends Controller
             ? collect()
             : Campaign::query()->whereIn('id', $campaignIds)->get();
 
-        $sim = $pricing->simulate(
-            (int) $validated['offline_idr'],
-            (int) $validated['hpp_idr'],
-            $platform,
-            $selected
-        );
+        try {
+            $sim = $pricing->simulate(
+                (int) $validated['offline_idr'],
+                (int) $validated['hpp_idr'],
+                $platform,
+                $selected
+            );
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         return response()->json([
             'ok' => true,
@@ -272,17 +291,21 @@ class PricingEngineController extends Controller
     {
         $units = CashflowUnit::query()->orderBy('sort_order')->orderBy('id')->get();
         $unitUsage = CashflowEntry::query()
+            ->whereNotNull('unit_name')
+            ->where('unit_name', '!=', '')
             ->select('unit_name', DB::raw('COUNT(*) as total'))
             ->groupBy('unit_name')
             ->pluck('total', 'unit_name');
 
         $standardNames = $units->pluck('name')->map(fn ($n) => strtolower($n))->all();
         $customUnitCandidates = CashflowEntry::query()
+            ->whereNotNull('unit_name')
+            ->where('unit_name', '!=', '')
             ->select('unit_name', DB::raw('COUNT(*) as total'))
             ->groupBy('unit_name')
             ->orderByDesc('total')
             ->get()
-            ->filter(fn ($row) => ! in_array(strtolower($row->unit_name), $standardNames, true))
+            ->filter(fn ($row) => ! in_array(strtolower((string) $row->unit_name), $standardNames, true))
             ->values();
 
         return view('admin.pricing.units', compact('units', 'unitUsage', 'customUnitCandidates'));
@@ -449,12 +472,13 @@ class PricingEngineController extends Controller
             ->limit(60)
             ->get();
 
+        $uniqueSubquery = CustomCampaignSubmission::query()
+            ->select('platform_id', 'promo_name_normalized')
+            ->distinct();
+
         $kpis = [
             'total_submissions' => CustomCampaignSubmission::query()->count(),
-            'unique_promos' => CustomCampaignSubmission::query()
-                ->select('platform_id', 'promo_name_normalized')
-                ->distinct()
-                ->count(),
+            'unique_promos' => (int) DB::query()->fromSub($uniqueSubquery, 'unique_promos_t')->count(),
             'new_count' => CustomCampaignSubmission::query()
                 ->where('review_status', CustomCampaignSubmission::STATUS_NEW)
                 ->count(),
@@ -510,7 +534,7 @@ class PricingEngineController extends Controller
     public function promoteResearchSubmission(Request $request, CustomCampaignSubmission $submission): RedirectResponse
     {
         $validated = $request->validate([
-            'label' => ['nullable', 'string', 'max:120'],
+            'label' => ['nullable', 'string', 'max:100'],
             'percent' => ['nullable', 'integer', 'min:1', 'max:85'],
             'campaign_group' => ['nullable', Rule::in([
                 Campaign::GROUP_CO_FUNDING,
@@ -519,19 +543,20 @@ class PricingEngineController extends Controller
             ])],
         ]);
 
-        $label = trim((string) ($validated['label'] ?? $submission->promo_name));
+        $label = mb_substr(trim((string) ($validated['label'] ?? $submission->promo_name)), 0, 100);
         $percent = (int) ($validated['percent'] ?? $submission->promo_percent);
         $percent = max(1, min(85, $percent));
         $group = $validated['campaign_group'] ?? Campaign::GROUP_CO_FUNDING;
 
-        $baseCode = 'user_'.Str::slug(mb_substr($label, 0, 50), '_');
+        $baseCode = 'user_'.substr(Str::slug($label, '_'), 0, 29);
         if ($baseCode === 'user_') {
             $baseCode = 'user_promo_'.$submission->id;
         }
-        $code = $baseCode;
+        $code = substr($baseCode, 0, 40);
         $suffix = 2;
         while (Campaign::query()->where('code', $code)->exists()) {
-            $code = mb_substr($baseCode, 0, 72).'_'.$suffix;
+            $suffixStr = '_'.$suffix;
+            $code = substr($baseCode, 0, 40 - strlen($suffixStr)).$suffixStr;
             $suffix++;
         }
 
@@ -539,7 +564,7 @@ class PricingEngineController extends Controller
             'platform_id' => $submission->platform_id,
             'code' => $code,
             'label' => $label,
-            'description' => "Dipromosikan dari riset promo merchant ({$percent}%).",
+            'description' => mb_substr("Dipromosikan dari riset promo merchant ({$percent}%).", 0, 160),
             'campaign_group' => $group,
             'subsidy_idr' => 0,
             'promo_rate' => round($percent / 100.0, 4),
@@ -549,7 +574,7 @@ class PricingEngineController extends Controller
             'is_separate_ad_fee' => $group === Campaign::GROUP_ADS,
             'is_mandatory' => false,
             'is_active' => true,
-            'sort_order' => ((int) Campaign::query()->max('sort_order')) + 1,
+            'sort_order' => min(255, ((int) Campaign::query()->max('sort_order')) + 1),
         ]);
 
         CustomCampaignSubmission::query()

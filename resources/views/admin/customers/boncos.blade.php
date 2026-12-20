@@ -1,4 +1,4 @@
-<x-layouts.admin title="Monitor Alarm Boncos Global" activeTab="boncos" headerTitle="Monitor Menu Terdeteksi Boncos (HPP &gt; Offline)" headerBadge="Bantu Merchant Selamat">
+<x-layouts.admin title="Monitor Alarm Boncos Global" activeTab="boncos" headerTitle="Monitor Menu Terdeteksi Boncos (HPP > Offline)" headerBadge="Bantu Merchant Selamat">
     <div class="space-y-5">
         <div class="bg-[#FEF2F2] rounded-3xl border border-[#FECACA] p-5 text-xs text-[#991B1B]">
             Daftar seluruh menu merchant di mana Modal HPP melebihi Harga Offline saat ini. Gunakan daftar ini untuk edukasi proaktif via WhatsApp atau masuk melihat detail outlet di Customer 360°.

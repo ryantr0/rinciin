@@ -176,6 +176,10 @@ class SystemAdminController extends Controller
             'admin_note' => ['nullable', 'string', 'max:255'],
         ]);
 
+        if ($deletionRequest->status !== 'pending') {
+            return back()->with('error', "Permintaan penghapusan #{$deletionRequest->id} sudah berstatus {$deletionRequest->status} dan tidak dapat diubah lagi.");
+        }
+
         $admin = Auth::guard('admin')->user();
         $note = trim((string) ($validated['admin_note'] ?? '')) ?: 'Diproses oleh Admin Rinciin';
 

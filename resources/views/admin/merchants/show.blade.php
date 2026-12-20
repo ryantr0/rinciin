@@ -9,7 +9,7 @@
     ];
     $tabUrl = fn (string $key): string => route('admin.merchants.show', ['user' => $merchant, 'tab' => $key]);
 @endphp
-<x-layouts.admin :title="'Customer 360° - '.$merchant->displayName()" activeTab="merchants" headerTitle="Customer 360° · {{ $merchant->displayName() }}" headerBadge="{{ strtoupper($merchant->plan_status->value) }}" :backUrl="route('admin.merchants.index')">
+<x-layouts.admin :title="'Customer 360° · '.$merchant->displayName()" activeTab="merchants" headerTitle="Customer 360° · {{ $merchant->displayName() }}" headerBadge="{{ strtoupper($merchant->plan_status->value) }}" :backUrl="route('admin.merchants.index')">
     <div class="space-y-5">
         {{-- Customer 360 Hero Profile Card --}}
         <div class="bg-white rounded-3xl border {{ $merchant->isBlocked() ? 'border-[#FECACA]' : 'border-[#E4E4E7]' }} p-5 sm:p-6 space-y-5">
@@ -100,8 +100,8 @@
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="rinciin-orange-card rounded-3xl p-5 text-white space-y-1">
                     <div class="text-xs text-white/85">Omzet 30 Hari ({{ $stores->count() }} Outlet)</div>
-                    <div class="text-2xl tabular-nums">@rupiah($ledger30d['omzet_idr'] ?? 0)</div>
-                    <div class="text-[11px] text-white/90">{{ number_format($ledger30d['qty_sold'] ?? 0) }} porsi terjual</div>
+                    <div class="text-2xl tabular-nums">@rupiah($ledger30d['omzet_masuk'] ?? 0)</div>
+                    <div class="text-[11px] text-white/90">{{ number_format($ledger30d['total_porsi'] ?? 0) }} porsi terjual</div>
                 </div>
                 <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-1">
                     <div class="text-xs text-[#71717A]">Lifetime Value (LTV Dibayar)</div>
@@ -361,7 +361,7 @@
                                     @endif
                                 </div>
                                 <div class="text-[#71717A]">
-                                    {{ strtoupper($sub->gateway_provider) }} ({{ $sub->payment_method }}) · Dibuat {{ $sub->created_at?->format('d M Y H:i') }}
+                                    {{ strtoupper($sub->gateway_provider) }} · {{ $sub->channelLabel() }} · {{ $sub->planDisplayLabel() }} · Dibuat {{ $sub->created_at?->format('d M Y H:i') }}
                                     @if ($sub->paid_at)
                                         · Lunas {{ $sub->paid_at->format('d M Y H:i') }}
                                     @endif

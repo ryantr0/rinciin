@@ -34,24 +34,49 @@ class MerchantController extends Controller
     {
         $filter = (string) $request->query('filter', 'semua');
         $q = trim((string) $request->query('q', ''));
-        $source = trim((string) $request->query('source', ''));
+        $rawSource = trim((string) $request->query('source', ''));
+        $source = in_array($rawSource, ['', 'semua'], true) ? 'semua' : ($rawSource === 'unrecorded' ? 'none' : $rawSource);
         $tagId = (string) $request->query('tag', '');
-        $security = trim((string) $request->query('security', ''));
-        $sort = (string) $request->query('sort', 'latest');
+        $rawSecurity = trim((string) $request->query('security', ''));
+        $security = in_array($rawSecurity, ['', 'semua'], true) ? 'semua' : $rawSecurity;
+        $sort = (string) $request->query('sort', 'terbaru');
         $quotaLimit = $entitlement->freeQuotaLimit();
 
         $query = $this->buildFilteredQuery($filter, $q, $source, $tagId, $security, $quotaLimit)
-            ->with(['businessProfiles.products', 'tags'])
+            ->with([
+                'businessProfiles' => fn ($bp) => $bp
+                    ->with(['products'])
+                    ->withCount([
+                        'products',
+                        'products as boncos_products_count' => fn ($pq) => $pq->where('is_boncos', true),
+                    ])
+                    ->orderByDesc('is_default')
+                    ->orderBy('id'),
+                'tags',
+            ])
             ->withCount('businessProfiles')
             ->withSum([
                 'subscriptions as paid_ltv_idr' => fn ($s) => $s->where('status', SubscriptionStatus::Paid),
             ], 'amount_idr');
 
-        if ($sort === 'active') {
+        $since30d = now()->subDays(29)->toDateString();
+        if (in_array($sort, ['active', 'aktif_terakhir'], true)) {
             $query->orderByDesc('last_active_at')->orderByDesc('id');
         } elseif ($sort === 'ltv') {
             $query->orderByDesc('paid_ltv_idr')->orderByDesc('id');
-        } elseif ($sort === 'outlets') {
+        } elseif ($sort === 'omzet_tertinggi') {
+            $query->addSelect([
+                'portions_30d_sort' => DailySale::query()
+                    ->selectRaw('COALESCE(SUM(qty), 0)')
+                    ->join('business_profiles', 'business_profiles.id', '=', 'daily_sales.business_profile_id')
+                    ->whereColumn('business_profiles.user_id', 'users.id')
+                    ->where('daily_sales.sale_date', '>=', $since30d),
+            ])->orderByDesc('portions_30d_sort')->orderByDesc('id');
+        } elseif ($sort === 'pro_segera_habis') {
+            $query->orderByRaw("CASE WHEN plan_status = 'pro' AND pro_expires_at IS NOT NULL THEN 0 ELSE 1 END ASC")
+                ->orderBy('pro_expires_at')
+                ->orderByDesc('id');
+        } elseif (in_array($sort, ['outlets', 'toko_terbanyak'], true)) {
             $query->orderByDesc('business_profiles_count')->orderByDesc('id');
         } else {
             $query->orderByDesc('id');
@@ -153,7 +178,9 @@ class MerchantController extends Controller
             'dataDeletionRequests',
         ]);
 
-        $stores = $user->orderedBusinessProfiles();
+        $stores = $user->businessProfiles
+            ->sortBy([['is_default', 'desc'], ['id', 'asc']])
+            ->values();
         $storeIds = $stores->pluck('id')->all();
 
         $ledgerSummary = $stores->isNotEmpty() ? $ledger->summaryForDate($stores, now()) : null;
@@ -537,7 +564,7 @@ class MerchantController extends Controller
 
         return redirect()
             ->route('admin.merchants.show', $user)
-            ->with('success', "Kuota gratis 2x di semua menu {$user->displayName()} di-reset ke 0.");
+            ->with('success', "Kuota gratis {$entitlement->freeQuotaLimit()}x di semua menu {$user->displayName()} di-reset ke 0.");
     }
 
     public function toggleBlock(Request $request, User $user): RedirectResponse
@@ -717,19 +744,19 @@ class MerchantController extends Controller
             $query->whereNotNull('blocked_at');
         }
 
-        if ($source !== '') {
-            if ($source === 'none') {
+        if ($source !== '' && $source !== 'semua') {
+            if (in_array($source, ['none', 'unrecorded'], true)) {
                 $query->whereNull('acquisition_source');
             } else {
                 $query->where('acquisition_source', $source);
             }
         }
 
-        if ($tagId !== '' && ctype_digit($tagId)) {
+        if ($tagId !== '' && ctype_digit($tagId) && (int) $tagId > 0) {
             $query->whereHas('tags', fn ($t) => $t->where('customer_tags.id', (int) $tagId));
         }
 
-        if ($security !== '' && in_array($security, User::SECURITY_MODES, true)) {
+        if ($security !== '' && $security !== 'semua' && in_array($security, User::SECURITY_MODES, true)) {
             $query->where('security_mode', $security);
         }
 

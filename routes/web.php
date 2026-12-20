@@ -10,6 +10,7 @@ use App\Http\Controllers\App\SalesController;
 use App\Http\Controllers\Auth\WhatsAppAuthController;
 use App\Http\Controllers\Public\DocsController;
 use App\Http\Controllers\Public\LandingController;
+use App\Http\Controllers\Public\MarketingRedirectController;
 use App\Http\Controllers\Public\SupportController;
 use App\Http\Controllers\Public\TutorialController;
 use App\Http\Controllers\Webhooks\QrisWebhookController;
@@ -17,6 +18,10 @@ use Illuminate\Support\Facades\Route;
 
 // Publik & SEO
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+Route::get('/go/{slug}', [MarketingRedirectController::class, 'redirect'])
+    ->where('slug', '[A-Za-z0-9_-]+')
+    ->middleware('throttle:120,1')
+    ->name('marketing.redirect');
 Route::post('/demo/hitung', [LandingController::class, 'simulateDemo'])->name('landing.demo');
 Route::get('/status', [LandingController::class, 'status'])->name('system.status');
 Route::get('/health', [LandingController::class, 'health'])->name('system.health');

@@ -5,7 +5,12 @@
                 <h2 class="text-base font-normal text-[#18181B]">Kirim Broadcast WhatsApp (Throttled 2 dtk/pesan)</h2>
 
                 @if (auth('admin')->user()?->isSuperadmin())
-                    <form method="POST" action="{{ route('admin.comms.broadcast.send') }}" class="space-y-4">
+                    <form method="POST"
+                          action="{{ route('admin.comms.broadcast.send') }}"
+                          data-swal-confirm="edit"
+                          data-swal-title="Kirim Broadcast WhatsApp?"
+                          data-swal-text="Pesan akan dijadwalkan ke antrean VexaHost untuk seluruh penerima segmen yang dipilih."
+                          class="space-y-4">
                         @csrf
                         <div class="space-y-1">
                             <label for="bc_title" class="block text-xs text-[#52525B]">Nama Kampanye Broadcast</label>
@@ -47,12 +52,12 @@
                 <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-3">
                     <h2 class="text-base font-normal text-[#18181B]">Cadangan Kontak Darurat (Download CSV per Segmen)</h2>
                     <p class="text-xs text-[#71717A]">Ekspor daftar WhatsApp aktif terfilter untuk kebutuhan darurat atau pindah perangkat WA Gateway.</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 gap-2.5">
                         @foreach ($audienceLabels as $segKey => $segLabel)
                             <a href="{{ route('admin.comms.broadcast.export', ['segment' => $segKey]) }}"
-                               class="p-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#EA580C] flex items-center justify-between gap-2 text-xs">
-                                <span class="truncate text-[#18181B]">{{ $segLabel }}</span>
-                                <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] tabular-nums text-[#C2410C] shrink-0">
+                               class="p-3 rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] hover:border-[#EA580C] flex items-center justify-between gap-3 text-xs">
+                                <span class="text-[#18181B] leading-snug">{{ $segLabel }}</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] tabular-nums text-[#C2410C] shrink-0">
                                     {{ $audienceCounts[$segKey] ?? 0 }} · CSV
                                 </span>
                             </a>

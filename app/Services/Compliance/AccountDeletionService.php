@@ -41,9 +41,16 @@ class AccountDeletionService
                 'whatsapp_number' => substr('del_'.$user->id.'_'.base_convert((string) time(), 10, 36), 0, 20),
                 'full_name_optional' => null,
                 'email_optional' => null,
+                'pin_hash' => null,
+                'password_hash' => null,
+                'remember_token' => null,
                 'plan_status' => PlanStatus::Expired,
                 'anonymized_at' => now(),
             ]);
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+                \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+            }
 
             if ($requestRecord) {
                 $requestRecord->update([

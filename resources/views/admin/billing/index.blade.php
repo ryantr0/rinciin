@@ -134,28 +134,39 @@
                     <a href="{{ route('admin.billing.index', ['status' => 'semua', 'q' => $search]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'semua' ? 'bg-[#EA580C] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">Semua ({{ $totalCount }})</a>
                     <a href="{{ route('admin.billing.index', ['status' => 'pending', 'q' => $search]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'pending' ? 'bg-[#DC2626] text-white' : 'bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]' }}">Pending ({{ $pendingCount }})</a>
                     <a href="{{ route('admin.billing.index', ['status' => 'lunas', 'q' => $search]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'lunas' ? 'bg-[#EA580C] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">Lunas ({{ $paidCount }})</a>
-                    <a href="{{ route('admin.billing.index', ['status' => 'expired', 'q' => $search]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'expired' ? 'bg-[#18181B] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">Expired ({{ $expiredCount }})</a>
-                    <a href="{{ route('admin.billing.index', ['status' => 'gagal', 'q' => $search]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'gagal' ? 'bg-[#18181B] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">Gagal</a>
+                    <a href="{{ route('admin.billing.index', ['status' => 'expired', 'q' => $search, 'gateway' => $gatewayFilter, 'channel' => $channelFilter]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'expired' ? 'bg-[#EA580C] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">Expired ({{ $expiredCount }})</a>
+                    <a href="{{ route('admin.billing.index', ['status' => 'gagal', 'q' => $search, 'gateway' => $gatewayFilter, 'channel' => $channelFilter]) }}" class="px-3 py-1.5 rounded-full {{ $statusFilter === 'gagal' ? 'bg-[#EA580C] text-white' : 'bg-[#F4F4F5] text-[#52525B]' }}">Gagal</a>
                 </div>
             </div>
 
             <form method="GET" action="{{ route('admin.billing.index') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <input type="hidden" name="status" value="{{ $statusFilter }}">
-                <div class="sm:col-span-6 space-y-1">
+                <div class="sm:col-span-4 space-y-1">
                     <label for="billing_search" class="block text-xs text-[#52525B]">Cari Invoice, Reference Mayar, Nama, atau No WA</label>
                     <input id="billing_search" type="text" name="q" value="{{ $search }}" class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm">
                 </div>
-                <div class="sm:col-span-3 space-y-1">
+                <div class="sm:col-span-2 space-y-1">
                     <label for="billing_gw" class="block text-xs text-[#52525B]">Gateway</label>
                     <select id="billing_gw" name="gateway" class="w-full h-10 px-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs">
-                        <option value="semua" {{ $gatewayFilter === 'semua' ? 'selected' : '' }}>Semua Gateway</option>
+                        <option value="semua" {{ $gatewayFilter === 'semua' ? 'selected' : '' }}>Semua</option>
                         <option value="mayar" {{ $gatewayFilter === 'mayar' ? 'selected' : '' }}>Mayar</option>
                         <option value="manual_static" {{ $gatewayFilter === 'manual_static' ? 'selected' : '' }}>Manual Statis</option>
+                        <option value="midtrans" {{ $gatewayFilter === 'midtrans' ? 'selected' : '' }}>Midtrans</option>
+                        <option value="xendit" {{ $gatewayFilter === 'xendit' ? 'selected' : '' }}>Xendit</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-3 space-y-1">
+                    <label for="billing_ch" class="block text-xs text-[#52525B]">Channel Bayar</label>
+                    <select id="billing_ch" name="channel" class="w-full h-10 px-3 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-xs">
+                        <option value="semua" {{ ($channelFilter ?? 'semua') === 'semua' ? 'selected' : '' }}>Semua Channel</option>
+                        @foreach ($channelCatalog as $chMeta)
+                            <option value="{{ $chMeta['code'] }}" {{ ($channelFilter ?? 'semua') === $chMeta['code'] ? 'selected' : '' }}>{{ $chMeta['short_label'] ?? $chMeta['label'] }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <div class="sm:col-span-3 flex gap-2">
                     <button type="submit" class="flex-1 h-10 rounded-xl bg-[#EA580C] text-white text-xs cursor-pointer">Cari Tagihan</button>
-                    @if ($search !== '' || $gatewayFilter !== 'semua')
+                    @if ($search !== '' || $gatewayFilter !== 'semua' || ($channelFilter ?? 'semua') !== 'semua')
                         <a href="{{ route('admin.billing.index') }}" class="h-10 px-3 rounded-xl border border-[#E4E4E7] text-xs inline-flex items-center">Reset</a>
                     @endif
                 </div>
@@ -171,7 +182,10 @@
                                     {{ strtoupper($sub->status->value) }}
                                 </span>
                                 <span class="px-2 py-0.5 rounded-full bg-white border border-[#E4E4E7] text-[10px] text-[#52525B]">
-                                    {{ strtoupper($sub->gateway_provider) }} · {{ strtoupper($sub->payment_method) }}
+                                    {{ strtoupper($sub->gateway_provider) }} · {{ $sub->channelLabel() }}
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] text-[#C2410C]">
+                                    {{ $sub->planDisplayLabel() }}
                                 </span>
                                 @if ($sub->promoCode)
                                     <span class="px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[10px] text-[#15803D]">

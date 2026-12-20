@@ -3,7 +3,7 @@
         'semua' => ['label' => 'Semua', 'count' => $counts['semua'] ?? 0],
         'pro' => ['label' => 'Pro Aktif', 'count' => $counts['pro'] ?? 0],
         'free' => ['label' => 'Gratis', 'count' => $counts['free'] ?? 0],
-        'quota_full' => ['label' => 'Mentok 2/2', 'count' => $counts['quota_full'] ?? 0],
+        'quota_full' => ['label' => "Mentok {$quotaLimit}/{$quotaLimit}", 'count' => $counts['quota_full'] ?? 0],
         'expiring' => ['label' => 'Hampir Habis', 'count' => $counts['expiring'] ?? 0],
         'churn' => ['label' => 'Expired/Churn', 'count' => $counts['churn'] ?? 0],
         'boncos' => ['label' => 'Alarm Boncos', 'count' => $counts['boncos'] ?? 0],
@@ -33,7 +33,7 @@
                         @foreach ($acquisitionLabels as $code => $label)
                             <option value="{{ $code }}" {{ $selectedSource === $code ? 'selected' : '' }}>{{ $label }}</option>
                         @endforeach
-                        <option value="unrecorded" {{ $selectedSource === 'unrecorded' ? 'selected' : '' }}>Belum Dicatat</option>
+                        <option value="none" {{ in_array($selectedSource, ['none', 'unrecorded'], true) ? 'selected' : '' }}>Belum Dicatat</option>
                     </select>
                 </div>
 
@@ -78,7 +78,7 @@
                     <option value="password" {{ $selectedSecurity === 'password' ? 'selected' : '' }}>Password</option>
                     <option value="otp" {{ $selectedSecurity === 'otp' ? 'selected' : '' }}>OTP WhatsApp</option>
                 </select>
-                @if ($searchQuery !== '' || $selectedSource !== 'semua' || $selectedTag > 0 || $selectedSecurity !== 'semua' || $filter !== 'semua')
+                @if ($searchQuery !== '' || !in_array($selectedSource, ['', 'semua'], true) || (int) $selectedTag > 0 || !in_array($selectedSecurity, ['', 'semua'], true) || $filter !== 'semua')
                     <a href="{{ route('admin.merchants.index') }}" class="text-[#EA580C] hover:underline">Reset Semua Filter</a>
                 @endif
             </div>

@@ -17,6 +17,7 @@
     "dependencies": {
         "@alpinejs/collapse": "^3.17.6",
         "alpinejs": "^3.17.6",
+        "chart.js": "^4.6.3",
         "motion": "^14.14.0",
         "qrcode": "^1.5.4",
         "sweetalert2": "^11.26.26"

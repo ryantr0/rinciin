@@ -29,7 +29,7 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-6 space-y-2.5">
+            <div class="lg:col-span-6 min-w-0 space-y-2.5">
                 @forelse ($logs as $wlog)
                     @php $isSelected = $inspectedLog && (int) $inspectedLog->id === (int) $wlog->id; @endphp
                     <a href="{{ route('admin.billing.webhooks', array_merge(request()->except('page'), ['inspect' => $wlog->id])) }}"
@@ -56,7 +56,7 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-6 bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-3 lg:sticky lg:top-20">
+            <div class="lg:col-span-6 min-w-0 bg-white rounded-3xl border border-[#E4E4E7] p-5 space-y-3 lg:sticky lg:top-20">
                 <h2 class="text-base font-normal text-[#18181B]">Inspeksi Payload JSON</h2>
                 @if ($inspectedLog)
                     <div class="text-xs text-[#52525B] space-y-1 pb-2 border-b border-[#E4E4E7]">
