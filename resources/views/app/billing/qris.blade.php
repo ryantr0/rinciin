@@ -198,8 +198,28 @@
                         </div>
                     </div>
                 @elseif ($kind === 'ewallet')
-                    <div class="rounded-3xl border border-[#FED7AA] bg-white p-5 text-center space-y-4">
-                        <div class="text-sm text-[#18181B]">Lanjutkan Pembayaran via {{ $detail['channel'] ?? 'E-Wallet' }}</div>
+                    @php
+                        $walletActionLinks = collect($detail['links'] ?? [])
+                            ->sortBy(fn (array $a): int => match ($a['kind'] ?? '') {
+                                'deeplink' => 0,
+                                'mobile' => 1,
+                                default => 2,
+                            })
+                            ->unique('url')
+                            ->values();
+                        $primaryWalletLink = $walletActionLinks->first();
+                    @endphp
+                    <div class="rounded-3xl border border-[#FED7AA] bg-white p-5 space-y-4">
+                        <div class="flex items-center justify-between gap-3 text-left">
+                            <div class="flex items-center gap-3">
+                                <x-billing.channel-badge :code="$channelCode" />
+                                <div>
+                                    <div class="text-sm text-[#18181B]">Pembayaran via {{ $channelLabel }}</div>
+                                    <div class="text-xs text-[#71717A]">Verifikasi otomatis setelah transaksi berhasil</div>
+                                </div>
+                            </div>
+                        </div>
+
                         @if ($nativeQrString)
                             <div class="flex justify-center">
                                 <div class="rinciin-qr-surface inline-block rounded-2xl border border-[#FED7AA] bg-white p-3">
@@ -207,24 +227,26 @@
                                 </div>
                             </div>
                         @endif
-                        @foreach (($detail['links'] ?? []) as $act)
-                            <a href="{{ $act['url'] }}"
+
+                        @if ($primaryWalletLink)
+                            <a href="{{ $primaryWalletLink['url'] }}"
                                class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-normal inline-flex items-center justify-center transition">
-                                Buka Aplikasi {{ $detail['channel'] ?? 'E-Wallet' }}
+                                Buka Aplikasi {{ $channelMeta['short_label'] ?? ($detail['channel'] ?? 'E-Wallet') }}
                             </a>
-                        @endforeach
+                        @endif
                     </div>
                 @elseif ($isHostedFallback)
-                    <div class="rounded-3xl border border-[#FED7AA] bg-[#FFF7ED]/50 p-5 text-center space-y-4">
-                        <div class="space-y-1">
-                            <div class="text-sm font-normal text-[#18181B]">Pembayaran via Halaman Aman Mayar</div>
-                            <p class="text-xs text-[#52525B] leading-relaxed">
-                                Selesaikan pembayaran tagihan Anda lewat halaman Mayar berikut; akun Pro aktif otomatis setelah transaksi terkonfirmasi.
-                            </p>
+                    <div class="rounded-3xl border border-[#FED7AA] bg-[#FFF7ED]/50 p-5 space-y-4">
+                        <div class="flex items-center gap-3 text-left">
+                            <x-billing.channel-badge :code="$channelCode" />
+                            <div class="min-w-0">
+                                <div class="text-sm font-normal text-[#18181B]">Bayar via {{ $channelLabel }}</div>
+                                <div class="text-xs text-[#71717A]">Lanjutkan di Halaman Aman Mayar · akun aktif otomatis</div>
+                            </div>
                         </div>
                         <a href="{{ $subscription->qris_payload }}"
                            class="w-full h-12 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-normal text-sm inline-flex items-center justify-center transition">
-                            Lanjutkan Pembayaran
+                            Lanjutkan Pembayaran {{ $channelMeta['short_label'] ?? '' }} ›
                         </a>
                     </div>
                 @endif
@@ -294,6 +316,14 @@
                 <div>1. Kunjungi kasir {{ $detail['outlet'] ?? 'gerai retail' }} terdekat dan sebutkan pembayaran Mayar.</div>
                 <div>2. Tunjukkan kode pembayaran <span class="font-mono text-[#18181B]">{{ $detail['payment_code'] ?? '' }}</span> sebesar <span class="text-[#C2410C]">@rupiah($subscription->amount_idr)</span>.</div>
                 <div>3. Simpan struk; status langganan aktif otomatis setelah transaksi berhasil.</div>
+            @elseif ($kind === 'ewallet')
+                <div>1. Tekan tombol Buka Aplikasi {{ $channelMeta['short_label'] ?? '' }} di atas{{ $nativeQrString ? ' atau scan QR lewat aplikasi '.($channelMeta['short_label'] ?? '') : '' }}.</div>
+                <div>2. Konfirmasi pembayaran sebesar <span class="text-[#C2410C]">@rupiah($subscription->amount_idr)</span> di aplikasi e-Wallet Anda.</div>
+                <div>3. Status langganan aktif otomatis begitu pembayaran terkonfirmasi.</div>
+            @elseif ($isHostedFallback)
+                <div>1. Tekan tombol Lanjutkan Pembayaran {{ $channelMeta['short_label'] ?? '' }} untuk membuka Halaman Aman Mayar.</div>
+                <div>2. Pilih &amp; selesaikan pembayaran lewat {{ $channelLabel }} sebesar <span class="text-[#C2410C]">@rupiah($subscription->amount_idr)</span>.</div>
+                <div>3. Kembali ke Rinciin; paket aktif otomatis begitu dana terkonfirmasi atau tekan Saya Sudah Bayar / Cek Status.</div>
             @else
                 <div>1. Buka aplikasi e-Wallet (GoPay, DANA, OVO, ShopeePay) atau m-Banking pilihan Anda.</div>
                 <div>2. Pilih menu Scan QRIS lalu arahkan ke kode QR di atas (atau upload dari galeri lewat tombol Simpan Gambar QRIS).</div>

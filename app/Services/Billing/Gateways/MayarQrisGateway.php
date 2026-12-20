@@ -105,8 +105,11 @@ class MayarQrisGateway implements PaymentGatewayInterface
             $invoiceId
         );
 
-        $paymentDetail = MayarPaymentDetailParser::parseFresh($data['paymentDetail'] ?? null);
-        if (($data['paymentDetail'] ?? null) !== null && $paymentDetail === null) {
+        $rawDetail = $data['paymentDetail'] ?? null;
+        $paymentDetail = MayarPaymentDetailParser::parseFresh($rawDetail);
+        $isKnownUpstreamValidationFallback = is_array($rawDetail)
+            && strtoupper(trim((string) ($rawDetail['code'] ?? ''))) === 'API_VALIDATION_ERROR';
+        if ($rawDetail !== null && $paymentDetail === null && ! $isKnownUpstreamValidationFallback) {
             Log::warning('Unrecognized Mayar V2 paymentDetail shape, falling back to hosted link', [
                 'subscription_id' => $subscription->id,
                 'payment_method' => $channel,

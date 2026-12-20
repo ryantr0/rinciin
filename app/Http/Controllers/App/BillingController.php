@@ -80,6 +80,11 @@ class BillingController extends Controller
             ->latest('id')
             ->get();
 
+        $requestedChannel = strtolower(trim((string) old('payment_method', (string) $request->query('channel', MayarPaymentChannels::DEFAULT_CHANNEL))));
+        $selectedChannel = ($activeGateway === 'mayar' && MayarPaymentChannels::isValid($requestedChannel))
+            ? $requestedChannel
+            : MayarPaymentChannels::DEFAULT_CHANNEL;
+
         return view('app.billing.paywall', [
             'priceIdr' => $initialPriceIdr,
             'quotaUsed' => $entitlement->usedCount($user, $feature),
@@ -88,7 +93,7 @@ class BillingController extends Controller
             'reason' => (string) $request->query('reason', 'quota_exceeded'),
             'activeGateway' => $activeGateway,
             'channels' => $channels,
-            'selectedChannel' => old('payment_method', (string) $request->query('channel', MayarPaymentChannels::DEFAULT_CHANNEL)),
+            'selectedChannel' => $selectedChannel,
             'pendingSubscriptions' => $pendingSubscriptions,
             'planCatalog' => $planCatalog,
             'cycleCatalog' => $cycleCatalog,

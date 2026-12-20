@@ -1,8 +1,12 @@
 @php
-    $qrisChannels = collect($channels)->where('kind', 'qris')->values();
-    $vaChannels = collect($channels)->where('kind', 'virtual_account')->values();
-    $otherChannels = collect($channels)->whereNotIn('kind', ['qris', 'virtual_account'])->values();
-    $channelLabelMap = collect($channels)->mapWithKeys(fn (array $ch): array => [$ch['code'] => $ch['short_label']])->all();
+    $channelsCollection = collect($channels);
+    $channelGroups = collect([
+        ['title' => 'Pembayaran Instan', 'showBadge' => true, 'grid' => 'grid-cols-1', 'items' => $channelsCollection->where('kind', 'qris')->values()],
+        ['title' => 'E-Wallet', 'showBadge' => false, 'grid' => 'grid-cols-1 sm:grid-cols-2', 'items' => $channelsCollection->where('kind', 'ewallet')->values()],
+        ['title' => 'Transfer Virtual Account', 'showBadge' => false, 'grid' => 'grid-cols-1 sm:grid-cols-2', 'items' => $channelsCollection->where('kind', 'virtual_account')->values()],
+        ['title' => 'Gerai Retail & Agen', 'showBadge' => false, 'grid' => 'grid-cols-1 sm:grid-cols-2', 'items' => $channelsCollection->whereNotIn('kind', ['qris', 'ewallet', 'virtual_account'])->values()],
+    ])->filter(fn (array $grp): bool => $grp['items']->isNotEmpty())->values();
+    $channelLabelMap = $channelsCollection->mapWithKeys(fn (array $ch): array => [$ch['code'] => $ch['short_label']])->all();
     $isFirstBuyer = (bool) ($isFirstTimePurchase ?? $isMandatoryFirstPro ?? false);
 
     $badgeText = match ($reason) {
@@ -353,45 +357,18 @@
             <input type="hidden" name="billing_cycle" :value="asUpgrade ? '1m' : selectedCycle">
             <input type="hidden" name="as_upgrade" :value="asUpgrade ? '1' : '0'">
 
-            @if ($channels !== [])
-                <div class="space-y-3">
+            @if ($channelGroups->isNotEmpty())
+                <div class="space-y-4">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-sm font-normal text-[#18181B]">Pilih Metode Pembayaran</span>
                         <span class="px-2.5 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[11px] text-[#C2410C]">Verifikasi Otomatis</span>
                     </div>
 
-                    @if ($qrisChannels->isNotEmpty())
+                    @foreach ($channelGroups as $group)
                         <div class="space-y-2">
-                            <div class="text-xs text-[#71717A]">Pembayaran Instan</div>
-                            @foreach ($qrisChannels as $ch)
-                                <button type="button"
-                                        @click="selectedChannel = '{{ $ch['code'] }}'"
-                                        :class="selectedChannel === '{{ $ch['code'] }}' ? 'bg-[#FFF7ED] border-[#EA580C]' : 'bg-white border-[#E4E4E7] hover:border-[#FED7AA]'"
-                                        class="w-full text-left rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition cursor-pointer">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <x-billing.channel-badge :code="$ch['code']" />
-                                        <div class="min-w-0">
-                                            <div class="flex items-center gap-2">
-                                                <span class="text-sm text-[#18181B]">{{ $ch['label'] }}</span>
-                                                <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] text-[#C2410C]">{{ $ch['badge'] }}</span>
-                                            </div>
-                                            <div class="text-xs text-[#71717A] leading-snug">{{ $ch['subtitle'] }}</div>
-                                        </div>
-                                    </div>
-                                    <span :class="selectedChannel === '{{ $ch['code'] }}' ? 'border-[#EA580C]' : 'border-[#D4D4D8]'"
-                                          class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0">
-                                        <span x-show="selectedChannel === '{{ $ch['code'] }}'" class="w-2.5 h-2.5 rounded-full bg-[#EA580C]"></span>
-                                    </span>
-                                </button>
-                            @endforeach
-                        </div>
-                    @endif
-
-                    @if ($vaChannels->isNotEmpty())
-                        <div class="space-y-2">
-                            <div class="text-xs text-[#71717A]">Transfer Virtual Account</div>
-                            <div class="space-y-2">
-                                @foreach ($vaChannels as $ch)
+                            <div class="text-xs text-[#71717A]">{{ $group['title'] }}</div>
+                            <div class="grid {{ $group['grid'] }} gap-2">
+                                @foreach ($group['items'] as $ch)
                                     <button type="button"
                                             @click="selectedChannel = '{{ $ch['code'] }}'"
                                             :class="selectedChannel === '{{ $ch['code'] }}' ? 'bg-[#FFF7ED] border-[#EA580C]' : 'bg-white border-[#E4E4E7] hover:border-[#FED7AA]'"
@@ -399,7 +376,12 @@
                                         <div class="flex items-center gap-3 min-w-0">
                                             <x-billing.channel-badge :code="$ch['code']" />
                                             <div class="min-w-0">
-                                                <div class="text-sm text-[#18181B]">{{ $ch['label'] }}</div>
+                                                <div class="flex items-center gap-2 flex-wrap">
+                                                    <span class="text-sm text-[#18181B]">{{ $ch['label'] }}</span>
+                                                    @if ($group['showBadge'] && ! empty($ch['badge']))
+                                                        <span class="px-2 py-0.5 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[10px] text-[#C2410C]">{{ $ch['badge'] }}</span>
+                                                    @endif
+                                                </div>
                                                 <div class="text-xs text-[#71717A] leading-snug">{{ $ch['subtitle'] }}</div>
                                             </div>
                                         </div>
@@ -411,31 +393,7 @@
                                 @endforeach
                             </div>
                         </div>
-                    @endif
-
-                    @if ($otherChannels->isNotEmpty())
-                        <div class="space-y-2">
-                            <div class="text-xs text-[#71717A]">Gerai Retail</div>
-                            @foreach ($otherChannels as $ch)
-                                <button type="button"
-                                        @click="selectedChannel = '{{ $ch['code'] }}'"
-                                        :class="selectedChannel === '{{ $ch['code'] }}' ? 'bg-[#FFF7ED] border-[#EA580C]' : 'bg-white border-[#E4E4E7] hover:border-[#FED7AA]'"
-                                        class="w-full text-left rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition cursor-pointer">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <x-billing.channel-badge :code="$ch['code']" />
-                                        <div class="min-w-0">
-                                            <div class="text-sm text-[#18181B]">{{ $ch['label'] }}</div>
-                                            <div class="text-xs text-[#71717A] leading-snug">{{ $ch['subtitle'] }}</div>
-                                        </div>
-                                    </div>
-                                    <span :class="selectedChannel === '{{ $ch['code'] }}' ? 'border-[#EA580C]' : 'border-[#D4D4D8]'"
-                                          class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0">
-                                        <span x-show="selectedChannel === '{{ $ch['code'] }}'" class="w-2.5 h-2.5 rounded-full bg-[#EA580C]"></span>
-                                    </span>
-                                </button>
-                            @endforeach
-                        </div>
-                    @endif
+                    @endforeach
                 </div>
             @endif
 
