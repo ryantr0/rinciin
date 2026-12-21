@@ -35,10 +35,12 @@ class ProductController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $categoryCountsByStore = $this->categoryCountsByStore($profileIds);
         $storesPayload = $stores->map(fn (BusinessProfile $store): array => [
             'id' => (int) $store->id,
             'name' => (string) $store->business_name_optional,
             'categories' => $store->availableCategories(),
+            'category_counts' => $categoryCountsByStore[(int) $store->id] ?? [],
             'is_locked' => in_array((int) $store->id, $lockedStoreIds, true),
         ])->values()->all();
 
@@ -195,6 +197,7 @@ class ProductController extends Controller
                 'store_id' => (int) $targetStore->id,
                 'category' => $category,
                 'categories' => $targetStore->availableCategories(),
+                'category_counts' => $this->categoryCountsForStore((int) $targetStore->id),
             ]);
         }
 
@@ -281,10 +284,171 @@ class ProductController extends Controller
                 'old_category' => $matchedOld,
                 'category' => $cleanNew,
                 'categories' => $targetStore->availableCategories(),
+                'category_counts' => $this->categoryCountsForStore((int) $targetStore->id),
             ]);
         }
 
         return redirect()->route('app.products.index')->with('success', "Kategori \"{$matchedOld}\" berhasil diubah menjadi \"{$cleanNew}\".");
+    }
+
+    public function destroyCategory(Request $request, EntitlementService $entitlement): JsonResponse|RedirectResponse
+    {
+        $validated = $request->validate([
+            'business_profile_id' => ['nullable', 'integer'],
+            'name' => ['required', 'string', 'min:1', 'max:60'],
+            'replacement_category' => ['nullable', 'string', 'max:60'],
+        ], [
+            'name.required' => 'Pilih kategori yang ingin dihapus.',
+            'name.max' => 'Nama kategori maksimal 60 karakter.',
+        ]);
+
+        $targetStore = $this->resolveUnlockedCategoryStore(
+            $request,
+            $entitlement,
+            isset($validated['business_profile_id']) ? (int) $validated['business_profile_id'] : null,
+            'Cabang ini sedang terkunci. Upgrade paket untuk menghapus kategori.'
+        );
+        if (! $targetStore instanceof BusinessProfile) {
+            return $targetStore;
+        }
+
+        $cleanName = (string) preg_replace('/\s+/', ' ', trim($validated['name']));
+        $available = $targetStore->availableCategories();
+        $matchedName = null;
+        foreach ($available as $existing) {
+            if (mb_strtolower($existing) === mb_strtolower($cleanName)) {
+                $matchedName = $existing;
+                break;
+            }
+        }
+
+        if ($matchedName === null) {
+            return $this->categoryErrorResponse($request, 'name', 'Kategori yang dipilih tidak ditemukan di toko ini.');
+        }
+
+        $targetLower = mb_strtolower($matchedName);
+        $affectedCount = Product::query()
+            ->where('business_profile_id', $targetStore->id)
+            ->whereRaw('LOWER(category) = ?', [$targetLower])
+            ->count();
+
+        $alternatives = array_values(array_filter(
+            $available,
+            static fn (string $cat): bool => mb_strtolower($cat) !== $targetLower
+        ));
+
+        $matchedReplacement = null;
+        if ($affectedCount > 0) {
+            if ($alternatives === []) {
+                return $this->categoryErrorResponse(
+                    $request,
+                    'name',
+                    "Kategori \"{$matchedName}\" masih dipakai oleh {$affectedCount} menu. Buat kategori lain dulu sebelum menghapus."
+                );
+            }
+
+            $rawReplacement = (string) preg_replace('/\s+/', ' ', trim((string) ($validated['replacement_category'] ?? '')));
+            if ($rawReplacement === '') {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'ok' => false,
+                        'needs_replacement' => true,
+                        'affected_count' => $affectedCount,
+                        'alternatives' => $alternatives,
+                        'message' => "Kategori \"{$matchedName}\" masih dipakai oleh {$affectedCount} menu. Pilih kategori pengganti terlebih dahulu.",
+                        'errors' => ['replacement_category' => ["Pilih kategori pengganti untuk {$affectedCount} menu."]],
+                    ], 422);
+                }
+
+                return back()->withErrors([
+                    'replacement_category' => "Kategori \"{$matchedName}\" masih dipakai oleh {$affectedCount} menu. Pilih kategori pengganti terlebih dahulu.",
+                ])->withInput();
+            }
+
+            foreach ($alternatives as $alt) {
+                if (mb_strtolower($alt) === mb_strtolower($rawReplacement)) {
+                    $matchedReplacement = $alt;
+                    break;
+                }
+            }
+
+            if ($matchedReplacement === null) {
+                return $this->categoryErrorResponse(
+                    $request,
+                    'replacement_category',
+                    'Kategori pengganti tidak ditemukan di toko ini.'
+                );
+            }
+        }
+
+        DB::transaction(function () use ($targetStore, $targetLower, $affectedCount, $matchedReplacement): void {
+            if ($affectedCount > 0 && $matchedReplacement !== null) {
+                Product::query()
+                    ->where('business_profile_id', $targetStore->id)
+                    ->whereRaw('LOWER(category) = ?', [$targetLower])
+                    ->update(['category' => $matchedReplacement]);
+            }
+
+            MenuCategory::query()
+                ->where('business_profile_id', $targetStore->id)
+                ->whereRaw('LOWER(name) = ?', [$targetLower])
+                ->delete();
+        });
+
+        $nextCategories = $targetStore->availableCategories();
+        $message = $affectedCount > 0 && $matchedReplacement !== null
+            ? "Kategori \"{$matchedName}\" dihapus. {$affectedCount} menu dipindahkan ke \"{$matchedReplacement}\"."
+            : "Kategori \"{$matchedName}\" berhasil dihapus.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'store_id' => (int) $targetStore->id,
+                'deleted_category' => $matchedName,
+                'replacement_category' => $matchedReplacement,
+                'moved_count' => $affectedCount,
+                'categories' => $nextCategories,
+                'category_counts' => $this->categoryCountsForStore((int) $targetStore->id),
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->route('app.products.index')->with('success', $message);
+    }
+
+    /**
+     * @param  list<int>  $profileIds
+     * @return array<int, array<string, int>>
+     */
+    private function categoryCountsByStore(array $profileIds): array
+    {
+        if ($profileIds === []) {
+            return [];
+        }
+
+        $rows = Product::query()
+            ->whereIn('business_profile_id', $profileIds)
+            ->whereNotNull('category')
+            ->selectRaw('business_profile_id, category, COUNT(*) as total')
+            ->groupBy('business_profile_id', 'category')
+            ->get();
+
+        $result = [];
+        foreach ($rows as $row) {
+            $sid = (int) $row->business_profile_id;
+            $key = mb_strtolower(trim((string) $row->category));
+            $result[$sid][$key] = ($result[$sid][$key] ?? 0) + (int) $row->total;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function categoryCountsForStore(int $storeId): array
+    {
+        return $this->categoryCountsByStore([$storeId])[$storeId] ?? [];
     }
 
     private function resolveUnlockedCategoryStore(
@@ -352,7 +516,8 @@ class ProductController extends Controller
 
         $stores = $user->orderedBusinessProfiles();
         $lockedStoreIds = $entitlement->lockedStoreIds($user);
-        $storesPayload = $stores->map(function (BusinessProfile $store) use ($product, $lockedStoreIds): array {
+        $categoryCountsByStore = $this->categoryCountsByStore($stores->pluck('id')->all());
+        $storesPayload = $stores->map(function (BusinessProfile $store) use ($product, $lockedStoreIds, $categoryCountsByStore): array {
             $cats = $store->availableCategories();
             if ($store->id === $product->business_profile_id && $product->category && ! in_array($product->category, $cats, true)) {
                 $cats[] = $product->category;
@@ -362,6 +527,7 @@ class ProductController extends Controller
                 'id' => (int) $store->id,
                 'name' => (string) $store->business_name_optional,
                 'categories' => $cats,
+                'category_counts' => $categoryCountsByStore[(int) $store->id] ?? [],
                 'is_locked' => in_array((int) $store->id, $lockedStoreIds, true),
             ];
         })->values()->all();

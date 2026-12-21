@@ -462,20 +462,26 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
             'cached_hpp_idr' => 3000,
         ]);
 
-        // UI /app/produk dan /app/produk/{id}/ubah menampilkan kontrol Ubah Kategori tanpa placeholder
+        // UI /app/produk dan /app/produk/{id}/ubah menampilkan kontrol Ubah & Hapus Kategori tanpa placeholder atau quote bocor di x-data
         $this->actingAs($user)->get(route('app.products.index'))
             ->assertOk()
             ->assertSee('Ubah Kategori')
+            ->assertSee('Hapus Kategori')
             ->assertSee('Ubah Nama Kategori:')
             ->assertSee(route('app.products.categories.update'), false)
+            ->assertSee(route('app.products.categories.destroy'), false)
             ->assertDontSee('placeholder="', false)
-            ->assertDontSee('fixed inset-0', false);
+            ->assertDontSee('fixed inset-0', false)
+            ->assertDontSee('Kategori "${', false);
 
         $this->actingAs($user)->get(route('app.products.edit', $prodA1))
             ->assertOk()
             ->assertSee('Ubah Kategori')
+            ->assertSee('Hapus Kategori')
             ->assertSee(route('app.products.categories.update'), false)
-            ->assertDontSee('placeholder="', false);
+            ->assertSee(route('app.products.categories.destroy'), false)
+            ->assertDontSee('placeholder="', false)
+            ->assertDontSee('Kategori "${', false);
 
         // Tolak duplikasi kategori lain yang sudah ada di toko yang sama
         $this->actingAs($user)
@@ -504,7 +510,7 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
         $this->assertSame('Minuman Segar', $prodA2->fresh()->category);
         $this->assertSame('Minuman Dingin', $prodB->fresh()->category);
 
-        // IDOR guard: user lain tidak bisa ubah kategori milik owner
+        // IDOR guard: user lain tidak bisa ubah atau hapus kategori milik owner
         $intruder = User::query()->create([
             'name' => 'Intruder',
             'whatsapp_number' => '6281990009999',
@@ -525,7 +531,73 @@ class SalesCashflowBreakdownAndTimeTest extends TestCase
             ])
             ->assertForbidden();
 
+        $this->actingAs($intruder)
+            ->deleteJson(route('app.products.categories.destroy'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Minuman Segar',
+                'replacement_category' => 'Makanan Berat',
+            ])
+            ->assertForbidden();
+
         $this->assertSame('Minuman Segar', $prodA1->fresh()->category);
+
+        // Hapus kategori kosong langsung berhasil
+        $this->actingAs($user)
+            ->postJson(route('app.products.categories.store'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Kategori Kosong',
+            ])
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->deleteJson(route('app.products.categories.destroy'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Kategori Kosong',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('moved_count', 0)
+            ->assertJsonPath('categories', ['Minuman Segar', 'Makanan Berat']);
+
+        // Hapus kategori yang masih dipakai tanpa kategori pengganti ditolak (422 needs_replacement=true)
+        $this->actingAs($user)
+            ->deleteJson(route('app.products.categories.destroy'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Minuman Segar',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('needs_replacement', true)
+            ->assertJsonPath('affected_count', 2)
+            ->assertJsonPath('alternatives', ['Makanan Berat']);
+
+        // Hapus kategori yang masih dipakai + kategori pengganti -> semua menu store A pindah atomik, store B tidak tersentuh
+        $this->actingAs($user)
+            ->deleteJson(route('app.products.categories.destroy'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Minuman Segar',
+                'replacement_category' => 'Makanan Berat',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('deleted_category', 'Minuman Segar')
+            ->assertJsonPath('replacement_category', 'Makanan Berat')
+            ->assertJsonPath('moved_count', 2)
+            ->assertJsonPath('categories', ['Makanan Berat']);
+
+        $this->assertSame('Makanan Berat', $prodA1->fresh()->category);
+        $this->assertSame('Makanan Berat', $prodA2->fresh()->category);
+        $this->assertSame('Minuman Dingin', $prodB->fresh()->category);
+
+        // Tidak boleh menghapus satu-satunya kategori tersisa yang masih dipakai menu
+        $this->actingAs($user)
+            ->deleteJson(route('app.products.categories.destroy'), [
+                'business_profile_id' => $storeA->id,
+                'name' => 'Makanan Berat',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
+        $this->assertSame('Makanan Berat', $prodA1->fresh()->category);
     }
 
     public function test_subscribed_merchant_has_instant_hpp_button_when_adding_menu(): void

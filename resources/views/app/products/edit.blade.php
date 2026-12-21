@@ -23,7 +23,12 @@
              editingCategory: false,
              editingCategoryOldName: '',
              editCategoryName: '',
+             deletingCategory: false,
+             deletingCategoryName: '',
+             deleteAffectedCount: 0,
+             deleteReplacementCategory: '',
              categoryError: '',
+             categorySuccess: '',
              categorySaving: false,
              addingStore: false,
              newStoreName: '',
@@ -39,15 +44,38 @@
                  }
                  this.addingCategory = this.categories.length === 0;
                  this.editingCategory = false;
+                 this.deletingCategory = false;
                  this.categoryError = '';
+                 this.categorySuccess = '';
              },
              selectCategory(catItem) {
                  this.selectedCategory = catItem;
+                 this.categorySuccess = '';
                  if (this.editingCategory) {
                      this.editingCategoryOldName = catItem;
                      this.editCategoryName = catItem;
                      this.categoryError = '';
                  }
+                 if (this.deletingCategory) {
+                     this.prepareDeletePanel(catItem);
+                 }
+             },
+             categoryMenuCount(catName) {
+                 const found = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
+                 const counts = (found && found.category_counts) ? found.category_counts : {};
+                 const key = String(catName || '').trim().toLowerCase();
+                 return Number(counts[key] || 0);
+             },
+             get deleteAlternativeCategories() {
+                 const targetLower = String(this.deletingCategoryName || '').trim().toLowerCase();
+                 return this.categories.filter(c => String(c || '').trim().toLowerCase() !== targetLower);
+             },
+             prepareDeletePanel(catName) {
+                 this.deletingCategoryName = catName;
+                 this.deleteAffectedCount = this.categoryMenuCount(catName);
+                 const alts = this.deleteAlternativeCategories;
+                 this.deleteReplacementCategory = alts[0] || '';
+                 this.categoryError = '';
              },
              toggleEditCategory() {
                  if (this.editingCategory) {
@@ -57,11 +85,102 @@
                  }
                  if (!this.selectedCategory) return;
                  this.addingCategory = false;
+                 this.deletingCategory = false;
                  this.editingCategoryOldName = this.selectedCategory;
                  this.editCategoryName = this.selectedCategory;
                  this.categoryError = '';
+                 this.categorySuccess = '';
                  this.editingCategory = true;
                  this.$nextTick(() => this.$refs.editCatInput?.focus());
+             },
+             async startDeleteCategory() {
+                 if (this.deletingCategory) {
+                     this.deletingCategory = false;
+                     this.categoryError = '';
+                     return;
+                 }
+                 if (!this.selectedCategory) return;
+                 this.addingCategory = false;
+                 this.editingCategory = false;
+                 this.categoryError = '';
+                 this.categorySuccess = '';
+                 const count = this.categoryMenuCount(this.selectedCategory);
+                 if (count > 0) {
+                     this.prepareDeletePanel(this.selectedCategory);
+                     this.deletingCategory = true;
+                     return;
+                 }
+                 this.deletingCategoryName = this.selectedCategory;
+                 this.deleteAffectedCount = 0;
+                 this.deleteReplacementCategory = '';
+                 await this.confirmDeleteCategory();
+             },
+             async confirmDeleteCategory() {
+                 const targetName = (this.deletingCategoryName || '').trim();
+                 if (!targetName) return;
+                 const count = this.categoryMenuCount(targetName);
+                 const replacement = count > 0 ? (this.deleteReplacementCategory || '').trim() : '';
+                 if (count > 0 && !replacement) {
+                     this.categoryError = 'Pilih kategori pengganti terlebih dahulu.';
+                     return;
+                 }
+                 const confirmText = count > 0
+                     ? `Kategori ${targetName} akan dihapus dan ${count} menu akan dipindahkan ke ${replacement}.`
+                     : `Kategori ${targetName} akan dihapus dari toko ini.`;
+                 if (window.rinciinConfirm) {
+                     const res = await window.rinciinConfirm({
+                         mode: 'delete',
+                         title: 'Hapus Kategori?',
+                         text: confirmText,
+                         confirmText: 'Ya, Hapus',
+                     });
+                     if (!res.isConfirmed) return;
+                 }
+                 this.categorySaving = true;
+                 this.categoryError = '';
+                 try {
+                     const res = await fetch('{{ route('app.products.categories.destroy') }}', {
+                         method: 'DELETE',
+                         headers: {
+                             'Content-Type': 'application/json',
+                             'Accept': 'application/json',
+                             'X-CSRF-TOKEN': this.csrfToken,
+                         },
+                         body: JSON.stringify({
+                             business_profile_id: this.formStoreId,
+                             name: targetName,
+                             replacement_category: replacement || null,
+                         }),
+                     });
+                     const data = await res.json();
+                     if (!res.ok) {
+                         if (data.needs_replacement) {
+                             this.deleteAffectedCount = Number(data.affected_count || count);
+                             this.deleteReplacementCategory = (data.alternatives && data.alternatives[0]) || '';
+                             this.deletingCategory = true;
+                         }
+                         this.categoryError = data.message || 'Gagal menghapus kategori.';
+                         return;
+                     }
+                     const nextCats = Array.isArray(data.categories) ? data.categories : [];
+                     const movedTo = data.replacement_category || replacement;
+                     this.categories = nextCats;
+                     const targetStore = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
+                     if (targetStore) {
+                         targetStore.categories = [...nextCats];
+                         if (data.category_counts) {
+                             targetStore.category_counts = data.category_counts;
+                         }
+                     }
+                     this.selectedCategory = movedTo && nextCats.includes(movedTo) ? movedTo : (nextCats[0] || '');
+                     this.deletingCategory = false;
+                     this.addingCategory = nextCats.length === 0;
+                     this.categorySuccess = data.message || `Kategori ${targetName} berhasil dihapus.`;
+                 } catch (e) {
+                     this.categoryError = 'Koneksi bermasalah, coba lagi.';
+                 } finally {
+                     this.categorySaving = false;
+                 }
              },
              async saveNewStore() {
                  const trimmed = (this.newStoreName || '').trim();
@@ -172,9 +291,13 @@
                      const targetStore = this.storesMeta.find(s => Number(s.id) === Number(this.formStoreId));
                      if (targetStore) {
                          targetStore.categories = [...nextCats];
+                         if (data.category_counts) {
+                             targetStore.category_counts = data.category_counts;
+                         }
                      }
                      this.selectedCategory = data.category || trimmed;
                      this.editingCategory = false;
+                     this.categorySuccess = `Kategori berhasil diubah menjadi ${data.category || trimmed}.`;
                  } catch (e) {
                      this.categoryError = 'Koneksi bermasalah, coba lagi.';
                  } finally {
