@@ -1893,7 +1893,7 @@ class RinciinCoreFlowTest extends TestCase
         $visibleCalcText = strip_tags(preg_replace('/<(script|style|template)\b[^>]*>.*?<\/\1>/is', '', $calcPage->getContent()) ?? '');
         $this->assertStringNotContainsString('%', $visibleCalcText);
 
-        // Hitung GoFood kalibrasi resmi (20% + Rp 1.000 + PPN 11% = 22.2% + Rp 1.110)
+        // Hitung GoFood blend 90% struk Yudhis (19% + PPN 11%) & 10% tarif standar (20% + Rp 1.000 + PPN 11%) = 21.201% + Rp 111
         $this->actingAs($user)->post('/app/hitung-cepat', [
             'product_id' => $product->id,
             'platform_code' => 'gofood',
@@ -1903,9 +1903,9 @@ class RinciinCoreFlowTest extends TestCase
             ->where('business_profile_id', $profile->id)
             ->latest('id')
             ->firstOrFail();
-        $this->assertSame(27500, $goCalc->recommended_price_idr);
-        $this->assertSame(7215, $goCalc->platform_cut_idr);
-        $this->assertSame(20285, $goCalc->net_payout_idr);
+        $this->assertSame(26000, $goCalc->recommended_price_idr);
+        $this->assertSame(5623, $goCalc->platform_cut_idr);
+        $this->assertSame(20377, $goCalc->net_payout_idr);
 
         // Hitung Maxim Food (0% bebas komisi) + promo mandiri manual 10% dari user
         $this->actingAs($user)->post('/app/hitung-cepat', [
@@ -1947,7 +1947,7 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('GrabFood Dine Out (Makan di Tempat)')
             ->assertSee('Ambil Sendiri (Self Pick-Up)')
             ->assertSee('Checkout Murah (Undangan BD)')
-            ->assertSee('Efektif 22.2% + Rp 1.110')
+            ->assertSee('Efektif 21.2% + Rp 111')
             ->assertSee('Bebas Komisi 0%');
 
         $diskonPuas = Campaign::query()->where('code', 'grab_diskon_puas')->firstOrFail();

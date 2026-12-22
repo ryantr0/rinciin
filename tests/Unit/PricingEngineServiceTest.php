@@ -188,22 +188,27 @@ class PricingEngineServiceTest extends TestCase
         $gofood = Platform::query()->where('code', 'gofood')->firstOrFail();
         $maxim = Platform::query()->where('code', 'maxim')->firstOrFail();
 
-        // GoFood 20% + Rp 1.000 + PPN 11% = 22.2% + Rp 1.110
+        // GoFood blend 90% struk Yudhis (19% + PPN 11%) & 10% tarif standar (20% + Rp 1.000 + PPN 11%) = 21.201% + Rp 111
         $goBase = $pricing->evaluatePrice(25000, 14000, $gofood, collect());
-        $this->assertSame(6660, $goBase['platform_cut_idr']);
-        $this->assertSame(18340, $goBase['net_payout_idr']);
+        $this->assertSame(5411, $goBase['platform_cut_idr']);
+        $this->assertSame(19589, $goBase['net_payout_idr']);
 
-        // GoFood Diskon Mandiri 10% (diisi manual oleh user) mengurangi dasar komisi sebelum 22.2% + Rp 1.110
+        // Bukti nyata GoFood F-3474763979 (Subtotal Rp 39.500 -> aktual komisi Rp 8.330, bersih Rp 31.169)
+        $goYudhisOrder = $pricing->evaluatePrice(39500, 16208, $gofood, collect());
+        $this->assertSame(8485, $goYudhisOrder['platform_cut_idr']);
+        $this->assertSame(31015, $goYudhisOrder['net_payout_idr']);
+
+        // GoFood Diskon Mandiri 10% (diisi manual oleh user) mengurangi dasar komisi sebelum 21.201% + Rp 111
         $goPromo = $pricing->evaluatePrice(25000, 14000, $gofood, collect(), [
             ['name' => 'Diskon Menu Mandiri', 'percent' => 10],
         ]);
         $this->assertSame(2500, $goPromo['campaign_cut_idr']);
-        $this->assertSame(6105, $goPromo['platform_cut_idr']);
-        $this->assertSame(16395, $goPromo['net_payout_idr']);
+        $this->assertSame(4881, $goPromo['platform_cut_idr']);
+        $this->assertSame(17619, $goPromo['net_payout_idr']);
 
-        // GoFood simulasi target offline Rp 20.000 -> ceil(21110 / 0.778 / 500)*500 = Rp 27.500
+        // GoFood simulasi target offline Rp 20.000 -> ceil(20111 / 0.78799 / 500)*500 = Rp 26.000
         $goSim = $pricing->simulate(20000, 14000, $gofood, collect());
-        $this->assertSame(27500, $goSim['recommended_price_idr']);
+        $this->assertSame(26000, $goSim['recommended_price_idr']);
         $this->assertGreaterThanOrEqual(20000, $goSim['net_payout_idr']);
 
         // GoFood Promo Maksimal PRO (24%) + Menu Banting Harga (25%) & Flash Sale 3 Sesi (35%) & konflik eksklusif
@@ -214,13 +219,13 @@ class PricingEngineServiceTest extends TestCase
 
         $goProBanting = $pricing->evaluatePrice(40000, 0, $gofood, collect([$goPro, $goBanting]));
         $this->assertSame(19600, $goProBanting['campaign_cut_idr']);
-        $this->assertSame(5639, $goProBanting['platform_cut_idr']);
-        $this->assertSame(14761, $goProBanting['net_payout_idr']);
+        $this->assertSame(4436, $goProBanting['platform_cut_idr']);
+        $this->assertSame(15964, $goProBanting['net_payout_idr']);
 
         $goFlashEval = $pricing->evaluatePrice(20000, 0, $gofood, collect([$goFlash]));
         $this->assertSame(7000, $goFlashEval['campaign_cut_idr']);
-        $this->assertSame(3996, $goFlashEval['platform_cut_idr']);
-        $this->assertSame(9004, $goFlashEval['net_payout_idr']);
+        $this->assertSame(2867, $goFlashEval['platform_cut_idr']);
+        $this->assertSame(10133, $goFlashEval['net_payout_idr']);
 
         $this->assertTrue($pricing->hasConflictingCampaigns($gofood, [$goReguler->id, $goPro->id]));
         $this->assertFalse($pricing->hasConflictingCampaigns($gofood, [$goPro->id, $goBanting->id]));
