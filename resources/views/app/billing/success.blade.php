@@ -53,4 +53,12 @@
             </a>
         </div>
     </div>
+    @if (!empty($purchasePixelEvent) && is_array($purchasePixelEvent))
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var ev = @js($purchasePixelEvent);
+                window.rinciinTrackEvent?.(ev.event, ev);
+            });
+        </script>
+    @endif
 </x-layouts.app>

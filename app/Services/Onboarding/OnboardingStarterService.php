@@ -20,9 +20,10 @@ class OnboardingStarterService
      *
      * @return array{user: User, is_new: bool}
      */
-    public function findOrProvisionUser(string $normalizedWhatsapp): array
+    public function findOrProvisionUser(string $normalizedWhatsapp, ?string $businessName = null): array
     {
         $normalizedWhatsapp = app(WhatsAppOtpService::class)->normalizePhone($normalizedWhatsapp);
+        $cleanStoreName = $this->cleanBusinessName($businessName);
 
         $existing = User::query()
             ->where('whatsapp_number', $normalizedWhatsapp)
@@ -35,14 +36,14 @@ class OnboardingStarterService
             }
 
             if ($existing->businessProfiles()->count() === 0) {
-                $this->createDefaultBusinessAndSample($existing);
+                $this->createDefaultBusinessAndSample($existing, $cleanStoreName);
             }
 
             return ['user' => $existing->fresh(), 'is_new' => false];
         }
 
         try {
-            $user = DB::transaction(function () use ($normalizedWhatsapp): User {
+            $user = DB::transaction(function () use ($normalizedWhatsapp, $cleanStoreName): User {
                 $user = User::query()->create([
                     'whatsapp_number' => $normalizedWhatsapp,
                     'whatsapp_verified_at' => now(),
@@ -50,7 +51,7 @@ class OnboardingStarterService
                     'plan_status' => PlanStatus::Free,
                 ]);
 
-                $this->createDefaultBusinessAndSample($user);
+                $this->createDefaultBusinessAndSample($user, $cleanStoreName);
 
                 return $user;
             });
@@ -62,19 +63,28 @@ class OnboardingStarterService
                 ->firstOrFail();
 
             if ($existing->businessProfiles()->count() === 0) {
-                $this->createDefaultBusinessAndSample($existing);
+                $this->createDefaultBusinessAndSample($existing, $cleanStoreName);
             }
 
             return ['user' => $existing->fresh(), 'is_new' => false];
         }
     }
 
-    public function createDefaultBusinessAndSample(User $user): BusinessProfile
+    public function createDefaultBusinessAndSample(User $user, ?string $businessName = null): BusinessProfile
     {
+        $cleanStoreName = $this->cleanBusinessName($businessName);
+
         return BusinessProfile::query()->create([
             'user_id' => $user->id,
-            'business_name_optional' => 'Usaha Saya',
+            'business_name_optional' => $cleanStoreName !== '' ? $cleanStoreName : 'Usaha Saya',
             'is_default' => true,
         ]);
+    }
+
+    private function cleanBusinessName(?string $name): string
+    {
+        $trimmed = (string) preg_replace('/\s+/', ' ', trim((string) $name));
+
+        return mb_substr($trimmed, 0, 120);
     }
 }

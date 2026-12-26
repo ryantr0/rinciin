@@ -1,6 +1,8 @@
 <x-layouts.auth title="Masuk Pakai WhatsApp">
+    @include('auth.partials.quick-login-script')
+
     <main class="min-h-screen grid lg:grid-cols-2 relative overflow-x-hidden">
-        {{-- Sisi Kiri: Brand & Ringkasan Nilai ala Pesanvo --}}
+        {{-- Sisi Kiri: Brand & Ringkasan Nilai --}}
         <div class="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-[#EA580C] text-white select-none">
             <div>
                 <a href="{{ route('landing') }}" class="inline-flex items-center gap-3">
@@ -26,15 +28,15 @@
                 <ul class="space-y-3 pt-2 text-sm text-[#FFF7ED]">
                     <li class="flex items-start gap-3">
                         <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs shrink-0 mt-0.5">1</span>
-                        <span>Masuk cukup dengan nomor WhatsApp aktif; bisa tambah PIN 6 digit, Password, atau OTP sesuai kebutuhan.</span>
+                        <span>Masuk cukup dengan nomor WhatsApp aktif tanpa form panjang dan tanpa OTP.</span>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs shrink-0 mt-0.5">2</span>
-                        <span>Semua 4 menu utama langsung terbuka untuk dicoba (3x gratis per fitur).</span>
+                        <span>Isi nama toko sekali di awal (opsional) atau ubah kapan saja di Pengaturan.</span>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs shrink-0 mt-0.5">3</span>
-                        <span>Nama pemilik dan cabang usaha dilengkapi opsional kapan saja di Pengaturan.</span>
+                        <span>Semua 4 menu utama langsung terbuka untuk dicoba (3x gratis per fitur).</span>
                     </li>
                 </ul>
             </div>
@@ -45,12 +47,25 @@
             </div>
         </div>
 
-        {{-- Sisi Kanan: Panel Form Login 2 Tahap Clean --}}
+        {{-- Sisi Kanan: Panel Form Login Ringkas (WA + Nama Toko Opsional) --}}
         @php
             $initialStep = old('auth_step_method', 'phone');
             if (! in_array($initialStep, ['phone', 'pin', 'password', 'otp'], true)) {
                 $initialStep = 'phone';
             }
+            $quickAuthConfig = [
+                'initialStep' => $initialStep,
+                'phone' => (string) old('whatsapp_number', ''),
+                'businessName' => (string) old('business_name', ''),
+                'phoneDisplay' => (string) old('auth_phone_display', ''),
+                'errorMsg' => $errors->first() ?: '',
+                'csrfToken' => csrf_token(),
+                'checkUrl' => route('auth.login.check'),
+                'directUrl' => route('auth.login.direct'),
+                'resendUrl' => route('auth.login.otp.resend'),
+                'defaultRedirect' => route('app.calculator.index'),
+                'submitLabel' => $pendingDemo ? 'Masuk & Buka Hasil Demo' : 'Mulai Gratis',
+            ];
         @endphp
         <div class="relative flex flex-col justify-center min-h-screen bg-[#FFFFFF] p-6 sm:p-8 lg:p-10">
             {{-- Topbar Mobile --}}
@@ -65,202 +80,14 @@
             </div>
 
             <div class="w-full max-w-[400px] mx-auto my-auto py-4"
-                 x-data="{
-                     step: @js($initialStep),
-                     phone: @js((string) old('whatsapp_number', '')),
-                     phoneDisplay: @js((string) old('auth_phone_display', '')),
-                     acquisitionSource: @js((string) old('acquisition_source', '')),
-                     acquisitionSourceOther: @js((string) old('acquisition_source_other', '')),
-                     needsAcquisitionSource: true,
-                     pinDigits: '',
-                     password: '',
-                     showPassword: false,
-                     otpCode: '',
-                     errorMsg: @js($errors->first() ?: ''),
-                     infoMsg: '',
-                     loading: false,
-                     cooldown: 0,
-                     cooldownTimer: null,
-                     csrfToken: @js(csrf_token()),
-                     init() {
-                         if (this.step === 'pin') {
-                             this.$nextTick(() => this.$refs.pinHidden?.focus());
-                         } else if (this.step === 'password') {
-                             this.$nextTick(() => this.$refs.passwordInput?.focus());
-                         } else if (this.step === 'otp') {
-                             this.$nextTick(() => this.$refs.otpInput?.focus());
-                         }
-                     },
-                     resetToPhone() {
-                         this.step = 'phone';
-                         this.pinDigits = '';
-                         this.password = '';
-                         this.otpCode = '';
-                         this.errorMsg = '';
-                         this.infoMsg = '';
-                         if (this.cooldownTimer) clearInterval(this.cooldownTimer);
-                         this.cooldown = 0;
-                         this.$nextTick(() => this.$refs.phoneInput?.focus());
-                     },
-                     startCooldown(secs) {
-                         this.cooldown = Math.max(0, parseInt(secs || 0, 10));
-                         if (this.cooldownTimer) clearInterval(this.cooldownTimer);
-                         if (this.cooldown > 0) {
-                             this.cooldownTimer = setInterval(() => {
-                                 if (this.cooldown > 0) this.cooldown--;
-                                 else clearInterval(this.cooldownTimer);
-                             }, 1000);
-                         }
-                     },
-                     async onPinInput(e) {
-                         const digits = String(e.target.value || '').replace(/[^0-9]/g, '').slice(0, 6);
-                         this.pinDigits = digits;
-                         e.target.value = digits;
-                         if (digits.length === 6 && !this.loading) {
-                             await this.submitVerification();
-                         }
-                     },
-                     focusPinBox() {
-                         this.$refs.pinHidden?.focus();
-                     },
-                     async submitForm() {
-                         if (this.loading) return;
-                         if (this.step === 'phone') {
-                             await this.checkPhone();
-                             return;
-                         }
-                         await this.submitVerification();
-                     },
-                     async checkPhone() {
-                         this.errorMsg = '';
-                         this.infoMsg = '';
-                         if (!this.phone.trim()) {
-                             this.errorMsg = 'Masukkan nomor WhatsApp aktif Anda.';
-                             return;
-                         }
-                         this.loading = true;
-                         try {
-                             const res = await fetch('{{ route('auth.login.check') }}', {
-                                 method: 'POST',
-                                 headers: {
-                                     'Content-Type': 'application/json',
-                                     'Accept': 'application/json',
-                                     'X-CSRF-TOKEN': this.csrfToken,
-                                 },
-                                 body: JSON.stringify({ whatsapp_number: this.phone }),
-                             });
-                             const data = await res.json();
-                             if (!res.ok) {
-                                 const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
-                                 this.errorMsg = firstErr || data.message || 'Periksa kembali nomor WhatsApp Anda.';
-                                 return;
-                             }
-                             this.phoneDisplay = data.phone_display || this.phone;
-                             this.needsAcquisitionSource = Boolean(data.needs_acquisition_source);
-                             if (this.needsAcquisitionSource) {
-                                 if (!this.acquisitionSource) {
-                                     this.errorMsg = 'Pilih dulu dari mana Anda mengenal Rinciin.';
-                                     this.$nextTick(() => this.$refs.acquisitionSelect?.focus());
-                                     return;
-                                 }
-                                 if (this.acquisitionSource === 'other' && !this.acquisitionSourceOther.trim()) {
-                                     this.errorMsg = 'Sebutkan sumber informasi lainnya.';
-                                     this.$nextTick(() => this.$refs.acquisitionOtherInput?.focus());
-                                     return;
-                                 }
-                             }
-                             if (!data.requires_verification) {
-                                 this.$refs.loginForm.submit();
-                                 return;
-                             }
-                             this.step = data.method;
-                             if (this.step === 'pin') {
-                                 this.pinDigits = '';
-                                 this.$nextTick(() => this.$refs.pinHidden?.focus());
-                             } else if (this.step === 'password') {
-                                 this.password = '';
-                                 this.$nextTick(() => this.$refs.passwordInput?.focus());
-                             } else if (this.step === 'otp') {
-                                 this.otpCode = '';
-                                 this.infoMsg = 'Kode verifikasi 6 digit dikirim ke WhatsApp ' + this.phoneDisplay + '.';
-                                 this.startCooldown(data.cooldown || 45);
-                                 this.$nextTick(() => this.$refs.otpInput?.focus());
-                             }
-                         } catch (e) {
-                             this.$refs.loginForm.submit();
-                         } finally {
-                             this.loading = false;
-                         }
-                     },
-                     async submitVerification() {
-                         this.errorMsg = '';
-                         this.loading = true;
-                         try {
-                             const res = await fetch('{{ route('auth.login.direct') }}', {
-                                 method: 'POST',
-                                 headers: {
-                                     'Content-Type': 'application/json',
-                                     'Accept': 'application/json',
-                                     'X-CSRF-TOKEN': this.csrfToken,
-                                 },
-                                 body: JSON.stringify({
-                                     whatsapp_number: this.phone,
-                                     pin: this.pinDigits,
-                                     password: this.password,
-                                     otp_code: this.otpCode,
-                                     acquisition_source: this.acquisitionSource,
-                                     acquisition_source_other: this.acquisitionSourceOther,
-                                 }),
-                             });
-                             const data = await res.json();
-                             if (!res.ok) {
-                                 const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
-                                 this.errorMsg = firstErr || data.message || 'Verifikasi gagal. Silakan coba lagi.';
-                                 if (this.step === 'pin') {
-                                     this.pinDigits = '';
-                                     this.$nextTick(() => this.$refs.pinHidden?.focus());
-                                 }
-                                 return;
-                             }
-                             window.location.href = data.redirect || '{{ route('app.calculator.index') }}';
-                         } catch (e) {
-                             this.$refs.loginForm.submit();
-                         } finally {
-                             this.loading = false;
-                         }
-                     },
-                     async resendOtp() {
-                         if (this.cooldown > 0 || this.loading) return;
-                         this.errorMsg = '';
-                         this.loading = true;
-                         try {
-                             const res = await fetch('{{ route('auth.login.otp.resend') }}', {
-                                 method: 'POST',
-                                 headers: {
-                                     'Content-Type': 'application/json',
-                                     'Accept': 'application/json',
-                                     'X-CSRF-TOKEN': this.csrfToken,
-                                 },
-                                 body: JSON.stringify({ whatsapp_number: this.phone }),
-                             });
-                             const data = await res.json();
-                             if (!res.ok) {
-                                 const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
-                                 this.errorMsg = firstErr || data.message || 'Gagal mengirim ulang OTP.';
-                                 return;
-                             }
-                             this.infoMsg = 'Kode OTP baru dikirim ke WhatsApp ' + (data.phone_display || this.phoneDisplay) + '.';
-                             this.startCooldown(data.cooldown || 45);
-                         } catch (e) {
-                             this.errorMsg = 'Koneksi bermasalah. Coba lagi sebentar.';
-                         } finally {
-                             this.loading = false;
-                         }
-                     },
-                 }">
+                 x-data="rinciinQuickAuth(@js($quickAuthConfig))">
 
                 <div class="mb-6" x-show="step !== 'pin'">
                     <h1 class="text-2xl font-medium tracking-tight text-[#18181B]">Selamat Datang</h1>
+                    <p class="mt-1.5 text-sm text-[#71717A]"
+                       x-show="step === 'phone'">
+                        Nomor baru otomatis jadi akun. Tanpa OTP, tanpa password.
+                    </p>
                     <p class="mt-1.5 text-sm text-[#71717A]"
                        x-show="step === 'password' || step === 'otp'"
                        x-cloak
@@ -289,7 +116,7 @@
                 <form x-ref="loginForm" method="POST" action="{{ route('auth.login.direct') }}" @submit.prevent="submitForm()" class="space-y-4">
                     @csrf
 
-                    {{-- Input Nomor WhatsApp (Disembunyikan saat masuk mode PIN agar clean & mobile-native) --}}
+                    {{-- Input Nomor WhatsApp --}}
                     <div x-show="step !== 'pin'">
                         <div class="mb-1.5 flex items-center justify-between gap-2">
                             <label for="whatsapp_number" class="block text-xs font-medium uppercase tracking-wider text-[#18181B]">
@@ -319,47 +146,24 @@
                         </div>
                     </div>
 
-                    {{-- Sumber Informasi (Kenal sistem ini dari mana ala Pesanvo) --}}
-                    <div x-show="step === 'phone' && needsAcquisitionSource"
-                         class="rounded-2xl border border-[#E4E4E7] bg-[#FAFAFA] p-4 space-y-3">
-                        <div>
-                            <label for="acquisition_source" class="block text-xs font-medium uppercase tracking-wider text-[#18181B] mb-1.5">
-                                Dari mana Anda mengenal Rinciin? <span class="text-[#DC2626]">*</span>
-                            </label>
-                            <select id="acquisition_source"
-                                    x-ref="acquisitionSelect"
-                                    name="acquisition_source"
-                                    x-model="acquisitionSource"
-                                    class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] focus:ring-2 focus:ring-[#FED7AA] bg-white text-sm text-[#18181B] outline-none transition">
-                                <option value="">-- Pilih salah satu --</option>
-                                @foreach (\App\Models\User::acquisitionSourceLabels() as $val => $label)
-                                    <option value="{{ $val }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
-                            @error('acquisition_source')
-                                <p class="mt-1.5 text-xs text-[#DC2626]">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div x-show="acquisitionSource === 'other'" x-cloak>
-                            <label for="acquisition_source_other" class="block text-xs font-medium uppercase tracking-wider text-[#18181B] mb-1.5">
-                                Sebutkan sumber lainnya <span class="text-[#DC2626]">*</span>
-                            </label>
-                            <input id="acquisition_source_other"
-                                   x-ref="acquisitionOtherInput"
-                                   name="acquisition_source_other"
-                                   type="text"
-                                   maxlength="150"
-                                   x-model="acquisitionSourceOther"
-                                   class="w-full h-11 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] focus:ring-2 focus:ring-[#FED7AA] bg-white text-sm text-[#18181B] outline-none transition">
-                            <p class="mt-1 text-[11px] text-[#71717A]">Contoh: Podcast, Grup WA, Flyer, atau Iklan.</p>
-                            @error('acquisition_source_other')
-                                <p class="mt-1 text-xs text-[#DC2626]">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    {{-- Nama Toko (Opsional) untuk pendaftar baru --}}
+                    <div x-show="step === 'phone'">
+                        <label for="business_name" class="block text-xs font-medium uppercase tracking-wider text-[#18181B] mb-1.5">
+                            Nama Toko <span class="text-[#71717A] font-normal normal-case">(Opsional)</span>
+                        </label>
+                        <input id="business_name"
+                               name="business_name"
+                               type="text"
+                               maxlength="120"
+                               x-model="businessName"
+                               class="w-full h-12 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] focus:ring-2 focus:ring-[#FED7AA] bg-white text-sm text-[#18181B] outline-none transition">
+                        <p class="mt-1 text-[11px] text-[#71717A]">Kalau dikosongkan otomatis jadi Usaha Saya. Nomor lama tidak akan ditimpa.</p>
+                        @error('business_name')
+                            <p class="mt-1 text-xs text-[#DC2626]">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    {{-- UI Khusus PIN 6 Digit: Clean tanpa kolom nomor di atasnya --}}
+                    {{-- UI Khusus PIN 6 Digit --}}
                     <div x-show="step === 'pin'" x-cloak class="space-y-5 py-2">
                         <div class="flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAFAFA] border border-[#E4E4E7] text-xs text-[#18181B] tabular-nums">
@@ -404,7 +208,7 @@
                         </div>
                     </div>
 
-                    {{-- Kolom Password muncul tepat di bawah input nomor --}}
+                    {{-- Kolom Password --}}
                     <div x-show="step === 'password'" x-cloak class="space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <label for="login_password" class="block text-xs font-medium uppercase tracking-wider text-[#18181B]">
@@ -424,7 +228,7 @@
                                class="w-full h-12 px-3.5 rounded-xl border border-[#E4E4E7] focus:border-[#EA580C] focus:ring-2 focus:ring-[#FED7AA] bg-white text-sm text-[#18181B] outline-none transition">
                     </div>
 
-                    {{-- Kolom OTP WhatsApp muncul tepat di bawah input nomor --}}
+                    {{-- Kolom OTP WhatsApp --}}
                     <div x-show="step === 'otp'" x-cloak class="space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <label for="login_otp" class="block text-xs font-medium uppercase tracking-wider text-[#18181B]">
@@ -454,13 +258,7 @@
                             :disabled="loading"
                             class="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-medium text-sm transition cursor-pointer disabled:opacity-60">
                         <span x-show="loading">Memproses...</span>
-                        <span x-show="!loading" x-text="step === 'pin'
-                            ? 'Buka Dengan PIN'
-                            : (step === 'password'
-                                ? 'Masuk Sekarang'
-                                : (step === 'otp'
-                                    ? 'Verifikasi OTP & Masuk'
-                                    : @js($pendingDemo ? 'Masuk & Buka Hasil Demo' : 'Masuk Pakai WhatsApp')))"></span>
+                        <span x-show="!loading" x-text="ctaButtonLabel">{{ $pendingDemo ? 'Masuk & Buka Hasil Demo' : 'Mulai Gratis' }}</span>
                     </button>
                 </form>
 

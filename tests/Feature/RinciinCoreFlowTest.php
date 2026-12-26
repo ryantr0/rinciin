@@ -49,7 +49,9 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('Facebook')
             ->assertDontSee('Threads')
             ->assertSee('Buatkan Estimasi Harga Jual')
-            ->assertSee('hand-phone-cutout.png', false)
+            ->assertSee('rinciin-real-phone', false)
+            ->assertSee('Plus+Jakarta+Sans', false)
+            ->assertDontSee('hand-phone-cutout.png', false)
             ->assertSee('rel="icon"', false)
             ->assertSee('favicon-64.png', false)
             ->assertSee('og:title', false)
@@ -64,7 +66,8 @@ class RinciinCoreFlowTest extends TestCase
             ->assertOk()
             ->assertSee('lg:grid-cols-2', false)
             ->assertSee('Selamat Datang')
-            ->assertSee('Dari mana Anda mengenal Rinciin?');
+            ->assertSee('Nama Toko')
+            ->assertDontSee('Dari mana Anda mengenal Rinciin?');
 
         $this->get('/docs')->assertOk()->assertSee('Dokumentasi Lengkap Rinciin');
         $this->get('/docs/hitung-cepat-4-platform')->assertOk()->assertSee('Hitung Cepat 4 Platform');
@@ -90,19 +93,16 @@ class RinciinCoreFlowTest extends TestCase
             'campaign_ids' => [$voucher->id],
         ])->assertOk();
 
-        // Pendaftar baru wajib isi sumber kenal Rinciin (sama seperti Pesanvo)
+        // Pendaftar baru langsung masuk cukup dengan nomor WhatsApp tanpa gate sumber kenal wajib
         $this->post('/masuk', [
             'whatsapp_number' => '081288452190',
-        ])->assertSessionHasErrors('acquisition_source');
-
-        // Langsung masuk cukup pakai nomor WhatsApp tanpa OTP + sumber kenal
-        $this->post('/masuk', [
-            'whatsapp_number' => '081288452190',
+            'business_name' => 'Warung Geprek Mantap',
             'acquisition_source' => 'threads',
         ])->assertRedirect('/app/hitung-cepat');
 
         $user = User::query()->where('whatsapp_number', '6281288452190')->firstOrFail();
         $this->assertSame('threads', $user->acquisition_source);
+        $this->assertSame('Warung Geprek Mantap', $user->businessProfiles()->firstOrFail()->business_name_optional);
         $this->assertSame(0, $user->free_calc_used);
 
         // Buka /app/hitung-cepat -> hasil demo terbuka tanpa kurangi jatah 2x gratis
@@ -2743,12 +2743,13 @@ class RinciinCoreFlowTest extends TestCase
             ->assertSee('communityPopup()', false)
             ->assertDontSee('placeholder="', false);
 
-        // 2. Halaman masuk memiliki pertanyaan sumber kenal ala Pesanvo tanpa placeholder
+        // 2. Halaman masuk kini ringkas (WA + Nama Toko opsional) tanpa placeholder & tanpa gate sumber kenal wajib
         $login = $this->get(route('login'));
         $login->assertOk()
-            ->assertSee('Dari mana Anda mengenal Rinciin?')
-            ->assertSee('Rekomendasi Teman / Kolega')
-            ->assertSee('Komunitas / Grup Bisnis')
+            ->assertSee('Nomor WhatsApp')
+            ->assertSee('Nama Toko')
+            ->assertSee('Mulai Gratis')
+            ->assertDontSee('Dari mana Anda mengenal Rinciin?')
             ->assertDontSee('placeholder="', false);
 
         // 3. Sistem support WA global (+62 819-9864-0246) konsisten di Bantuan, Paywall, dan Setting

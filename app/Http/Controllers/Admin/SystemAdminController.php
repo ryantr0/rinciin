@@ -27,6 +27,7 @@ class SystemAdminController extends Controller
         return view('admin.system.index', [
             'wa' => $gateway->resolvedConfig(),
             'waConfigured' => $gateway->isConfigured(),
+            'pixels' => \App\Support\RinciinPixels::config(),
             'isWaLocked' => (bool) AppSetting::getValue('new_wa_registration_locked', false),
             'isMaintenanceMode' => (bool) AppSetting::getValue('maintenance_mode', false),
             'pdpRequests' => DataDeletionRequest::query()->with(['user', 'processedByAdmin'])->latest('id')->get(),
@@ -44,6 +45,45 @@ class SystemAdminController extends Controller
             'waConfigured' => $gateway->isConfigured(),
             'senderLabel' => $cfg['sender_label'] ?? '+62',
         ]);
+    }
+
+    public function updatePixels(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'meta_pixel_id' => ['nullable', 'string', 'max:32', 'regex:/^(\d{8,20})?$/'],
+            'ga4_measurement_id' => ['nullable', 'string', 'max:32', 'regex:/^(G-[A-Za-z0-9]{4,16})?$/i'],
+            'google_ads_id' => ['nullable', 'string', 'max:32', 'regex:/^(AW-\d{6,16})?$/i'],
+            'google_ads_signup_label' => ['nullable', 'string', 'max:40', 'regex:/^([A-Za-z0-9_-]{3,40})?$/'],
+            'google_ads_purchase_label' => ['nullable', 'string', 'max:40', 'regex:/^([A-Za-z0-9_-]{3,40})?$/'],
+            'tiktok_pixel_id' => ['nullable', 'string', 'max:40', 'regex:/^([A-Za-z0-9]{8,32})?$/'],
+        ], [
+            'meta_pixel_id.regex' => 'Meta Pixel ID hanya boleh angka (8 sampai 20 digit).',
+            'ga4_measurement_id.regex' => 'Format GA4 Measurement ID harus diawali G- (contoh: G-ABC12345).',
+            'google_ads_id.regex' => 'Format Google Ads ID harus diawali AW- diikuti angka.',
+            'tiktok_pixel_id.regex' => 'TikTok Pixel ID hanya boleh huruf dan angka (8 sampai 32 karakter).',
+        ]);
+
+        $adminId = Auth::guard('admin')->id();
+        AppSetting::setValue('meta_pixel_id', trim((string) ($validated['meta_pixel_id'] ?? '')), $adminId);
+        AppSetting::setValue('ga4_measurement_id', strtoupper(trim((string) ($validated['ga4_measurement_id'] ?? ''))), $adminId);
+        AppSetting::setValue('google_ads_id', strtoupper(trim((string) ($validated['google_ads_id'] ?? ''))), $adminId);
+        AppSetting::setValue('google_ads_signup_label', trim((string) ($validated['google_ads_signup_label'] ?? '')), $adminId);
+        AppSetting::setValue('google_ads_purchase_label', trim((string) ($validated['google_ads_purchase_label'] ?? '')), $adminId);
+        AppSetting::setValue('tiktok_pixel_id', strtoupper(trim((string) ($validated['tiktok_pixel_id'] ?? ''))), $adminId);
+
+        AdminAuditLog::query()->create([
+            'actor_type' => 'admin',
+            'admin_id' => $adminId,
+            'action_code' => 'UPDATE_TRACKING_PIXELS',
+            'target_type' => AppSetting::class,
+            'target_id' => 0,
+            'target_label' => 'Pixel Meta, Google & TikTok',
+            'reason_note' => 'Update ID Pixel tracking iklan',
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('success', 'Konfigurasi Pixel Meta, Google, dan TikTok berhasil disimpan.');
     }
 
     public function updateWaGateway(Request $request, VexaHostWhatsAppGateway $gateway): RedirectResponse

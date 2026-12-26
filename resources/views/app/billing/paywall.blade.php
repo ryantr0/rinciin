@@ -423,4 +423,13 @@
             </div>
         </form>
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            window.rinciinTrackEvent?.('InitiateCheckout', {
+                value: @js((int) $priceIdr),
+                currency: 'IDR',
+                content_name: @js((string) ($planCatalog[$selectedTier]['name'] ?? 'Pro')),
+            });
+        });
+    </script>
 </x-layouts.app>

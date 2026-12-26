@@ -231,8 +231,21 @@ class BillingController extends Controller
     {
         abort_if($subscription->user_id !== $request->user()->id, 403);
 
+        $purchasePixelEvent = null;
+        if ($subscription->status === SubscriptionStatus::Paid && ! session()->has("tracked_purchase_{$subscription->id}")) {
+            session()->put("tracked_purchase_{$subscription->id}", true);
+            $purchasePixelEvent = [
+                'event' => 'Purchase',
+                'event_id' => 'pay_'.$subscription->id,
+                'value' => (int) $subscription->amount_idr,
+                'currency' => 'IDR',
+                'content_name' => $subscription->planDisplayLabel(),
+            ];
+        }
+
         return view('app.billing.success', [
             'subscription' => $subscription,
+            'purchasePixelEvent' => $purchasePixelEvent,
         ]);
     }
 

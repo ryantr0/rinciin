@@ -84,6 +84,122 @@
               linear-gradient(150deg, #7C2D12 0%, #C2410C 34%, #EA580C 68%, #F97316 100%);
 }
 
+/* Landing page typography parity with Kalenro (Plus Jakarta Sans + JetBrains Mono) */
+[data-rinciin-landing] {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-sans);
+  color: #141518;
+}
+
+[data-rinciin-landing] .font-mono {
+  font-family: var(--font-mono);
+}
+
+/* Realistic brushed Titanium iPhone frame (adapted from Flustra landing hardware bezel) */
+.rinciin-real-phone {
+  position: relative;
+  aspect-ratio: 776 / 1630;
+  border-radius: 14.6% / 6.95%;
+  background: linear-gradient(145deg, #efebe4 0%, #a9a49c 12%, #f4f1ec 26%, #8d8880 44%, #d8d3cb 58%, #7e7972 76%, #e3dfd8 92%, #b5b0a8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.58),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.24),
+    0 2px 3px rgba(0, 0, 0, 0.14),
+    0 28px 56px -20px rgba(20, 21, 24, 0.38),
+    0 60px 100px -48px rgba(20, 21, 24, 0.42);
+}
+
+.rinciin-real-phone::before {
+  content: "";
+  position: absolute;
+  inset: 0.45% 0.95%;
+  border-radius: 13.9% / 6.6%;
+  background: #050505;
+  box-shadow: inset 0 0 0 1px #1c1c1c, inset 0 0 4px rgba(255, 255, 255, 0.05);
+}
+
+.rinciin-real-phone::after {
+  content: "";
+  position: absolute;
+  top: 2.35%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24%;
+  height: 2.75%;
+  border-radius: 999px;
+  background: #000000;
+  z-index: 6;
+  box-shadow: inset 0 0 0 1px #141414;
+}
+
+.rinciin-real-phone .rinciin-phone-scr {
+  position: absolute;
+  inset: 1.15% 2.4%;
+  border-radius: 12.6% / 5.95%;
+  overflow: hidden;
+  background: #FAFAFA;
+  container-type: inline-size;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.rinciin-real-phone .rinciin-phone-glass {
+  position: absolute;
+  inset: 1.15% 2.4%;
+  border-radius: 12.6% / 5.95%;
+  z-index: 7;
+  pointer-events: none;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.04) 22%, transparent 38%, transparent 72%, rgba(255, 255, 255, 0.04) 100%);
+}
+
+.rinciin-real-phone .rinciin-phone-bt {
+  position: absolute;
+  width: 1.15%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #7d786f, #e4e0d9 45%, #8b867e);
+  z-index: 0;
+}
+
+.rinciin-real-phone .rinciin-phone-bt.a { left: -0.9%; top: 17%; height: 5.5%; }
+.rinciin-real-phone .rinciin-phone-bt.v1 { left: -0.9%; top: 26%; height: 9.5%; }
+.rinciin-real-phone .rinciin-phone-bt.v2 { left: -0.9%; top: 37.5%; height: 9.5%; }
+.rinciin-real-phone .rinciin-phone-bt.p { right: -0.9%; top: 28%; height: 14%; }
+
+.rinciin-real-phone .rinciin-phone-shadow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -3%;
+  height: 4.5%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(20, 21, 24, 0.28), transparent);
+  filter: blur(8px);
+  z-index: -1;
+}
+
+.rinciin-phone-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3.8% 7.2% 1.8%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #141518;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+
+.rinciin-phone-homebar {
+  width: 34%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(20, 21, 24, 0.24);
+  margin: 6px auto 8px;
+  flex-shrink: 0;
+}
+
 .rinciin-orange-card {
   background: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
 }
@@ -396,10 +512,8 @@
   background: #E4E4E7;
 }
 
-/* Landing Page Framer Motion Styling, Mesh Canvas, Marquee & 3D Perspective */
+/* Landing Page Motion Styling (Hero stays immediately visible on first paint for ads conversion) */
 .fm-landing-ready [data-fm-reveal],
-.fm-landing-ready [data-fm-hero-item],
-.fm-landing-ready [data-fm-hero-phone],
 .fm-landing-ready [data-fm-stagger-item],
 .fm-landing-ready [data-fm-popout] {
   opacity: 0;

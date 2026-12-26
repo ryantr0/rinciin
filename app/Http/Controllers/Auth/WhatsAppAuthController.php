@@ -41,13 +41,15 @@ class WhatsAppAuthController extends Controller
 
         $candidate = $authService->inspectLoginCandidate($validated['whatsapp_number']);
         $method = $candidate['method'];
-        $needsAcquisitionSource = $candidate['user'] === null || blank($candidate['user']->acquisition_source);
+        $isNewUser = $candidate['user'] === null;
+        $needsAcquisitionSource = $isNewUser || blank($candidate['user']->acquisition_source);
 
         if ($method === 'none') {
             return response()->json([
                 'ok' => true,
                 'requires_verification' => false,
                 'method' => 'none',
+                'is_new_user' => $isNewUser,
                 'phone_display' => $candidate['phone_display'],
                 'needs_acquisition_source' => $needsAcquisitionSource,
             ]);
@@ -60,6 +62,7 @@ class WhatsAppAuthController extends Controller
                 'ok' => true,
                 'requires_verification' => true,
                 'method' => 'otp',
+                'is_new_user' => $isNewUser,
                 'phone_display' => $candidate['phone_display'],
                 'cooldown' => $otpMeta['cooldown'],
                 'needs_acquisition_source' => $needsAcquisitionSource,
@@ -70,6 +73,7 @@ class WhatsAppAuthController extends Controller
             'ok' => true,
             'requires_verification' => true,
             'method' => $method,
+            'is_new_user' => $isNewUser,
             'phone_display' => $candidate['phone_display'],
             'needs_acquisition_source' => $needsAcquisitionSource,
         ]);
@@ -106,6 +110,7 @@ class WhatsAppAuthController extends Controller
 
         $validated = $request->validate([
             'whatsapp_number' => ['required', 'string', 'min:8', 'max:20'],
+            'business_name' => ['nullable', 'string', 'max:120'],
             'pin' => ['nullable', 'string', 'max:10'],
             'password' => ['nullable', 'string', 'max:100'],
             'otp_code' => ['nullable', 'string', 'max:10'],
@@ -113,6 +118,7 @@ class WhatsAppAuthController extends Controller
             'acquisition_source_other' => ['nullable', 'string', 'max:150'],
         ], [
             'whatsapp_number.required' => 'Masukkan nomor WhatsApp aktif Anda.',
+            'business_name.max' => 'Nama toko maksimal 120 karakter.',
             'acquisition_source.in' => 'Pilihan sumber informasi tidak valid.',
             'acquisition_source_other.max' => 'Sumber informasi maksimal 150 karakter.',
         ]);
@@ -128,14 +134,9 @@ class WhatsAppAuthController extends Controller
             ]);
         }
 
+        $businessName = trim((string) ($validated['business_name'] ?? ''));
         $source = trim((string) ($validated['acquisition_source'] ?? ''));
         $sourceOther = trim((string) ($validated['acquisition_source_other'] ?? ''));
-
-        if ($existingUser === null && $source === '') {
-            throw ValidationException::withMessages([
-                'acquisition_source' => 'Pilih dari mana Anda mengenal Rinciin.',
-            ]);
-        }
 
         if ($source === 'other' && $sourceOther === '') {
             throw ValidationException::withMessages([
@@ -171,7 +172,7 @@ class WhatsAppAuthController extends Controller
             }
         }
 
-        $provisioned = $onboarding->findOrProvisionUser($phone62);
+        $provisioned = $onboarding->findOrProvisionUser($phone62, $businessName);
         $user = $provisioned['user'];
         $isNewUser = (bool) ($provisioned['is_new'] ?? ($existingUser === null));
 
@@ -187,6 +188,12 @@ class WhatsAppAuthController extends Controller
 
         if ($isNewUser) {
             app(\App\Services\Marketing\MarketingAttributionService::class)->attachToNewUser($request, $user);
+            session()->flash('rinciin_pixel_event', [
+                'event' => 'CompleteRegistration',
+                'event_id' => 'reg_'.$user->id,
+                'method' => 'whatsapp',
+                'is_new_user' => true,
+            ]);
         }
 
         Auth::login($user, true);
@@ -229,7 +236,7 @@ class WhatsAppAuthController extends Controller
         }
 
         return back()
-            ->withInput($request->only('whatsapp_number') + [
+            ->withInput($request->only('whatsapp_number', 'business_name', 'acquisition_source', 'acquisition_source_other') + [
                 'auth_step_method' => $method,
                 'auth_phone_display' => $phoneDisplay,
             ])

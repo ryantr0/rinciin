@@ -130,6 +130,7 @@ Route::middleware('admin.auth')->group(function (): void {
             Route::delete('/komunikasi/pengumuman/{announcement}', [CommunicationAdminController::class, 'destroyAnnouncement'])->whereNumber('announcement')->name('comms.announcements.destroy');
 
             Route::put('/sistem/wa-gateway', [SystemAdminController::class, 'updateWaGateway'])->name('system.wa.update');
+            Route::put('/sistem/pixel', [SystemAdminController::class, 'updatePixels'])->name('system.pixels.update');
             Route::post('/sistem/kunci-akses', [SystemAdminController::class, 'toggleWaLock'])->name('system.toggle-lock');
             Route::post('/sistem/maintenance', [SystemAdminController::class, 'toggleMaintenance'])->name('system.toggle-maintenance');
             Route::post('/sistem/pdp/{deletionRequest}/proses', [SystemAdminController::class, 'processDeletion'])->name('system.pdp.process');

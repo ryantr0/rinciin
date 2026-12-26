@@ -52,6 +52,7 @@
       style="color-scheme: {{ $activeMode }};">
 <head>
     <x-seo-head :title="$title" description="Workspace merchant Rinciin untuk hitung harga jual 4 platform, rincian HPP, penjualan, dan arus kas harian." robots="noindex, nofollow" />
+    <x-tracking-pixels />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">

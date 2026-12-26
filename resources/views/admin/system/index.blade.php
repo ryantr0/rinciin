@@ -152,5 +152,85 @@
                 </div>
             </div>
         </div>
+
+        {{-- Konfigurasi Pixel & Analytics Iklan (Meta, Google, TikTok) --}}
+        <div class="bg-white rounded-3xl border border-[#E4E4E7] p-5 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-normal text-[#18181B]">Pixel &amp; Analytics Iklan (Meta, Google, TikTok)</h2>
+                    <div class="text-xs text-[#71717A] mt-0.5">Kosongkan kolom jika platform iklan belum digunakan. Event otomatis aktif begitu ID valid disimpan.</div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] {{ !empty($pixels['any_enabled']) ? 'bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]' : 'bg-[#FAFAFA] text-[#71717A] border border-[#E4E4E7]' }}">
+                    {{ !empty($pixels['any_enabled']) ? 'Aktif' : 'Belum Diisi' }}
+                </span>
+            </div>
+
+            <form method="POST" action="{{ route('admin.system.pixels.update') }}" class="space-y-4">
+                @csrf
+                @method('PUT')
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="space-y-1">
+                        <label for="meta_pixel_id" class="block text-xs text-[#52525B]">Meta Pixel ID (Facebook / Instagram)</label>
+                        <input id="meta_pixel_id" type="text" name="meta_pixel_id" value="{{ old('meta_pixel_id', $pixels['meta_pixel_id'] ?? '') }}"
+                               class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm tabular-nums"
+                               {{ auth('admin')->user()?->isSuperadmin() ? '' : 'disabled' }}>
+                        <div class="text-[11px] text-[#71717A]">Angka 8 sampai 20 digit dari Meta Events Manager.</div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="tiktok_pixel_id" class="block text-xs text-[#52525B]">TikTok Pixel ID</label>
+                        <input id="tiktok_pixel_id" type="text" name="tiktok_pixel_id" value="{{ old('tiktok_pixel_id', $pixels['tiktok_pixel_id'] ?? '') }}"
+                               class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm uppercase"
+                               {{ auth('admin')->user()?->isSuperadmin() ? '' : 'disabled' }}>
+                        <div class="text-[11px] text-[#71717A]">Huruf dan angka 8 sampai 32 karakter dari TikTok Events Manager.</div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="ga4_measurement_id" class="block text-xs text-[#52525B]">Google Analytics 4 (Measurement ID)</label>
+                        <input id="ga4_measurement_id" type="text" name="ga4_measurement_id" value="{{ old('ga4_measurement_id', $pixels['ga4_measurement_id'] ?? '') }}"
+                               class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm uppercase"
+                               {{ auth('admin')->user()?->isSuperadmin() ? '' : 'disabled' }}>
+                        <div class="text-[11px] text-[#71717A]">Diawali G-, format G-XXXXXXXXXX.</div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="google_ads_id" class="block text-xs text-[#52525B]">Google Ads Conversion ID</label>
+                        <input id="google_ads_id" type="text" name="google_ads_id" value="{{ old('google_ads_id', $pixels['google_ads_id'] ?? '') }}"
+                               class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm uppercase"
+                               {{ auth('admin')->user()?->isSuperadmin() ? '' : 'disabled' }}>
+                        <div class="text-[11px] text-[#71717A]">Diawali AW-, format AW-123456789.</div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="google_ads_signup_label" class="block text-xs text-[#52525B]">Google Ads Label Daftar</label>
+                        <input id="google_ads_signup_label" type="text" name="google_ads_signup_label" value="{{ old('google_ads_signup_label', $pixels['google_ads_signup_label'] ?? '') }}"
+                               class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm"
+                               {{ auth('admin')->user()?->isSuperadmin() ? '' : 'disabled' }}>
+                        <div class="text-[11px] text-[#71717A]">Bagian setelah garis miring untuk event CompleteRegistration.</div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="google_ads_purchase_label" class="block text-xs text-[#52525B]">Google Ads Label Bayar</label>
+                        <input id="google_ads_purchase_label" type="text" name="google_ads_purchase_label" value="{{ old('google_ads_purchase_label', $pixels['google_ads_purchase_label'] ?? '') }}"
+                               class="w-full h-10 px-3.5 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] text-sm"
+                               {{ auth('admin')->user()?->isSuperadmin() ? '' : 'disabled' }}>
+                        <div class="text-[11px] text-[#71717A]">Bagian setelah garis miring untuk event Purchase lunas.</div>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl bg-[#FAFAFA] border border-[#E4E4E7] px-4 py-3 text-xs text-[#52525B]">
+                    Event otomatis: <span class="text-[#18181B]">PageView</span> (semua halaman), <span class="text-[#18181B]">ViewContent</span> (hitung demo landing), <span class="text-[#18181B]">CompleteRegistration</span> (khusus pendaftar baru), <span class="text-[#18181B]">InitiateCheckout</span> (halaman paket), dan <span class="text-[#18181B]">Purchase</span> (1x per invoice lunas).
+                </div>
+
+                @if (auth('admin')->user()?->isSuperadmin())
+                    <div class="flex justify-end">
+                        <button type="submit" class="h-11 px-6 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs cursor-pointer">
+                            Simpan Konfigurasi Pixel &amp; Analytics
+                        </button>
+                    </div>
+                @endif
+            </form>
+        </div>
     </div>
 </x-layouts.admin>
